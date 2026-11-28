@@ -9,6 +9,47 @@ from torch import Tensor
 from ....decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
 
 
+def solve_dense_gep(
+    a: Float[Tensor, "*b m m"], m: Float[Tensor, "*b m m"]
+) -> tuple[Float[Tensor, "*b m"], Float[Tensor, "*b m m"]]:
+    """
+    Solve a generalized eigenvalue problem (GEP) for dense matrices.
+
+    This function performs Cholesky whitening to first convert the GEP to a
+    standard eigenvalue problem, which is then solved using `torch.linalg.eigh()`.
+
+    Parameters
+    ----------
+    a : [*b, m, m]
+        A real, symmetric square matrix.
+    m : [*b, m, m]
+        A real, symmetric positive definite square matrix that induces an inner
+        product on the column space of `a`.
+
+    Returns
+    -------
+    eig_vals : [*b, m]
+        A tensor of eigenvalues.
+    eig_vecs : [*b, m, m]
+        A tensor of M-orthonormal eigenvectors.
+    """
+    # Since torch.linalg.eigh() does not support GEP, need to perform Cholesky
+    # whitening on A.
+    l = torch.linalg.cholesky(m)
+
+    # Compute A_whitened = inv(L)@A@inv(L).T without explicit inversion. To do
+    # so, first solve L@Y=A for Y, then solve A_whitened@L.T=Y for A_whitened.
+    y = torch.linalg.solve_triangular(l, a, upper=False)
+    a_whitened = torch.linalg.solve_triangular(l.mT, y, upper=True, left=False)
+
+    eig_vals, eig_vecs_whitened = torch.linalg.eigh(a_whitened)
+
+    # Back-transform V = inv(L).T@U.
+    eig_vecs = torch.linalg.solve_triangular(l.mT, eig_vecs_whitened, upper=True)
+
+    return eig_vals, eig_vecs
+
+
 def _m_normalize(
     v: Float[Tensor, "m n"],
     m: Float[BaseDecoupledTensor, "m m"],
