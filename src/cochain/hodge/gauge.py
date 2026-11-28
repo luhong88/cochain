@@ -12,7 +12,7 @@ from jaxtyping import Bool, Float
 from torch import Tensor
 
 from ..sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
-from .laplacians import MixedWeakLaplacianBlocks
+from .laplacians import MixedWeakLaplacianBlocks, _infer_ch_dims
 
 # TODO: revisit docstring to flesh out theory
 # TODO: implement backward pass for KKT system linear solve
@@ -56,24 +56,23 @@ class LoadCompatibility:
 
 def _check_primary_load_compatibility(
     b_k: int,
+    ch_dims: tuple[int, ...],
     kernel: Float[Tensor, "k_splx b_k"],
-    primary_load: Float[Tensor, " k_splx *ch"],
-    atol: Float[Tensor, "*ch"] | float = 0.0,
-    rtol: Float[Tensor, "*ch"] | float | Literal["auto"] = "auto",
-    incompatibility: Literal["raise", "warn", "project"] = "warn",
+    primary_load: Float[Tensor, " k_splx *ch"] | None,
+    atol: Float[Tensor, "*ch"] | float,
+    rtol: Float[Tensor, "*ch"] | float | Literal["auto"],
+    incompatibility: Literal["raise", "warn", "project"],
 ) -> LoadCompatibility:
     """Check compatibility of the primary load against the operator kernel basis."""
     if incompatibility not in ("raise", "warn", "project"):
         raise ValueError(f"Unknown 'incompatibility' argument '{incompatibility}'.")
 
-    if b_k == 0:
-        ch_dims = primary_load.shape[1:]
-
-        load_compatibility = LoadCompatibility(
-            kernel_proj=primary_load.new_zeros((b_k, *ch_dims)),
-            norm=primary_load.new_zeros(ch_dims),
+    if (primary_load is None) or (b_k == 0):
+        compatibility = LoadCompatibility(
+            kernel_proj=kernel.new_zeros((b_k, *ch_dims)),
+            norm=kernel.new_zeros(ch_dims),
             tol=atol,
-            compatible=primary_load.new_ones(ch_dims, dtype=torch.bool),
+            compatible=kernel.new_ones(ch_dims, dtype=torch.bool),
         )
 
     else:
@@ -97,14 +96,14 @@ def _check_primary_load_compatibility(
         kernel_proj_l2_norm = torch.linalg.vector_norm(kernel_proj, dim=0)
         compatible = kernel_proj_l2_norm <= tol
 
-        load_compatibility = LoadCompatibility(
+        compatibility = LoadCompatibility(
             kernel_proj=kernel_proj,
             norm=kernel_proj_l2_norm,
             tol=tol,
             compatible=compatible,
         )
 
-        if not load_compatibility.all_compatible:
+        if not compatibility.all_compatible:
             msg = (
                 "The linear system with the 'primary_load' as the RHS is inconsistent."
             )
@@ -116,7 +115,7 @@ def _check_primary_load_compatibility(
                 case "project":
                     pass
 
-    return load_compatibility
+    return compatibility
 
 
 @dataclass(frozen=True)
@@ -190,8 +189,9 @@ class GaugeFixedSystem:
 
     def build_rhs(
         self,
-        primary_load: Float[Tensor, " k_splx *ch"],
+        primary_load: Float[Tensor, " k_splx *ch"] | None = None,
         gauge_constraint: Float[Tensor, " b_k *ch"] | None = None,
+        *,
         atol: Float[Tensor, "*ch"] | float = 0.0,
         rtol: Float[Tensor, "*ch"] | float | Literal["auto"] = "auto",
         incompatibility: Literal["raise", "warn", "project"] = "warn",
@@ -202,11 +202,11 @@ class GaugeFixedSystem:
         Parameters
         ----------
         primary_load : [k_splx, *ch]
-            The weak primary load vector.
+            The weak primary load vector; defaults to zeros.
         gauge_constraint : [b_k, *ch]
-            Optional target for the gauge constraint; defaults to zeros, which
-            selects the minimum-norm representative). This argument is ignored if
-            `b_k` is zero.
+            The target for the gauge constraint; defaults to zeros, which selects
+            the minimum-norm representative). This argument is ignored if `b_k`
+            is zero.
         atol : [*ch,]
             Absolute tolerance for checking load compatibility.
         rtol : [*ch,]
@@ -223,12 +223,15 @@ class GaugeFixedSystem:
         -------
         rhs : [k_splx+b_k, *ch]
             The assembled KKT RHS vector.
-        load_compatibility
+        compatibility
             A `LoadCompatibility` report quantifying the incompatible kernel
             component of `primary_load`.
         """
-        load_compatibility = _check_primary_load_compatibility(
+        ch_dims = _infer_ch_dims([primary_load, gauge_constraint])
+
+        compatibility = _check_primary_load_compatibility(
             b_k=self.b_k,
+            ch_dims=ch_dims,
             kernel=self.kernel,
             primary_load=primary_load,
             atol=atol,
@@ -236,18 +239,19 @@ class GaugeFixedSystem:
             incompatibility=incompatibility,
         )
 
+        if primary_load is None:
+            primary_load = torch.zeros(
+                (self.mass.size(-1), *ch_dims), dtype=self.dtype, device=self.device
+            )
+
         if self.b_k == 0:
             rhs = primary_load
-
         else:
             if gauge_constraint is None:
-                b_k = self.kernel.size(-1)
-                ch_dims = primary_load.shape[1:]
-                gauge_constraint = primary_load.new_zeros((b_k, *ch_dims))
-
+                gauge_constraint = primary_load.new_zeros((self.b_k, *ch_dims))
             rhs = torch.cat([primary_load, gauge_constraint], dim=0)
 
-        return rhs, load_compatibility
+        return rhs, compatibility
 
     def unpack_sol(
         self, sol: Float[Tensor, " k_splx+b_k *ch"]
@@ -266,7 +270,7 @@ class GaugeFixedSystem:
             The primal solution satisfying the gauge constraint target; if the
             primary load is incompatible, this is the solution to the range-projected
             linear system.
-        kernel_proj : [b_k, *ch]
+        lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
         n_k_splx = self.op.size(-1)
@@ -280,7 +284,7 @@ class MixedGaugeFixedSystem:
 
     Parameters
     ----------
-    mixed_block : [k_splx, k_splx]
+    mixed_blocks : [k_splx, k_splx]
         A mixed formulation representation of a weak $k$-Laplacian.
     kernel : [k_splx, b_k]
         A matrix whose columns form an $M_k$-orthonormal basis for the
@@ -288,22 +292,24 @@ class MixedGaugeFixedSystem:
         stores a detached view of `kernel`.
     """
 
-    mixed_block: Float[MixedWeakLaplacianBlocks, "k_splx k_splx"]
+    mixed_blocks: Float[MixedWeakLaplacianBlocks, "k_splx k_splx"]
     kernel: Float[Tensor, "k_splx b_k"]
 
     def __post_init__(self):
         object.__setattr__(self, "kernel", self.kernel.detach())
 
-        if (self.kernel.ndim != 2) or (self.kernel.size(0) != self.mixed_block.size(0)):
+        if (self.kernel.ndim != 2) or (
+            self.kernel.size(0) != self.mixed_blocks.size(0)
+        ):
             raise ValueError("Inconsistent 'kernel' shape.")
 
     @property
     def dtype(self) -> torch.dtype:
-        return self.mixed_block.dtype
+        return self.mixed_blocks.dtype
 
     @property
     def device(self) -> torch.device:
-        return self.mixed_block.device
+        return self.mixed_blocks.device
 
     @property
     def b_k(self) -> int:
@@ -313,8 +319,8 @@ class MixedGaugeFixedSystem:
     @property
     def shape(self) -> torch.Size:
         lhs_dim = (
-            self.mixed_block.mass_k.size(-1)
-            + self.mixed_block.mass_km1.size(-1)
+            self.mixed_blocks.mass_k.size(-1)
+            + self.mixed_blocks.mass_km1.size(-1)
             + self.b_k
         )
         return torch.Size([lhs_dim, lhs_dim])
@@ -338,22 +344,23 @@ class MixedGaugeFixedSystem:
             The LHS block matrix of the mixed KKT system.
         """
         if self.b_k == 0:
-            return self.mixed_block._mixed_k_laplacian
+            return self.mixed_blocks.lhs
         else:
-            m_h = self.mixed_block.mass_k @ self.kernel
+            m_h = self.mixed_blocks.mass_k @ self.kernel
             return SparseDecoupledTensor.bmat(
                 [
-                    [self.mixed_block._block_00, self.mixed_block._block_01, None],
-                    [self.mixed_block._block_10, self.mixed_block._block_11, m_h],
+                    [self.mixed_blocks.block_00, self.mixed_blocks.block_01, None],
+                    [self.mixed_blocks.block_10, self.mixed_blocks.block_11, m_h],
                     [None, m_h.T, None],
                 ]
             )
 
     def build_rhs(
         self,
-        primary_load: Float[Tensor, " k_splx *ch"],
+        primary_load: Float[Tensor, " k_splx *ch"] | None = None,
         aux_load: Float[Tensor, " km1_splx *ch"] | None = None,
         gauge_constraint: Float[Tensor, " b_k *ch"] | None = None,
+        *,
         atol: Float[Tensor, "*ch"] | float = 0.0,
         rtol: Float[Tensor, "*ch"] | float | Literal["auto"] = "auto",
         incompatibility: Literal["raise", "warn", "project"] = "warn",
@@ -364,9 +371,9 @@ class MixedGaugeFixedSystem:
         Parameters
         ----------
         primary_load : [k_splx, *ch]
-            The weak primary degree-$k$ load vector.
+            The weak primary degree-$k$ load vector; defaults to zeros.
         aux_load : [km1_splx, *ch]
-            Optional weak auxiliary degree-$(k-1)$ load vector; defaults to zeros.
+            The weak auxiliary degree-$(k-1)$ load vector; defaults to zeros.
         gauge_constraint : [b_k, *ch]
             Optional target for the gauge constraint; defaults to zeros, which
             select the minimum-norm representative. This argument is ignored if
@@ -387,12 +394,15 @@ class MixedGaugeFixedSystem:
         -------
         rhs : [km1_splx+k_splx+b_k, *ch]
             The assembled mixed KKT RHS vector.
-        load_compatibility
+        compatibility
             A `LoadCompatibility` report quantifying the incompatible kernel
             component of `primary_load`.
         """
-        load_compatibility = _check_primary_load_compatibility(
+        ch_dims = _infer_ch_dims([primary_load, aux_load, gauge_constraint])
+
+        compatibility = _check_primary_load_compatibility(
             b_k=self.b_k,
+            ch_dims=ch_dims,
             kernel=self.kernel,
             primary_load=primary_load,
             atol=atol,
@@ -400,25 +410,16 @@ class MixedGaugeFixedSystem:
             incompatibility=incompatibility,
         )
 
-        if aux_load is None:
-            n_km1_splx = self.mixed_block.mass_km1.size(-1)
-            ch_dims = primary_load.shape[1:]
-            scaled_aux_load = primary_load.new_zeros((n_km1_splx, *ch_dims))
-        else:
-            scaled_aux_load = aux_load * math.sqrt(self.mixed_block.down_scale)
+        mixed_load = self.mixed_blocks.build_rhs(primary_load, aux_load)
 
         if self.b_k == 0:
-            rhs = torch.cat([scaled_aux_load, primary_load], dim=0)
-
+            rhs = mixed_load
         else:
             if gauge_constraint is None:
-                b_k = self.kernel.size(-1)
-                ch_dims = primary_load.shape[1:]
-                gauge_constraint = primary_load.new_zeros((b_k, *ch_dims))
+                gauge_constraint = primary_load.new_zeros((self.b_k, *ch_dims))
+            rhs = torch.cat([mixed_load, gauge_constraint], dim=0)
 
-            rhs = torch.cat([scaled_aux_load, primary_load, gauge_constraint], dim=0)
-
-        return rhs, load_compatibility
+        return rhs, compatibility
 
     def unpack_sol(
         self, sol: Float[Tensor, " km1_splx+k_splx+b_k *ch"]
@@ -444,13 +445,13 @@ class MixedGaugeFixedSystem:
         aux_sol : [km1_splx, *ch]
             The auxiliary degree-$(k-1)$ solution ; equal to the
             codifferential of the `primary_sol` when the auxiliary load is zero.
-        kernel_proj : [b_k, *ch]
+        lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
-        n_km1_splx = self.mixed_block.mass_km1.size(-1)
-        n_k_splx = self.mixed_block.mass_k.size(-1)
+        n_km1_splx = self.mixed_blocks.mass_km1.size(-1)
+        n_k_splx = self.mixed_blocks.mass_k.size(-1)
         return (
             sol[n_km1_splx : n_km1_splx + n_k_splx],
-            sol[:n_km1_splx] / math.sqrt(self.mixed_block.down_scale),
+            sol[:n_km1_splx] / math.sqrt(self.mixed_blocks.down_scale),
             sol[n_km1_splx + n_k_splx :],
         )

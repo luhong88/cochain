@@ -484,10 +484,11 @@ def test_mixed_formulation_forward_pass(
 
     b_dense = l_dense @ x
 
-    lhs, rhs = l_block.get_codiff_system(x)
+    lhs = l_block.mass_km1
+    rhs = l_block.build_codiff_rhs(x)
     solver = SuperLU(lhs, backend="scipy")
     y = solver(rhs)
-    b_mix = l_block.get_forward_pass(x, y)
+    b_mix = l_block.matvec_with_codiff(x, y)
 
     torch.testing.assert_close(b_mix, b_dense)
 
@@ -518,10 +519,11 @@ def test_mixed_formulation_linear_solve(
 
     x_dense = torch.linalg.solve(l_dense, b)
 
-    l_mix, b_mix = l_block.get_full_system(b)
+    l_mix = l_block.lhs
+    b_mix = l_block.build_rhs(b)
     solver = SuperLU(l_mix, backend="scipy")
     x_full = solver(b_mix)
-    x_mix, y_mix = l_block.unpack_mixed_cochain(x_full)
+    x_mix, y_mix = l_block.unpack_sol(x_full)
 
     torch.testing.assert_close(x_mix, x_dense)
 
@@ -788,7 +790,7 @@ def test_laplacian_backward(laplacian, method, two_tets_mesh: SimplicialMesh, de
         case SparseDecoupledTensor():
             output = l.values.sum()
         case MixedWeakLaplacianBlocks():
-            output = l._mixed_k_laplacian.values.sum()
+            output = l.lhs.values.sum()
         case _:
             raise TypeError()
 
@@ -849,7 +851,7 @@ def test_laplacian_gradcheck(laplacian, method, two_tets_mesh: SimplicialMesh, d
             case SparseDecoupledTensor():
                 output = l.values.sum()
             case MixedWeakLaplacianBlocks():
-                output = l._mixed_k_laplacian.values.sum()
+                output = l.lhs.values.sum()
             case _:
                 raise TypeError()
 

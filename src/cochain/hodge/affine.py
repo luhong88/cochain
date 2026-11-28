@@ -21,7 +21,12 @@ from ..sparse.decoupled_tensor import (
     SparseDecoupledTensor,
 )
 from ..utils.parsing import dtype_allclose
-from .gauge import GaugeFixedSystem, LoadCompatibility, MixedGaugeFixedSystem
+from .gauge import (
+    GaugeFixedSystem,
+    LoadCompatibility,
+    MixedGaugeFixedSystem,
+    _infer_ch_dims,
+)
 
 # TODO: revisit docstring to flesh out theory
 
@@ -153,6 +158,10 @@ class AffineLoad:
         return self.rhs.dtype
 
     @property
+    def device(self) -> torch.device:
+        return self.rhs.device
+
+    @property
     def shape(self) -> torch.Size:
         return self.rhs.shape
 
@@ -191,6 +200,18 @@ class AffineUpGaugeFixedSystem:
     def __post_init__(self):
         if self.k < 0:
             raise ValueError("k must be a nonnegative integer.")
+
+    @property
+    def dtype(self) -> torch.dtype:
+        return self.gauge_sys.dtype
+
+    @property
+    def device(self) -> torch.device:
+        return self.gauge_sys.device
+
+    @property
+    def b_k(self) -> int:
+        return self.gauge_sys.b_k
 
     @property
     def lhs(
@@ -276,20 +297,17 @@ class AffineUpGaugeFixedSystem:
                 self.k, sum(primary_load_terms[1:], primary_load_terms[0])
             )
         else:
-            ch_dims = ()
-            for attr in list(bc_data.__dict__.values()) + [gauge_constraint]:
-                if hasattr(attr, "shape"):
-                    ch_dims = attr.shape[1:]
-                    break
-
+            ch_dims = _infer_ch_dims(
+                list(bc_data.__dict__.values()) + [gauge_constraint]
+            )
             primary_load = torch.zeros(
                 (self.bc_sel.n_retained_splx[self.k], *ch_dims),
-                dtype=self.gauge_sys.dtype,
-                device=self.gauge_sys.device,
+                dtype=self.dtype,
+                device=self.device,
             )
 
         # Construct the gauge constraint.
-        if (resolved_primary_lift is not None) and (self.gauge_sys.b_k > 0):
+        if (resolved_primary_lift is not None) and (self.b_k > 0):
             lift_proj = -einsum(
                 self.gauge_sys.kernel,
                 self.bc_sel.extract_retained(
@@ -300,7 +318,7 @@ class AffineUpGaugeFixedSystem:
         else:
             lift_proj = None
 
-        if self.gauge_sys.b_k == 0:
+        if self.b_k == 0:
             gauge_constraint = None
 
         match gauge_constraint, lift_proj:
@@ -314,10 +332,10 @@ class AffineUpGaugeFixedSystem:
                 pass
 
         # Construct the RHS.
-        rhs, load_compatibility = self.gauge_sys.build_rhs(
+        rhs, compatibility = self.gauge_sys.build_rhs(
             primary_load, gauge_constraint, atol, rtol, incompatibility
         )
-        affine_load = AffineLoad(rhs, load_compatibility, resolved_primary_lift, None)
+        affine_load = AffineLoad(rhs, compatibility, resolved_primary_lift, None)
 
         return affine_load
 
@@ -430,12 +448,7 @@ def _build_weak_laplacian_rhs(
             k, sum(primary_load_terms[1:], primary_load_terms[0])
         )
     else:
-        ch_dims = ()
-        for attr in list(bc_data.__dict__.values()) + [gauge_constraint]:
-            if hasattr(attr, "shape"):
-                ch_dims = attr.shape[1:]
-                break
-
+        ch_dims = _infer_ch_dims(list(bc_data.__dict__.values()) + [gauge_constraint])
         primary_load = torch.zeros(
             (bc_sel.n_retained_splx[k], *ch_dims),
             dtype=mass_k.dtype,
@@ -554,6 +567,18 @@ class AffineSchurGaugeFixedSystem:
             raise ValueError("'down_scale' and 'up_scale' must be positive floats.")
 
     @property
+    def dtype(self) -> torch.dtype:
+        return self.gauge_sys.dtype
+
+    @property
+    def device(self) -> torch.device:
+        return self.gauge_sys.device
+
+    @property
+    def b_k(self) -> int:
+        return self.gauge_sys.b_k
+
+    @property
     def lhs(
         self,
     ) -> Float[SparseDecoupledTensor, "retained_k_splx+b_k retained_k_splx+b_k"]:
@@ -610,7 +635,7 @@ class AffineSchurGaugeFixedSystem:
             gauge_constraint,
         ) = _build_weak_laplacian_rhs(
             k=self.k,
-            b_k=self.gauge_sys.b_k,
+            b_k=self.b_k,
             cbd_km1=self.cbd_km1,
             cbd_k=self.cbd_k,
             mass_km1=self.mass_km1,
@@ -635,7 +660,7 @@ class AffineSchurGaugeFixedSystem:
             )
 
         # Assemble the RHS.
-        rhs, load_compatibility = self.gauge_sys.build_rhs(
+        rhs, compatibility = self.gauge_sys.build_rhs(
             combined_primary_load,
             gauge_constraint,
             atol,
@@ -643,7 +668,7 @@ class AffineSchurGaugeFixedSystem:
             incompatibility,
         )
         affine_load = AffineLoad(
-            rhs, load_compatibility, resolved_primary_lift, resolved_aux_lift
+            rhs, compatibility, resolved_primary_lift, resolved_aux_lift
         )
 
         return affine_load
@@ -739,11 +764,23 @@ class AffineMixedGaugeFixedSystem:
                 "'cbd_k' and 'mass_kp1' must both be None or neither be None."
             )
 
-        if null_cbd_k != self.gauge_sys.mixed_block.down_only:
+        if null_cbd_k != self.gauge_sys.mixed_blocks.down_only:
             raise ValueError(
                 "The input 'cbd_k' and 'mass_kp1' arguments are inconsistent with "
                 "the underlying mixed Hodge Laplacian block system."
             )
+
+    @property
+    def dtype(self) -> torch.dtype:
+        return self.gauge_sys.dtype
+
+    @property
+    def device(self) -> torch.device:
+        return self.gauge_sys.device
+
+    @property
+    def b_k(self) -> int:
+        return self.gauge_sys.b_k
 
     @property
     def lhs(
@@ -805,14 +842,14 @@ class AffineMixedGaugeFixedSystem:
             gauge_constraint,
         ) = _build_weak_laplacian_rhs(
             k=self.k,
-            b_k=self.gauge_sys.b_k,
+            b_k=self.b_k,
             cbd_km1=self.cbd_km1,
             cbd_k=self.cbd_k,
             mass_km1=self.mass_km1,
             mass_k=self.mass_k,
             mass_kp1=self.mass_kp1,
-            down_scale=self.gauge_sys.mixed_block.down_scale,
-            up_scale=self.gauge_sys.mixed_block.up_scale,
+            down_scale=self.gauge_sys.mixed_blocks.down_scale,
+            up_scale=self.gauge_sys.mixed_blocks.up_scale,
             kernel=self.gauge_sys.kernel,
             bc_sel=self.bc_sel,
             volume_load=volume_load,
@@ -821,7 +858,7 @@ class AffineMixedGaugeFixedSystem:
         )
 
         # Assemble the RHS.
-        rhs, load_compatibility = self.gauge_sys.build_rhs(
+        rhs, compatibility = self.gauge_sys.build_rhs(
             primary_load,
             aux_load,
             gauge_constraint,
@@ -830,7 +867,7 @@ class AffineMixedGaugeFixedSystem:
             incompatibility,
         )
         affine_load = AffineLoad(
-            rhs, load_compatibility, resolved_primary_lift, resolved_aux_lift
+            rhs, compatibility, resolved_primary_lift, resolved_aux_lift
         )
 
         return affine_load

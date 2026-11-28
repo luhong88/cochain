@@ -8,7 +8,7 @@ __all__ = [
 import math
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
+from typing import Any, Collection
 
 import torch
 from jaxtyping import Float
@@ -20,6 +20,16 @@ from ..sparse.decoupled_tensor import (
     SparseDecoupledTensor,
 )
 from ..sparse.linalg.solvers import InvSparseOperator
+
+
+def _infer_ch_dims(tensors: Collection[Tensor | None]) -> tuple[int, ...]:
+    """Infer the trailing channel dimensions from a collection of tensor-like objects."""
+    ch_dims = ()
+    for tensor in tensors:
+        if hasattr(tensor, "shape"):
+            ch_dims = tensor.shape[1:]
+            break
+    return ch_dims
 
 
 def _inv_mass_matmul(
@@ -146,16 +156,16 @@ class MixedWeakLaplacianBlocks:
     the weak $k$-Laplacians that makes use of this mixed formulation:
 
     * Solve the linear systems $S_k x = b$ (and $S_k x = M_k b$) for $x$: call the
-    `get_full_system()` method to generate the mixed representation of $S_k$ (LHS)
-    and $b$ (or $M_k b$) (RHS), which can be passed to a sparse linear solver to
-    get the mixed cochain $[y, x]$; then, use `unpack_mixed_cochain()` to split
-    the $x$ and $y$ components.
+    `lhs()` attribute and `build_rhs()` method to generate the mixed representation
+    of $S_k$ and $b$, respectively, which can be passed to a sparse linear solver to
+    get the mixed cochain $[y, x]$; then, use `unpack_sol()` to split the $x$ and $y$ 
+    components.
 
     * Perform the matrix-vector multiplication $S_k x = b$ to find $b$: this requires
     solving the coupled linear systems in the mixed formulation sequentially. first, call
-    `get_codiff_system()` to generate the linear system $M_{k-1} y = d_{k-1}^T M_k x$
+    `build_codiff_rhs()` to generate the RHS of the linear system $M_{k-1} y = d_{k-1}^T M_k x$
     and pass this system to a sparse linear solver to find the $(k-1)$-cochain
-    $y$, then, call `get_forward_pass()` to compute $b = M_k d_{k-1} y + d_k^T M_{k+1} d_k x$.
+    $y$, then, call `matvec_with_codiff()` to compute $b = M_k d_{k-1} y + d_k^T M_{k+1} d_k x$.
     
     * Solve the generalized eigenvalue problem $S_k x = \lambda M_k x$: pass the
     `MixedWeakLaplacianBlocks` object to the specialized LOBPCG solver 
@@ -192,12 +202,14 @@ class MixedWeakLaplacianBlocks:
                 "'cbd_k' and 'mass_kp1' must both be None or neither be None."
             )
 
-        object.__setattr__(self, "down_only", null_cbd_k)
-
         if isinstance(self.mass_km1, DiagDecoupledTensor):
             raise ValueError(
                 "If 'mass_km1' is a diagonal tensor, form the Schur-complement operator directly.",
             )
+
+    @property
+    def down_only(self) -> bool:
+        return self.cbd_k is None
 
     @property
     def dtype(self) -> torch.dtype:
@@ -228,7 +240,7 @@ class MixedWeakLaplacianBlocks:
             return self.shape[dim]
 
     @cached_property
-    def _block_00(self) -> Float[SparseDecoupledTensor, "km1_splx km1_splx"]:
+    def block_00(self) -> Float[SparseDecoupledTensor, "km1_splx km1_splx"]:
         return -self.mass_km1
 
     @cached_property
@@ -236,7 +248,7 @@ class MixedWeakLaplacianBlocks:
         return self.mass_k @ self.cbd_km1
 
     @cached_property
-    def _block_10(self) -> Float[SparseDecoupledTensor, " k_splx km1_splx"]:
+    def block_10(self) -> Float[SparseDecoupledTensor, " k_splx km1_splx"]:
         return math.sqrt(self.down_scale) * self._unscaled_block_10
 
     @property
@@ -244,11 +256,11 @@ class MixedWeakLaplacianBlocks:
         return self._unscaled_block_10.T
 
     @property
-    def _block_01(self) -> Float[SparseDecoupledTensor, "km1_splx k_splx"]:
-        return self._block_10.T
+    def block_01(self) -> Float[SparseDecoupledTensor, "km1_splx k_splx"]:
+        return self.block_10.T
 
     @cached_property
-    def _block_11(self) -> Float[SparseDecoupledTensor, " k_splx k_splx"] | None:
+    def block_11(self) -> Float[SparseDecoupledTensor, " k_splx k_splx"] | None:
         if self.down_only:
             return None
         else:
@@ -258,50 +270,64 @@ class MixedWeakLaplacianBlocks:
     def _n_km1_splx(self) -> int:
         return self.mass_km1.size(0)
 
+    @property
+    def _n_k_splx(self) -> int:
+        return self.mass_k.size(0)
+
     @cached_property
-    def _mixed_k_laplacian(
+    def lhs(
         self,
     ) -> Float[SparseDecoupledTensor, "km1_splx+k_splx km1_splx+k_splx"]:
         """Compute the representation of the weak k-Laplacian in the mixed formulation."""
         return SparseDecoupledTensor.bmat(
-            [[self._block_00, self._block_01], [self._block_10, self._block_11]]
+            [[self.block_00, self.block_01], [self.block_10, self.block_11]]
         )
 
-    def _get_metric(
-        self, padded: bool = False
-    ) -> (
-        Float[SparseDecoupledTensor, "km1_splx+k_splx km1_splx+k_splx"]
-        | Float[SparseDecoupledTensor, "km1_splx km1_splx"]
-    ):
-        """Get the M_k matrix in its original and mixed formulation representations."""
-        if padded:
-            zero = SparseDecoupledTensor.from_tensor(
-                torch.sparse_coo_tensor(
-                    indices=torch.empty((2, 0), dtype=self.mass_km1.pattern.dtype),
-                    values=torch.empty((0,), dtype=self.dtype),
-                    size=(self._n_km1_splx, self._n_km1_splx),
+    def build_rhs(
+        self,
+        primary_load: Float[Tensor, " k_splx *ch"] | None = None,
+        aux_load: Float[Tensor, " km1_splx *ch"] | None = None,
+    ) -> Float[Tensor, " km1_splx+k_splx *ch"]:
+        r"""
+        Generate the mixed formulation representation of $S_k x = b$.
+
+        Parameters
+        ----------
+        primary_load : [k_splx, *ch]
+            The weak primary degree-$k$ load vector; defaults to zeros.
+        aux_load : [km1_splx, *ch]
+            The weak auxiliary degree-$(k-1)$ load vector; defaults to zeros.
+
+        Returns
+        -------
+        rhs : [km1_splx+k_splx, *ch]
+            The assembled mixed system RHS.
+        """
+        ch_dims = _infer_ch_dims([primary_load, aux_load])
+
+        match primary_load, aux_load:
+            case Tensor(), Tensor():
+                rhs = torch.cat([aux_load, primary_load], dim=0)
+            case Tensor(), None:
+                aux_load = primary_load.new_zeros((self._n_km1_splx, *ch_dims))
+                rhs = torch.cat([aux_load, primary_load], dim=0)
+            case None, Tensor():
+                primary_load = aux_load.new_zeros((self._n_k_splx, *ch_dims))
+                rhs = torch.cat([aux_load, primary_load], dim=0)
+            case None, None:
+                rhs = torch.zeros(
+                    (self._n_km1_splx + self._n_k_splx, *ch_dims),
+                    dtype=self.dtype,
                     device=self.device,
                 )
-            )
-            return SparseDecoupledTensor.pack_block_diag((zero, self.mass_k))
 
-        else:
-            return self.mass_k
+        return rhs
 
-    def _pad_k_cochain(
-        self, b: Float[Tensor, " k_splx *ch"]
-    ) -> Float[Tensor, " km1_splx+k_splx *ch"]:
-        """Pad the RHS vector b with zeros into its mixed formulation representation."""
-        b_pad = b.new_zeros((self._n_km1_splx, *b.shape[1:]))
-        b_full = torch.cat((b_pad, b), dim=0)
-
-        return b_full
-
-    def unpack_mixed_cochain(
-        self, x_full: Float[Tensor, " km1_splx+k_splx *ch"]
+    def unpack_sol(
+        self, sol: Float[Tensor, " km1_splx+k_splx *ch"]
     ) -> tuple[Float[Tensor, " k_splx *ch"], Float[Tensor, " km1_splx *ch"]]:
         r"""
-        Unpack the mixed cochain vector.
+        Unpack the mixed cochain solution to the mixed system.
 
         For the mixed formulation representation of the linear system
         $S_k x = b$, Unpack the mixed cochain [y, x] into the two components,
@@ -310,97 +336,62 @@ class MixedWeakLaplacianBlocks:
 
         Parameters
         ----------
-        x_full : [km1_splx+k_splx, *ch]
+        sol : [km1_splx+k_splx, *ch]
             The mixed representation solution to $S_k x = b$.
 
         Returns
         -------
-        x : [k_splx, *ch]
+        primary_sol : [k_splx, *ch]
             The $k$-cochain as the solution to the original $S_k x = b$.
-        y : [km1_splx, *ch]
+        aux_sol : [km1_splx, *ch]
             The codifferential of $x$ (i.e., $y = \delta x$)
         """
-        x = x_full[self._n_km1_splx :]
-        y = x_full[: self._n_km1_splx] / math.sqrt(self.down_scale)
+        primary_sol = sol[self._n_km1_splx :]
+        aux_sol = sol[: self._n_km1_splx] / math.sqrt(self.down_scale)
 
-        return x, y
+        return primary_sol, aux_sol
 
-    def get_full_system(
-        self, b: Float[Tensor, " k_splx *ch"], apply_mass_k: bool = False
-    ) -> tuple[
-        Float[SparseDecoupledTensor, "km1_splx+k_splx km1_splx+k_splx"],
-        Float[Tensor, " km1_splx+k_splx *ch"],
-    ]:
+    def build_codiff_rhs(
+        self, primary_cochain: Float[Tensor, " k_splx *ch"]
+    ) -> Float[Tensor, " km1_splx *ch"]:
         r"""
-        Generate the mixed formulation representation of $S_k x = b$.
-
-        Parameters
-        ----------
-        b : [k_splx, *ch]
-            The RHS vector b with arbitrary trailing independent channel dimensions.
-        apply_mass_k
-            If True, generate the mixed formulation representation of $S_k x = M_k b$
-            by performing the $M_k b$ matrix-vector multiplication first. If False,
-            skip this matrix-vector multiplication.
-
-        Returns
-        -------
-        lhs : [km1_splx+k_splx, km1_splx+k_splx]
-            The mixed formulation representation of $S_k$.
-        rhs : [km1_splx+k_splx, *ch]
-            The mixed formulation representation of $b$.
-        """
-        lhs = self._mixed_k_laplacian
-
-        if apply_mass_k:
-            rhs = self._pad_k_cochain(self._get_metric(padded=False) @ b)
-        else:
-            rhs = self._pad_k_cochain(b)
-
-        return lhs, rhs
-
-    def get_codiff_system(
-        self, x: Float[Tensor, " k_splx *ch"]
-    ) -> tuple[
-        Float[SparseDecoupledTensor, "km1_splx km1_splx"],
-        Float[Tensor, " km1_splx *ch"],
-    ]:
-        r"""
-        Generate the linear system required to solve for $y$.
+        Generate the linear system required to solve for the auxiliary cochain.
 
         For a given mixed formulation representation of the linear system
-        $S_k x = b$, generate the subsystem required to solve for $y$, the
-        codifferential of $x$.
+        $S_k x = b$, generate the RHS required to solve
+
+        $$M_{k-1} y = d_{k-1}^T M_k x$$
+
+        for $y$, the codifferential of $x$.
 
         Parameters
         ----------
-        x : [k_splx, *ch]
+        primary_cochain : [k_splx, *ch]
             The vector $x$ in $S_k x = b$.
 
         Returns
         -------
-        lhs : [km1_splx, km1_splx]
-            The (k-1)-mass matrix, representing the LHS of the subsystem.
         rhs : [km1_splx, *ch]
             The RHS of the subsystem.
         """
-        lhs = self.mass_km1
-        rhs = self._unscaled_block_01 @ x  # cbd_km1.T @ mass_k @ x
-        return lhs, rhs
+        rhs = self._unscaled_block_01 @ primary_cochain  # cbd_km1.T @ mass_k @ x
+        return rhs
 
-    def get_forward_pass(
-        self, x: Float[Tensor, " k_splx *ch"], y: Float[Tensor, " km1_splx *ch"]
+    def matvec_with_codiff(
+        self,
+        primary_cochain: Float[Tensor, " k_splx *ch"],
+        aux_cochain: Float[Tensor, " km1_splx *ch"],
     ) -> Float[Tensor, " k_splx *ch"]:
         r"""
         Evaluate $b = S_k x$ from $x$ and its codifferential $y$.
 
         Parameters
         ----------
-        x : [k_splx, *ch]
+        primary_cochain : [k_splx, *ch]
             The vector $x$ in $S_k x = b$.
-        y : [km1_splx, *ch]
+        aux_cochain : [km1_splx, *ch]
             The codifferential of $x$, which can be computed by solving the
-            linear system generated by `get_codiff_system()`.
+            linear system generated by `build_codiff_rhs()`.
 
         Returns
         -------
@@ -409,13 +400,14 @@ class MixedWeakLaplacianBlocks:
         """
         if self.down_only:
             return self.down_scale * (
-                self._unscaled_block_10 @ y
+                self._unscaled_block_10 @ aux_cochain
             )  # mass_k @ cbd_km1 @ y
 
         else:
             return (
-                self.down_scale * (self._unscaled_block_10 @ y)  # mass_k @ cbd_km1 @ y
-                + self._block_11 @ x  # cbd_k.T @ mass_kp1 @ cbd_k @ x
+                self.down_scale
+                * (self._unscaled_block_10 @ aux_cochain)  # mass_k @ cbd_km1 @ y
+                + self.block_11 @ primary_cochain  # cbd_k.T @ mass_kp1 @ cbd_k @ x
             )
 
 
