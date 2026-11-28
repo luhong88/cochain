@@ -20,19 +20,24 @@ def weak_laplacian_0(
     tet_mesh: SimplicialMesh,
     method: Literal["cotan", "consistent"] = "cotan",
     bc_cache: BoundaryRestrictionCache | None = None,
+    *,
+    down_scale: float = 1.0,
+    up_scale: float = 1.0,
 ) -> Float[SparseDecoupledTensor, "vert vert"]:
     """Weak 0-Laplacian / stiffness matrix for a tet mesh."""
     match method:
         case "cotan":
             if bc_cache is None:
-                return stiffness_matrix(tet_mesh)
+                return up_scale * stiffness_matrix(tet_mesh)
             else:
-                return bc_cache.restrict_op(0, stiffness_matrix(tet_mesh))
+                return up_scale * bc_cache.restrict_op(0, stiffness_matrix(tet_mesh))
         case "consistent":
             if bc_cache is None:
-                return weak_up_laplacian(tet_mesh.cbd[0], tet_masses.mass_1(tet_mesh))
+                return up_scale * weak_up_laplacian(
+                    tet_mesh.cbd[0], tet_masses.mass_1(tet_mesh)
+                )
             else:
-                return weak_up_laplacian(
+                return up_scale * weak_up_laplacian(
                     bc_cache.restricted_cbd[0],
                     bc_cache.restrict_op(1, tet_masses.mass_1(tet_mesh)),
                 )
@@ -76,11 +81,14 @@ def weak_laplacian_1_curl_curl(
 def weak_laplacian_1(
     tet_mesh: SimplicialMesh,
     bc_cache: BoundaryRestrictionCache | None = None,
+    *,
+    down_scale: float = 1.0,
+    up_scale: float = 1.0,
 ) -> Float[SparseDecoupledTensor | Tensor, "edge edge"]:
     """Weak hybrid 1-Laplacian for a tet mesh."""
     return SparseDecoupledTensor.assemble(
-        weak_laplacian_1_grad_div(tet_mesh, bc_cache),
-        weak_laplacian_1_curl_curl(tet_mesh, bc_cache),
+        down_scale * weak_laplacian_1_grad_div(tet_mesh, bc_cache),
+        up_scale * weak_laplacian_1_curl_curl(tet_mesh, bc_cache),
     )
 
 
