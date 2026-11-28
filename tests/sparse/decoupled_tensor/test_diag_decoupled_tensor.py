@@ -338,7 +338,7 @@ def test_transpose_with_batch_dim(diag_batched, device):
     diag_val = diag_batched.to(device)
     ddt = DiagDecoupledTensor.from_tensor(diag_val)
 
-    diag_dense_T = torch.diag_embed(diag_val).transpose(-1, -2)
+    diag_dense_T = torch.diag_embed(diag_val).mT
     ddt_T = ddt.T.to_dense()
 
     torch.testing.assert_close(ddt_T, diag_dense_T)

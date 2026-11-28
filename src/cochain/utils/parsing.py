@@ -75,12 +75,7 @@ def to_col_major(tensor: Tensor, *, batch_first: bool = False) -> Tensor:
                 if tensor.stride() == expected_stride:
                     output_tensor = tensor
                 else:
-                    output_tensor = (
-                        tensor.contiguous()
-                        .transpose(-1, -2)
-                        .contiguous()
-                        .transpose(-1, -2)
-                    )
+                    output_tensor = tensor.contiguous().mT.contiguous().mT
 
             case _:
                 raise ValueError(
