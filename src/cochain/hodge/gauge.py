@@ -160,17 +160,6 @@ class GaugeFixedSystem:
         """The dimension of the kernel of `self.op`."""
         return self.kernel.size(-1)
 
-    @property
-    def shape(self) -> torch.Size:
-        lhs_dim = self.op.size(-1) + self.b_k
-        return torch.Size([lhs_dim, lhs_dim])
-
-    def size(self, dim: int | None = None) -> int | torch.Size:
-        if dim is None:
-            return self.shape
-        else:
-            return self.shape[dim]
-
     @cached_property
     def lhs(self) -> Float[SparseDecoupledTensor, "k_splx+b_k k_splx+b_k"]:
         """
@@ -313,23 +302,8 @@ class MixedGaugeFixedSystem:
 
     @property
     def b_k(self) -> int:
-        """The dimension of the kernel of `self.mixed_block`."""
+        """The dimension of the kernel of `self.mixed_blocks`."""
         return self.kernel.size(-1)
-
-    @property
-    def shape(self) -> torch.Size:
-        lhs_dim = (
-            self.mixed_blocks.mass_k.size(-1)
-            + self.mixed_blocks.mass_km1.size(-1)
-            + self.b_k
-        )
-        return torch.Size([lhs_dim, lhs_dim])
-
-    def size(self, dim: int | None = None) -> int | torch.Size:
-        if dim is None:
-            return self.shape
-        else:
-            return self.shape[dim]
 
     @cached_property
     def lhs(
@@ -385,7 +359,7 @@ class MixedGaugeFixedSystem:
             norms of the kernel basis and primary load vectors. If `'auto'`, uses
             the square root of the `primary_load` dtype machine epsilon.
         incompatibility
-            Policy when `primary_load` is incompatible with `self.mixed_block`:
+            Policy when `primary_load` is incompatible with `self.mixed_blocks`:
             raise a `ValueError` if `'raise'`, emit a `UserWarning` if `'warn'`,
             or proceed silently if `'project'` (the KKT system then solves the
             range-projected primary equation).
@@ -416,7 +390,7 @@ class MixedGaugeFixedSystem:
             rhs = mixed_load
         else:
             if gauge_constraint is None:
-                gauge_constraint = primary_load.new_zeros((self.b_k, *ch_dims))
+                gauge_constraint = mixed_load.new_zeros((self.b_k, *ch_dims))
             rhs = torch.cat([mixed_load, gauge_constraint], dim=0)
 
         return rhs, compatibility

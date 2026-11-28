@@ -25,8 +25,8 @@ from .gauge import (
     GaugeFixedSystem,
     LoadCompatibility,
     MixedGaugeFixedSystem,
-    _infer_ch_dims,
 )
+from .laplacians import _infer_ch_dims
 
 # TODO: revisit docstring to flesh out theory
 
@@ -193,7 +193,7 @@ class AffineUpGaugeFixedSystem:
 
     k: int
     bc_sel: BoundarySelection
-    gauge_sys: Float[GaugeFixedSystem, "retained_k_splx+b_k retained_k_splx+b_k"]
+    gauge_sys: GaugeFixedSystem
     full_op: Float[SparseDecoupledTensor, "k_splx k_splx"]
     mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"]
 
@@ -333,7 +333,11 @@ class AffineUpGaugeFixedSystem:
 
         # Construct the RHS.
         rhs, compatibility = self.gauge_sys.build_rhs(
-            primary_load, gauge_constraint, atol, rtol, incompatibility
+            primary_load,
+            gauge_constraint,
+            atol=atol,
+            rtol=rtol,
+            incompatibility=incompatibility,
         )
         affine_load = AffineLoad(rhs, compatibility, resolved_primary_lift, None)
 
@@ -360,10 +364,10 @@ class AffineUpGaugeFixedSystem:
             The reconstructed full-complex primary solution satisfying the prescribed
             essential boundary values and total-field gauge condition; solves the
             range-projected equation if the shifted primary load was incompatible.
-        kernel_proj : [b_k, *ch]
+        lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
-        primary_sol, kernel_proj = self.gauge_sys.unpack_sol(sol)
+        primary_sol, lagrange_mult = self.gauge_sys.unpack_sol(sol)
 
         if affine_load.primary_lift is None:
             full_primary_sol = self.bc_sel.embed_retained(self.k, primary_sol)
@@ -373,7 +377,7 @@ class AffineUpGaugeFixedSystem:
                 + affine_load.primary_lift
             )
 
-        return full_primary_sol, kernel_proj
+        return full_primary_sol, lagrange_mult
 
 
 def _build_weak_laplacian_rhs(
@@ -540,7 +544,7 @@ class AffineSchurGaugeFixedSystem:
 
     k: int
     bc_sel: BoundarySelection
-    gauge_sys: Float[GaugeFixedSystem, "retained_k_splx+b_k retained_k_splx+b_k"]
+    gauge_sys: GaugeFixedSystem
     cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"]
     cbd_km1_retained: Float[SparseDecoupledTensor, "retained_k_splx retained_km1_splx"]
     cbd_k: Float[SparseDecoupledTensor, "kp1_splx k_splx"] | None
@@ -663,9 +667,9 @@ class AffineSchurGaugeFixedSystem:
         rhs, compatibility = self.gauge_sys.build_rhs(
             combined_primary_load,
             gauge_constraint,
-            atol,
-            rtol,
-            incompatibility,
+            atol=atol,
+            rtol=rtol,
+            incompatibility=incompatibility,
         )
         affine_load = AffineLoad(
             rhs, compatibility, resolved_primary_lift, resolved_aux_lift
@@ -697,10 +701,10 @@ class AffineSchurGaugeFixedSystem:
             The reconstructed full-complex primary solution satisfying the prescribed
             essential boundary values and total-field gauge condition; solves the
             range-projected equation if the shifted primary load was incompatible.
-        kernel_proj : [b_k, *ch]
+        lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
-        primary_sol, kernel_proj = self.gauge_sys.unpack_sol(sol)
+        primary_sol, lagrange_mult = self.gauge_sys.unpack_sol(sol)
 
         if affine_load.primary_lift is None:
             full_primary_sol = self.bc_sel.embed_retained(self.k, primary_sol)
@@ -710,7 +714,7 @@ class AffineSchurGaugeFixedSystem:
                 + affine_load.primary_lift
             )
 
-        return full_primary_sol, kernel_proj
+        return full_primary_sol, lagrange_mult
 
 
 @dataclass(frozen=True)
@@ -742,10 +746,7 @@ class AffineMixedGaugeFixedSystem:
 
     k: int
     bc_sel: BoundarySelection
-    gauge_sys: Float[
-        MixedGaugeFixedSystem,
-        "retained_km1_splx+retained_k_splx+b_k retained_km1_splx+retained_k_splx+b_k",
-    ]
+    gauge_sys: MixedGaugeFixedSystem
     cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"]
     cbd_k: Float[SparseDecoupledTensor, "kp1_splx k_splx"] | None
     mass_km1: Float[SparseDecoupledTensor, "km1_splx km1_splx"]
@@ -862,9 +863,9 @@ class AffineMixedGaugeFixedSystem:
             primary_load,
             aux_load,
             gauge_constraint,
-            atol,
-            rtol,
-            incompatibility,
+            atol=atol,
+            rtol=rtol,
+            incompatibility=incompatibility,
         )
         affine_load = AffineLoad(
             rhs, compatibility, resolved_primary_lift, resolved_aux_lift
@@ -902,10 +903,10 @@ class AffineMixedGaugeFixedSystem:
             The reconstructed full-complex auxiliary solution satisfying the
             prescribed auxiliary essential boundary values and weak codifferential
             relation.
-        kernel_proj : [b_k, *ch]
+        lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
-        primary_sol, aux_sol, kernel_proj = self.gauge_sys.unpack_sol(sol)
+        primary_sol, aux_sol, lagrange_mult = self.gauge_sys.unpack_sol(sol)
 
         if affine_load.primary_lift is None:
             full_primary_sol = self.bc_sel.embed_retained(self.k, primary_sol)
@@ -922,4 +923,4 @@ class AffineMixedGaugeFixedSystem:
                 self.bc_sel.embed_retained(self.k - 1, aux_sol) + affine_load.aux_lift
             )
 
-        return full_primary_sol, full_aux_sol, kernel_proj
+        return full_primary_sol, full_aux_sol, lagrange_mult

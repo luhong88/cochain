@@ -75,7 +75,6 @@ def _inv_mass_matmul(
         return torch.linalg.solve(mass.to_dense(), rhs.to_dense())
 
 
-# TODO: update variable naming to be consistent with gauge and affine
 @dataclass(frozen=True)
 class MixedWeakLaplacianBlocks:
     r"""
@@ -155,11 +154,10 @@ class MixedWeakLaplacianBlocks:
     This class offers util functions to facilitate three primary operations involving
     the weak $k$-Laplacians that makes use of this mixed formulation:
 
-    * Solve the linear systems $S_k x = b$ (and $S_k x = M_k b$) for $x$: call the
-    `lhs()` attribute and `build_rhs()` method to generate the mixed representation
-    of $S_k$ and $b$, respectively, which can be passed to a sparse linear solver to
-    get the mixed cochain $[y, x]$; then, use `unpack_sol()` to split the $x$ and $y$ 
-    components.
+    * Solve the linear systems $S_k x = b$ for $x$: call the `lhs` attribute and 
+    `build_rhs()` method to generate the mixed representation of $S_k$ and $b$, 
+    respectively, which can be passed to a sparse linear solver to get the mixed 
+    cochain $[y, x]$; then, use `unpack_sol()` to split the $x$ and $y$ components.
 
     * Perform the matrix-vector multiplication $S_k x = b$ to find $b$: this requires
     solving the coupled linear systems in the mixed formulation sequentially. first, call
@@ -304,16 +302,17 @@ class MixedWeakLaplacianBlocks:
             The assembled mixed system RHS.
         """
         ch_dims = _infer_ch_dims([primary_load, aux_load])
+        aux_load_scale = math.sqrt(self.down_scale)
 
         match primary_load, aux_load:
             case Tensor(), Tensor():
-                rhs = torch.cat([aux_load, primary_load], dim=0)
+                rhs = torch.cat([aux_load_scale * aux_load, primary_load], dim=0)
             case Tensor(), None:
                 aux_load = primary_load.new_zeros((self._n_km1_splx, *ch_dims))
                 rhs = torch.cat([aux_load, primary_load], dim=0)
             case None, Tensor():
                 primary_load = aux_load.new_zeros((self._n_k_splx, *ch_dims))
-                rhs = torch.cat([aux_load, primary_load], dim=0)
+                rhs = torch.cat([aux_load_scale * aux_load, primary_load], dim=0)
             case None, None:
                 rhs = torch.zeros(
                     (self._n_km1_splx + self._n_k_splx, *ch_dims),
@@ -332,7 +331,7 @@ class MixedWeakLaplacianBlocks:
         For the mixed formulation representation of the linear system
         $S_k x = b$, Unpack the mixed cochain [y, x] into the two components,
         $x$, which satisfies the original $S_k x = b$, and $y$, which is the
-        codifferential of $x$.
+        codifferential of $x$ when the auxiliary load is zero.
 
         Parameters
         ----------
@@ -342,9 +341,10 @@ class MixedWeakLaplacianBlocks:
         Returns
         -------
         primary_sol : [k_splx, *ch]
-            The $k$-cochain as the solution to the original $S_k x = b$.
+            The primary degree-$k$ solution to the original $S_k x = b$.
         aux_sol : [km1_splx, *ch]
-            The codifferential of $x$ (i.e., $y = \delta x$)
+            The auxiliary degree-$(k-1)$ solution ; equal to the codifferential
+            of the `primary_sol` when the auxiliary load is zero.
         """
         primary_sol = sol[self._n_km1_splx :]
         aux_sol = sol[: self._n_km1_splx] / math.sqrt(self.down_scale)
