@@ -11,6 +11,8 @@ from cochain.sparse.linalg.eigen import (
     lobpcg,
 )
 
+from ._utils import dense_gep
+
 itemize_preconditioners = pytest.mark.parametrize(
     "preconditioner",
     [
@@ -22,20 +24,6 @@ itemize_preconditioners = pytest.mark.parametrize(
         ),
     ],
 )
-
-
-def dense_gep(
-    a: Float[Tensor, "m m"], m: Float[Tensor, "m m"]
-) -> tuple[Float[Tensor, " k"], Float[Tensor, "m k"]]:
-    # Since torch.linalg.eigh() does not support GEP, need to perform Cholesky
-    # whitening on A.
-    m_cho_inv = torch.linalg.inv(torch.linalg.cholesky(m))
-    a_whitened = m_cho_inv @ a @ m_cho_inv.T
-
-    eig_vals_true, eig_vecs_whitened = torch.linalg.eigh(a_whitened)
-    eig_vecs_true = m_cho_inv.T @ eig_vecs_whitened
-
-    return eig_vals_true, eig_vecs_true
 
 
 def test_lobpcg_config_v0_expansion_and_batched_forward(
