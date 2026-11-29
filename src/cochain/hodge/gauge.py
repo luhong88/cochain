@@ -384,6 +384,18 @@ class MixedGaugeFixedSystem:
             incompatibility=incompatibility,
         )
 
+        # mixed_blocks.build_rhs() cannot infer channel dims from the gauge_constraint.
+        if (
+            (primary_load is None)
+            and (aux_load is None)
+            and (gauge_constraint is not None)
+        ):
+            primary_load = torch.zeros(
+                (self.mixed_blocks.size(-1), *ch_dims),
+                dtype=self.dtype,
+                device=self.device,
+            )
+
         mixed_load = self.mixed_blocks.build_rhs(primary_load, aux_load)
 
         if self.b_k == 0:
