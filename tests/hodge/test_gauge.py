@@ -65,6 +65,8 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
     """Test that the GaugeFixedSystem produces minimum-M-norm solutions with zero gauge constraint target."""
     mesh = request.getfixturevalue(mesh).to(dtype=torch.float64, device=device)
 
+    ch_dims = (3,)
+
     for k, (betti, kwargs) in enumerate(
         zip(
             bettis,
@@ -83,6 +85,8 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
         s_k_dense = s_k.to_dense()
         m_k_dense = m_k.to_dense()
 
+        n_k_splx = m_k.size(-1)
+
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
             # GEP is more robust for small systems for which LOBPCG fails.
@@ -90,28 +94,29 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
             kernel = eig_vecs[:, :betti]
         else:
             # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
-            kernel = m_k_dense.new_empty((m_k.size(-1), 0))
+            kernel = m_k_dense.new_empty((n_k_splx, 0))
 
         gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
         solver = SuperLU(gauge_sys.lhs, backend="scipy")
 
         weak_load = _get_compatible_load(
-            load=torch.randn((m_k.size(-1), 3), dtype=m_k.dtype, device=m_k.device),
+            load=torch.randn((n_k_splx, *ch_dims), dtype=m_k.dtype, device=m_k.device),
             mass=m_k,
             kernel=kernel,
         )
         primary_sol_true = _min_m_norm_solve(a=s_k_dense, b=weak_load, m=m_k_dense)
 
-        # First test with compatible loads.
+        # (1) Compatible loads with zero gauge constraints.
+        # Minimum-M-norm primary sol + zero Lagrange multiplier.
         rhs, _ = gauge_sys.build_rhs(weak_load, incompatibility="raise")
         sol = solver(rhs)
         primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
 
         torch.testing.assert_close(primary_sol, primary_sol_true)
-        # When the load is compatible, the Lagrange multiplier should be zero.
         torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
 
-        # Then test with incompatible loads when the kernel is nontrivial.
+        # (2) Incompatible loads with zero gauge constraints (nontrivial kernel).
+        # Minimum-M-norm primary sol + nonzero Lagrange multiplier.
         if betti > 0:
             # The incompatible weak load component lives in span(M_k@H).
             incompat_load = weak_load + (m_k @ kernel[:, [0]])
@@ -126,3 +131,62 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
 
             torch.testing.assert_close(primary_sol, primary_sol_true)
             torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+        # (3) Compatible loads with nonzero gauge constraints (nontrivial kernel).
+        # Non-minimum-norm primary sol + zero Lagrange multiplier.
+        if betti > 0:
+            gauge_constraint = torch.randn(
+                (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+            )
+            null_component = kernel @ gauge_constraint
+
+            rhs, _ = gauge_sys.build_rhs(
+                weak_load, gauge_constraint, incompatibility="raise"
+            )
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+            torch.testing.assert_close(primary_sol, primary_sol_true + null_component)
+            torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
+
+        # (4) Zero primary loads with nonzero gauge constraints (nontrivial kernel).
+        # Primary sol in the kernel + zero Lagrange multiplier.
+        if betti > 0:
+            rhs, _ = gauge_sys.build_rhs(
+                None, gauge_constraint, incompatibility="raise"
+            )
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+            torch.testing.assert_close(primary_sol, null_component)
+            torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
+
+        # (5) Incompatible loads with nonzero gauge constraints (nontrivial kernel).
+        # Non-minimum-norm primary sol + nonzero Lagrange multiplier.
+        if betti > 0:
+            rhs, compatibility = gauge_sys.build_rhs(
+                incompat_load, gauge_constraint, incompatibility="project"
+            )
+            assert not compatibility.all_compatible.item()
+
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+            torch.testing.assert_close(primary_sol, primary_sol_true + null_component)
+            torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+        # (6) Nonzero gauge constraints (trivial kernel).
+        # No-op (equal to (1) for trivial kernel).
+        if betti == 0:
+            gauge_constraint = torch.randn(
+                (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+            )
+
+            rhs, _ = gauge_sys.build_rhs(
+                weak_load, gauge_constraint, incompatibility="raise"
+            )
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+            torch.testing.assert_close(primary_sol, primary_sol_true)
+            torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
