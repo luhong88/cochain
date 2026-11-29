@@ -417,8 +417,8 @@ class MixedGaugeFixedSystem:
             target; solves the range-projected primary equation if `primary_load`
             is incompatible.
         aux_sol : [km1_splx, *ch]
-            The auxiliary degree-$(k-1)$ solution ; equal to the
-            codifferential of the `primary_sol` when the auxiliary load is zero.
+            The auxiliary degree-$(k-1)$ solution ; equal to the codifferential
+            of the `primary_sol` when the auxiliary load is zero.
         lagrange_mult : [b_k, *ch]
             The KKT Lagrange multiplier.
         """
