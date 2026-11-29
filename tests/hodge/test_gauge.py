@@ -8,7 +8,7 @@ from cochain.hodge.gauge import GaugeFixedSystem
 from cochain.metric.tet import tet_masses
 from cochain.sparse.decoupled_tensor import BaseDecoupledTensor
 from cochain.sparse.linalg.eigen import solve_dense_gep
-from cochain.sparse.linalg.solvers import splu
+from cochain.sparse.linalg.solvers import SuperLU
 
 from . import _tet_utils
 
@@ -31,7 +31,11 @@ def _min_m_norm_solve(
     m: Float[Tensor, "*b n n"],
     rtol: float | None = None,
 ) -> Float[Tensor, "*b n"] | Float[Tensor, "*b n k"]:
-    """Compute the minimum M-norm solution x to A @ x = b using the pseudoinverse."""
+    """
+    Compute the minimum M-norm solution x to A @ x = b using the pseudoinverse.
+
+    Note that the RHS b must be a compatible weak load.
+    """
     # Ensure b has a trailing column dimension for matrix ops.
     is_1d_rhs = b.ndim == a.ndim - 1
     b_mat = b.unsqueeze(-1) if is_1d_rhs else b
@@ -81,7 +85,7 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
 
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
-            # GEP is robust for small systems for which LOBPCG fails.
+            # GEP is more robust for small systems for which LOBPCG fails.
             _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
             kernel = eig_vecs[:, :betti]
         else:
@@ -89,19 +93,36 @@ def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
             kernel = m_k_dense.new_empty((m_k.size(-1), 0))
 
         gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
+        solver = SuperLU(gauge_sys.lhs, backend="scipy")
 
         weak_load = _get_compatible_load(
             load=torch.randn((m_k.size(-1), 3), dtype=m_k.dtype, device=m_k.device),
             mass=m_k,
             kernel=kernel,
         )
-
-        rhs, _ = gauge_sys.build_rhs(weak_load, incompatibility="raise")
-
-        sol = splu(a=gauge_sys.lhs, b=rhs, backend="scipy")
-        primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
-
         primary_sol_true = _min_m_norm_solve(a=s_k_dense, b=weak_load, m=m_k_dense)
 
+        # First test with compatible loads.
+        rhs, _ = gauge_sys.build_rhs(weak_load, incompatibility="raise")
+        sol = solver(rhs)
+        primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
         torch.testing.assert_close(primary_sol, primary_sol_true)
+        # When the load is compatible, the Lagrange multiplier should be zero.
         torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
+
+        # Then test with incompatible loads when the kernel is nontrivial.
+        if betti > 0:
+            # The incompatible weak load component lives in span(M_k@H).
+            incompat_load = weak_load + (m_k @ kernel[:, [0]])
+            rhs, compatibility = gauge_sys.build_rhs(
+                incompat_load, incompatibility="project"
+            )
+            assert not compatibility.all_compatible.item()
+
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+            lagrange_mult_true = kernel.T @ incompat_load
+
+            torch.testing.assert_close(primary_sol, primary_sol_true)
+            torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
