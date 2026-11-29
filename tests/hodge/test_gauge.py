@@ -4,13 +4,15 @@ from einops import einsum
 from jaxtyping import Float
 from torch import Tensor
 
+from cochain.complex import SimplicialMesh
 from cochain.hodge.gauge import GaugeFixedSystem
 from cochain.metric.tet import tet_masses
+from cochain.metric.tri import tri_hodge_stars
 from cochain.sparse.decoupled_tensor import BaseDecoupledTensor
 from cochain.sparse.linalg.eigen import solve_dense_gep
 from cochain.sparse.linalg.solvers import SuperLU
 
-from . import _tet_utils
+from . import _tet_utils, _tri_utils
 
 
 def _get_compatible_load(
@@ -56,31 +58,47 @@ def _min_m_norm_solve(
 @pytest.mark.parametrize(
     "mesh, bettis",
     [
+        ("icosphere_mesh", [1, 0, 1]),
+        ("two_tris_mesh", [1, 0, 0]),
+        ("two_disjoint_tris_mesh", [2, 0, 0]),
+        ("flat_annulus_mesh", [1, 1, 0]),
         ("two_tets_mesh", [1, 0, 0, 0]),
         ("solid_torus_mesh", [1, 1, 0, 0]),
         ("solid_spherical_shell_mesh", [1, 0, 1, 0]),
     ],
 )
-def test_gauge_fixed_system_min_norm_sol(mesh, bettis, request, device):
-    """Test that the GaugeFixedSystem produces minimum-M-norm solutions with zero gauge constraint target."""
-    mesh = request.getfixturevalue(mesh).to(dtype=torch.float64, device=device)
+def test_gauge_fixed_system(mesh, bettis, request, device):
+    mesh: SimplicialMesh = request.getfixturevalue(mesh).to(
+        dtype=torch.float64, device=device
+    )
 
     ch_dims = (3,)
 
-    for k, (betti, kwargs) in enumerate(
-        zip(
-            bettis,
-            (
-                {"method": "consistent"},
-                {},
-                {"method": "inv_star"},
-                {"method": "inv_star"},
-            ),
-            strict=True,
-        )
-    ):
-        s_k = getattr(_tet_utils, f"weak_laplacian_{k}")(mesh, **kwargs)
-        m_k = getattr(tet_masses, f"mass_{k}")(mesh)
+    tri_laplacian_kwargs = {"dual_complex": "barycentric"}
+    tri_hodge_star_kwargs = [{}, {"dual_complex": "barycentric"}, {}]
+    tet_kwargs = [
+        {"method": "consistent"},
+        {},
+        {"method": "inv_star"},
+        {"method": "inv_star"},
+    ]
+
+    for k, betti in enumerate(bettis):
+        if mesh.dim == 2:
+            l_k = getattr(_tri_utils, f"hodge_laplacian_{k}")(
+                mesh, **tri_laplacian_kwargs
+            )
+            m_k = getattr(tri_hodge_stars, f"star_{k}")(
+                mesh, **tri_hodge_star_kwargs[k]
+            )
+            s_k = m_k @ l_k
+
+        elif mesh.dim == 3:
+            s_k = getattr(_tet_utils, f"weak_laplacian_{k}")(mesh, **tet_kwargs[k])
+            m_k = getattr(tet_masses, f"mass_{k}")(mesh)
+
+        else:
+            raise ValueError()
 
         s_k_dense = s_k.to_dense()
         m_k_dense = m_k.to_dense()
