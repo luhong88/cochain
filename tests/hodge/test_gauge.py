@@ -13,7 +13,7 @@ from cochain.metric.tet import tet_masses
 from cochain.metric.tri import tri_hodge_stars
 from cochain.sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
 from cochain.sparse.linalg.eigen import solve_dense_gep
-from cochain.sparse.linalg.solvers import SuperLU
+from cochain.sparse.linalg.solvers import SuperLU, splu
 
 from . import _tet_utils, _tri_utils
 
@@ -456,6 +456,90 @@ def test_mixed_gauge_fixed_system(
         torch.testing.assert_close(primary_sol, primary_sol_true)
         torch.testing.assert_close(aux_sol, aux_sol_true)
         torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+
+@pytest.mark.parametrize(
+    "mesh, b_2",
+    [
+        ("two_tets_mesh", 0),
+        ("solid_spherical_shell_mesh", 1),
+    ],
+)
+def test_mixed_gauge_fixed_sublaplacian_system(
+    mesh,
+    b_2,
+    request,
+    device,
+):
+    mesh: SimplicialMesh = request.getfixturevalue(mesh).to(
+        dtype=torch.float64, device=device
+    )
+
+    scale = 2.0
+    ch_dims = (3,)
+
+    s_2_blocks = _tet_utils.weak_laplacian_2(
+        mesh,
+        method="mixed",
+        up_scale=scale,
+    )
+    s_2_dense = _tet_utils.weak_laplacian_2(
+        mesh,
+        method="solver",
+        up_scale=scale,
+    )
+
+    s_2_down_blocks = _tet_utils.weak_laplacian_2_curl_curl(
+        mesh, method="mixed", up_scale=scale
+    )
+    s_2_down_dense = _tet_utils.weak_laplacian_2_curl_curl(
+        mesh, method="solver", up_scale=scale
+    )
+
+    mass_1_solver = SuperLU(s_2_blocks.mass_km1, backend="scipy")
+    m_2_dense = s_2_blocks.mass_k.to_dense()
+
+    if b_2 > 0:
+        _, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
+        full_kernel = eig_vecs[:, :b_2]
+    else:
+        full_kernel = m_2_dense.new_empty((mesh.n_splx[2], 0))
+
+    gauge_sys = MixedGaugeFixedSystem(s_2_blocks, full_kernel)
+    gauge_sys_solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+    primary_cochain = torch.randn(
+        (mesh.n_splx[2], *ch_dims),
+        dtype=m_2_dense.dtype,
+        device=m_2_dense.device,
+    )
+    aux_cochain = splu(
+        s_2_down_blocks.mass_km1,
+        s_2_down_blocks.build_codiff_rhs(primary_cochain),
+        backend="scipy",
+    )
+    weak_primary_load = s_2_down_blocks.matvec_with_codiff(primary_cochain, aux_cochain)
+
+    primary_sol_true = _min_m_norm_solve(
+        a=s_2_down_dense, b=weak_primary_load, m=m_2_dense
+    )
+
+    codiff_rhs = s_2_blocks.cbd_km1.T @ (s_2_blocks.mass_k @ primary_sol_true)
+    aux_sol_true = mass_1_solver(codiff_rhs)
+
+    rhs, _ = gauge_sys.build_rhs(
+        weak_primary_load,
+        None,
+        None,
+        incompatibility="project",
+    )
+
+    sol = gauge_sys_solver(rhs)
+    primary_sol, aux_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+    torch.testing.assert_close(primary_sol, primary_sol_true)
+    torch.testing.assert_close(aux_sol, aux_sol_true)
+    torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
 
 
 def test_gauge_incompatibility_policies_and_validation(
