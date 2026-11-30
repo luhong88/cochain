@@ -6,9 +6,14 @@ from einops import einsum
 from jaxtyping import Float
 from torch import Tensor
 
+from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
 from cochain.hodge.gauge import GaugeFixedSystem, MixedGaugeFixedSystem
-from cochain.hodge.laplacians import MixedWeakLaplacianBlocks
+from cochain.hodge.laplacians import (
+    MixedWeakLaplacianBlocks,
+    weak_down_laplacian,
+    weak_up_laplacian,
+)
 from cochain.metric.tet import tet_masses
 from cochain.metric.tri import tri_hodge_stars
 from cochain.sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
@@ -120,6 +125,130 @@ def test_gauge_fixed_system(
         m_k_dense = m_k.to_dense()
 
         n_k_splx = m_k.size(-1)
+
+        if betti > 0:
+            # Use the dense GEP util here instead of LOBPCG, because the dense
+            # GEP is more robust for small systems for which LOBPCG fails.
+            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = eig_vecs[:, :betti]
+        else:
+            # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
+            kernel = m_k_dense.new_empty((n_k_splx, 0))
+
+        gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
+        solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+        # Whether the primary weak load is compatible affects the Lagrange multiplier.
+        # Whether the gauge constraint target is zero affects whether the primary
+        # deg-k solution has a component in the kernel.
+        match primary_load_type:
+            case "compatible":
+                weak_load = _get_compatible_load(
+                    load=torch.randn(
+                        (n_k_splx, *ch_dims), dtype=m_k.dtype, device=m_k.device
+                    ),
+                    mass=m_k,
+                    kernel=kernel,
+                )
+                min_norm_sol = _min_m_norm_solve(a=s_k_dense, b=weak_load, m=m_k_dense)
+                lagrange_mult_true = s_k_dense.new_zeros((betti, *ch_dims))
+
+            case "incompatible":
+                compatible_load = _get_compatible_load(
+                    load=torch.randn(
+                        (n_k_splx, *ch_dims), dtype=m_k.dtype, device=m_k.device
+                    ),
+                    mass=m_k,
+                    kernel=kernel,
+                )
+                # The incompatible weak load component lives in span(M_k@H).
+                incompatible_load = m_k @ kernel[:, [0]]
+
+                weak_load = compatible_load + incompatible_load
+                min_norm_sol = _min_m_norm_solve(
+                    a=s_k_dense, b=compatible_load, m=m_k_dense
+                )
+                lagrange_mult_true = kernel.T @ weak_load
+
+            case "zero":
+                weak_load = None
+                min_norm_sol = s_k_dense.new_zeros((n_k_splx, *ch_dims))
+                lagrange_mult_true = s_k_dense.new_zeros((betti, *ch_dims))
+
+        if gauge_constraint_is_zero:
+            gauge_constraint = None
+            primary_sol_true = min_norm_sol
+        else:
+            # When the kernel is trivial, the gauge_constraint should be
+            # ignored automatically.
+            gauge_constraint = torch.randn(
+                (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+            )
+            null_component = kernel @ gauge_constraint
+            primary_sol_true = min_norm_sol + null_component
+
+        rhs, compatibility = gauge_sys.build_rhs(
+            weak_load, gauge_constraint, incompatibility="project"
+        )
+        assert compatibility.all_compatible.item() == (
+            primary_load_type in ["compatible", "zero"]
+        )
+
+        sol = solver(rhs)
+        primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+        torch.testing.assert_close(primary_sol, primary_sol_true)
+        torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+
+@pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible", "zero"])
+@pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
+def test_gauge_fixed_system_with_rel_bcs(
+    simple_sc_mesh,
+    primary_load_type,
+    gauge_constraint_is_zero,
+    device,
+):
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    rel_bettis = [0, 1, 0, 0]
+
+    # When both the primary_load and gauge_constraint is None,
+    # the channel dims cannot be inferred and is assumed to be trivial.
+    if (primary_load_type == "zero") and gauge_constraint_is_zero:
+        ch_dims = tuple()
+    else:
+        ch_dims = (3,)
+
+    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+
+    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    tet_kwargs = [
+        {"method": "consistent"},
+        {},
+        {"method": "inv_star"},
+        {"method": "inv_star"},
+    ]
+
+    for k, betti in enumerate(rel_bettis):
+        kernel_is_trivial = betti == 0
+        if (primary_load_type == "incompatible") and kernel_is_trivial:
+            continue
+
+        s_k = getattr(_tet_utils, f"weak_laplacian_{k}")(
+            mesh, bc_cache=bc_cache, **tet_kwargs[k]
+        )
+
+        m_k_full = getattr(tet_masses, f"mass_{k}")(mesh)
+        m_k = bc_cache.restrict_op(k, m_k_full)
+
+        s_k_dense = s_k.to_dense()
+        m_k_dense = m_k.to_dense()
+
+        n_k_splx = bc_sel.n_retained_splx[k]
 
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
@@ -342,6 +471,192 @@ def test_mixed_gauge_fixed_system(
 
         n_km1_splx = s_k_blocks.mass_km1.size(-1)
         n_k_splx = s_k_blocks.mass_k.size(-1)
+
+        if betti > 0:
+            # Use the dense GEP util here instead of LOBPCG, because the dense
+            # GEP is more robust for small systems for which LOBPCG fails.
+            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = eig_vecs[:, :betti]
+        else:
+            # For b_k = 0, the MixedGaugeFixedSystem should be a simple pass through.
+            kernel = m_k_dense.new_empty((n_k_splx, 0))
+
+        gauge_sys = MixedGaugeFixedSystem(s_k_blocks, kernel)
+        gauge_sys_solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+        # Whether the primary weak load is compatible affects the Lagrange multiplier.
+        # Whether the auxiliary weak load is zero affects the codiff relation.
+        # Whether the gauge constraint target is zero affects whether the primary
+        # deg-k solution has a component in the kernel.
+        match primary_load_type:
+            case "compatible":
+                weak_primary_load = _get_compatible_load(
+                    load=torch.randn(
+                        (n_k_splx, *ch_dims),
+                        dtype=m_k_dense.dtype,
+                        device=m_k_dense.device,
+                    ),
+                    mass=m_k_dense,
+                    kernel=kernel,
+                )
+                compatible_primary_load = weak_primary_load
+                lagrange_mult_true = s_k_dense.new_zeros((betti, *ch_dims))
+
+            case "incompatible":
+                compatible_primary_load = _get_compatible_load(
+                    load=torch.randn(
+                        (n_k_splx, *ch_dims),
+                        dtype=m_k_dense.dtype,
+                        device=m_k_dense.device,
+                    ),
+                    mass=m_k_dense,
+                    kernel=kernel,
+                )
+                # The incompatible weak load component lives in span(M_k@H).
+                incompatible_load = m_k_dense @ kernel[:, [0]]
+
+                weak_primary_load = compatible_primary_load + incompatible_load
+                lagrange_mult_true = kernel.T @ weak_primary_load
+
+            case "zero":
+                weak_primary_load = None
+                compatible_primary_load = s_k_dense.new_zeros((n_k_splx, *ch_dims))
+                lagrange_mult_true = s_k_dense.new_zeros((betti, *ch_dims))
+
+        # When the weak auxiliary load is not zero, it effectively shifts the
+        # Schur-complement primary RHS as
+        #
+        # r_k -> r_k + τ_down * M_k @ d_{k-1} @ inv(M_{k-1}) @ r_{k-1}
+        #
+        # This shifted RHS can be used in combination with the dense Schur-complement
+        # S_k to determine the minimum-M_k-norm using _min_m_norm_solve(). Note
+        # that the shift is always orthogonal to H (since all harmonic forms are
+        # co-closed d_{k-1}.T@M_kH =0) and thus does not affect the compatibility
+        # of the (shifted) weak primary load.
+        if aux_load_is_zero:
+            weak_aux_load = None
+            shifted_primary_load = compatible_primary_load
+        else:
+            weak_aux_load = torch.randn(
+                (n_km1_splx, *ch_dims), dtype=m_k_dense.dtype, device=m_k_dense.device
+            )
+            shifted_primary_load = compatible_primary_load + down_scale * (
+                s_k_blocks.mass_k
+                @ (s_k_blocks.cbd_km1 @ mass_km1_solver(weak_aux_load))
+            )
+
+        min_norm_primary_sol = _min_m_norm_solve(
+            a=s_k_dense, b=shifted_primary_load, m=m_k_dense
+        )
+
+        if gauge_constraint_is_zero:
+            gauge_constraint = None
+            primary_sol_true = min_norm_primary_sol
+        else:
+            # When the kernel is trivial, the gauge_constraint should be
+            # ignored automatically.
+            gauge_constraint = torch.randn(
+                (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+            )
+            null_component = kernel @ gauge_constraint
+            primary_sol_true = min_norm_primary_sol + null_component
+
+        # When the weak auxiliary load is not zero, the shifted codiff relation
+        # between the primary and auxiliary solutions is y = δ_k@x - inv(M_{k-1})@r_{k-1},
+        # or y = inv(M_{k-1} @ (d_{k-1}.T @ M_k @ x - r_{k-1})
+        codiff_rhs = s_k_blocks.cbd_km1.T @ (s_k_blocks.mass_k @ primary_sol_true)
+        if weak_aux_load is not None:
+            codiff_rhs = codiff_rhs - weak_aux_load
+        aux_sol_true = mass_km1_solver(codiff_rhs)
+
+        rhs, compatibility = gauge_sys.build_rhs(
+            weak_primary_load,
+            weak_aux_load,
+            gauge_constraint,
+            incompatibility="project",
+        )
+        assert compatibility.all_compatible.item() == (
+            primary_load_type in ["compatible", "zero"]
+        )
+
+        sol = gauge_sys_solver(rhs)
+        primary_sol, aux_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+        torch.testing.assert_close(primary_sol, primary_sol_true)
+        torch.testing.assert_close(aux_sol, aux_sol_true)
+        torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+
+@pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible", "zero"])
+@pytest.mark.parametrize("aux_load_is_zero", [True, False])
+@pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
+def test_mixed_gauge_fixed_system_with_rel_bc(
+    simple_sc_mesh,
+    primary_load_type,
+    aux_load_is_zero,
+    gauge_constraint_is_zero,
+    device,
+):
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    rel_bettis = [1, 0]
+
+    if (primary_load_type == "incompatible") and all(b == 0 for b in rel_bettis):
+        pytest.skip()
+
+    # When primary_load, aux_load, and gauge_constraint are all None,
+    # the channel dims cannot be inferred and are assumed to be trivial.
+    if (primary_load_type == "zero") and aux_load_is_zero and gauge_constraint_is_zero:
+        ch_dims = tuple()
+    else:
+        ch_dims = (3,)
+
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+
+    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    # Only consider the weak 1- and 2-Laplacians.
+    for k, betti in enumerate(rel_bettis, start=1):
+        kernel_is_trivial = betti == 0
+        if (primary_load_type == "incompatible") and kernel_is_trivial:
+            continue
+
+        mass_km1_full = getattr(tet_masses, f"mass_{k - 1}")(mesh)
+        mass_k_full = getattr(tet_masses, f"mass_{k}")(mesh)
+        mass_kp1_full = getattr(tet_masses, f"mass_{k + 1}")(mesh)
+
+        mass_km1 = bc_cache.restrict_op(k - 1, mass_km1_full)
+        mass_k = bc_cache.restrict_op(k, mass_k_full)
+        mass_kp1 = bc_cache.restrict_op(k + 1, mass_kp1_full)
+
+        s_k_blocks = MixedWeakLaplacianBlocks(
+            cbd_km1=bc_cache.restricted_cbd[k - 1],
+            cbd_k=bc_cache.restricted_cbd[k],
+            mass_km1=mass_km1,
+            mass_k=mass_k,
+            mass_kp1=mass_kp1,
+            down_scale=down_scale,
+            up_scale=up_scale,
+        )
+
+        mass_km1_solver = SuperLU(s_k_blocks.mass_km1, backend="scipy")
+
+        # Form the dense primal Schur-complement weak k-Laplacian S_k for GEP
+        # and minimum-M_k-norm reference solves.
+        s_k_down = weak_down_laplacian(
+            bc_cache.restricted_cbd[k - 1], mass_k, mass_km1=mass_km1
+        )
+        s_k_up = weak_up_laplacian(bc_cache.restricted_cbd[k], mass_kp1).to_dense()
+        s_k_dense = down_scale * s_k_down + up_scale * s_k_up
+        m_k_dense = s_k_blocks.mass_k.to_dense()
+
+        n_km1_splx = bc_sel.n_retained_splx[k - 1]
+        n_k_splx = bc_sel.n_retained_splx[k]
 
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
