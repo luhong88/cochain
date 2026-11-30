@@ -11,7 +11,7 @@ from cochain.hodge.gauge import GaugeFixedSystem, MixedGaugeFixedSystem
 from cochain.hodge.laplacians import MixedWeakLaplacianBlocks
 from cochain.metric.tet import tet_masses
 from cochain.metric.tri import tri_hodge_stars
-from cochain.sparse.decoupled_tensor import BaseDecoupledTensor
+from cochain.sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
 from cochain.sparse.linalg.eigen import solve_dense_gep
 from cochain.sparse.linalg.solvers import SuperLU
 
@@ -194,6 +194,88 @@ def test_gauge_fixed_system(
 
         torch.testing.assert_close(primary_sol, primary_sol_true)
         torch.testing.assert_close(lagrange_mult, lagrange_mult_true)
+
+
+@pytest.mark.parametrize(
+    "mesh, b_1",
+    [
+        ("two_tris_mesh", 0),
+        ("flat_annulus_mesh", 1),
+        ("two_tets_mesh", 0),
+        ("solid_torus_mesh", 1),
+    ],
+)
+@pytest.mark.parametrize("sublaplacian_type", ["up", "down"])
+def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, device):
+    mesh: SimplicialMesh = request.getfixturevalue(mesh).to(
+        dtype=torch.float64, device=device
+    )
+
+    scale = 2.0
+    ch_dims = (3,)
+
+    if mesh.dim == 2:
+        m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
+        s_1_down = m_1 @ _tri_utils.hodge_laplacian_1_grad_div(
+            mesh, dual_complex="barycentric"
+        )
+        s_1_up = m_1 @ _tri_utils.hodge_laplacian_1_curl_curl(
+            mesh, dual_complex="barycentric"
+        )
+
+        match sublaplacian_type:
+            case "down":
+                s_1 = SparseDecoupledTensor.assemble(scale * s_1_up, s_1_down)
+                s_1_sub = s_1_down
+            case "up":
+                s_1 = SparseDecoupledTensor.assemble(s_1_up, scale * s_1_down)
+                s_1_sub = s_1_up
+            case _:
+                raise ValueError()
+
+    elif mesh.dim == 3:
+        m_1 = tet_masses.mass_1(mesh)
+
+        match sublaplacian_type:
+            case "down":
+                s_1 = _tet_utils.weak_laplacian_1(mesh, up_scale=scale)
+                s_1_sub = _tet_utils.weak_laplacian_1_grad_div(mesh)
+            case "up":
+                s_1 = _tet_utils.weak_laplacian_1(mesh, down_scale=scale)
+                s_1_sub = _tet_utils.weak_laplacian_1_curl_curl(mesh)
+            case _:
+                raise ValueError()
+
+    else:
+        raise ValueError()
+
+    s_1_dense = s_1.to_dense()
+    s_1_sub_dense = s_1_sub.to_dense()
+    m_1_dense = m_1.to_dense()
+
+    if b_1 > 0:
+        _, eig_vecs = solve_dense_gep(s_1_dense, m_1_dense)
+        full_kernel = eig_vecs[:, :b_1]
+    else:
+        full_kernel = m_1_dense.new_empty((mesh.n_splx[1], 0))
+
+    gauge_sys = GaugeFixedSystem(s_1, m_1, full_kernel)
+    solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+    # A simple way to get a weak primary load orthogonal to ker(S_sub) is to use
+    # a vector in im(S_sub).
+    weak_load = s_1_sub @ torch.randn(
+        (mesh.n_splx[1], *ch_dims), dtype=m_1.dtype, device=m_1.device
+    )
+    primary_sol_true = _min_m_norm_solve(a=s_1_sub_dense, b=weak_load, m=m_1_dense)
+
+    rhs, _ = gauge_sys.build_rhs(weak_load, None, incompatibility="project")
+
+    sol = solver(rhs)
+    primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+
+    torch.testing.assert_close(primary_sol, primary_sol_true)
+    torch.testing.assert_close(lagrange_mult, torch.zeros_like(lagrange_mult))
 
 
 @pytest.mark.parametrize(
