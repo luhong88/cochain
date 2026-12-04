@@ -10,14 +10,14 @@ First, follow the [PyTorch installation guide](https://pytorch.org/get-started/l
 pip install cochain
 ```
 
-`cochain` is tested against `python>=3.11` and `torch>=2.9.0`, but it will likely work with older versions of both.
+`cochain` is tested against `python>=3.11` and `torch>=2.11.0`, but it will likely work with older versions of both.
 
 ### Hardware-accelerated dependencies
 
-Some sparse linear algebra routines require the following additional dependencies to enable CUDA-specific accelerations; currently, `cochain` is tested against CUDA 12.
+Some sparse linear algebra routines require the following additional dependencies to enable CUDA-specific accelerations; currently, `cochain` is tested against CUDA 13.
 
 * `CuPy`: see the [installation guide](https://docs.cupy.dev/en/stable/install.html); version `>=14.0.0` is required for compatibility with `NumPy` 2.0.
-* `nvmath-python`: see the [installation guide](https://docs.nvidia.com/cuda/nvmath-python/latest/installation.html#); version `>=0.5.0` is required because earlier versions lack the sparse linear solver utils.
+* `nvmath-python`: see the [installation guide](https://docs.nvidia.com/cuda/nvmath-python/latest/installation.html#); version `>=1.0.0` is required.
 
 ### Optional dependencies
 
