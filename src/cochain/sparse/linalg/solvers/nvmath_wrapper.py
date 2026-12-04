@@ -118,7 +118,7 @@ class _NVMathSparseSolver(BaseSparseSolver):
 
         if matrix_type == nvmath_sp.DirectSolverMatrixType.SYMMETRIC:
             warnings.warn(
-                "Solving a symmetric indefinite sparse system with `sparse_system_type = 'symmetric'` "
+                "Solving a symmetric indefinite sparse system with `DirectSolverMatrixType = 'SYMMETRIC'` "
                 "may result in severe precision drop with cuDSS backend < 1.0.0.",
                 UserWarning,
             )
@@ -233,8 +233,8 @@ class _NVMathSparseSolver(BaseSparseSolver):
         trans: Literal["N", "T"] = "N",
     ) -> Float[Tensor, " c *ch_flat"] | Float[Tensor, "b c *ch_flat"]:
         """Solve a sparse linear system with the given RHS vector using `DirectSolver()`."""
-        if not b_flat.is_cuda:
-            raise RuntimeError("The input 'b' must be on the CUDA device.")
+        if b_flat.device != self.device:
+            raise RuntimeError("The input 'b' is not on the same device as the solver.")
         if b_flat.dtype != self.dtype:
             raise RuntimeError("The input 'b' has inconsistent dtype.")
 
