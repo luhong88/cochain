@@ -159,7 +159,7 @@ def rand_sp_gep_9x9() -> tuple[Float[Tensor, "9 9"], Float[Tensor, "9 9"]]:
 
 
 @pytest.fixture
-def rand_sp_spd_degenerate_9x9() -> Float[Tensor, "9 9"]:
+def rand_sp_spd_degenerate_8x8() -> Float[Tensor, "8 8"]:
     # Includes a perfectly degenerate subspace (3 eigenvalues equal to 10.0)
     lambdas = torch.tensor([0.1, 0.2, 0.5, 2.0, 10.0, 10.0, 10.0, 45.0])
     mat = rand_sp_sym_matrix(lambdas, k=15)

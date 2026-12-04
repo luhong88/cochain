@@ -684,10 +684,10 @@ def test_gep_shift_invert_forward(rand_sp_gep_6x6, device):
 
 
 def test_lorentzian_regularization_smoke(
-    rand_sp_spd_degenerate_9x9: Float[Tensor, "9 9"], device
+    rand_sp_spd_degenerate_8x8: Float[Tensor, "9 9"], device
 ):
     k = 5
-    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_9x9).to(device)
+    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_8x8).to(device)
     a_sdt.requires_grad_()
 
     eig_vals, eig_vecs = lobpcg(
