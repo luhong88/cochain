@@ -27,10 +27,7 @@ except ImportError:
     _HAS_NVMATH = False
 
 if _HAS_NVMATH:
-    try:
-        from cuda.core import Device
-    except ImportError:
-        from cuda.core.experimental import Device
+    from cuda.core import Device
 
 
 @dataclass
@@ -119,6 +116,13 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 UserWarning,
             )
 
+        if matrix_type == nvmath_sp.DirectSolverMatrixType.SYMMETRIC:
+            warnings.warn(
+                "Solving a symmetric indefinite sparse system with `sparse_system_type = 'symmetric'` "
+                "may result in severe precision drop with cuDSS backend < 1.0.0.",
+                UserWarning,
+            )
+
         self.matrix_type = matrix_type
         self.a_val = a_val
         self.a_pattern = a_pattern
@@ -147,6 +151,8 @@ class _NVMathSparseSolver(BaseSparseSolver):
             b_flat,
             batch_first=self.a_pattern.n_batch_dim > 0,
         )
+        # Save the b_ready shape for future RHS shape validation.
+        self._bready_shape = b_ready.shape
 
         # Do not give DirectSolver constructor the current stream to prevent
         # possible stream mismatch in subsequent calls to the solver by other
@@ -228,7 +234,9 @@ class _NVMathSparseSolver(BaseSparseSolver):
     ) -> Float[Tensor, " c *ch_flat"] | Float[Tensor, "b c *ch_flat"]:
         """Solve a sparse linear system with the given RHS vector using `DirectSolver()`."""
         if not b_flat.is_cuda:
-            raise RuntimeError("The input b must be on the CUDA device.")
+            raise RuntimeError("The input 'b' must be on the CUDA device.")
+        if b_flat.dtype != self.dtype:
+            raise RuntimeError("The input 'b' has inconsistent dtype.")
 
         # Torch may call solve() on a separate thread where nvmath's internal
         # cuda state is uninitialized. We must explicitly call Device(id).set_current()
@@ -282,23 +290,29 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 batch_first=self.a_pattern.n_batch_dim > 0,
             )
 
+            if b_ready.shape != self._bready_shape:
+                raise RuntimeError("The input 'b' has inconsistent shape.")
+
         stream = torch.cuda.current_stream()
 
         # Whenever a is reset, needs to retrigger plan() and factorize(), which
-        # is expensive.
+        # is expensive. Also note that we use reset_operands_unchecked() because
+        # new_a is always guaranteed to be safe because it can only be generated
+        # internally via to_sparse_csr_transposed(), and b_ready has its dtype,
+        # shape, and device checked in this method.
         match (reset_a, reset_b):
             case (True, True):
-                self.solver.reset_operands(a=new_a, b=b_ready, stream=stream)
+                self.solver.reset_operands_unchecked(a=new_a, b=b_ready, stream=stream)
                 self.solver.plan(stream=stream)
                 self.solver.factorize(stream=stream)
 
             case (True, False):
-                self.solver.reset_operands(a=new_a, stream=stream)
+                self.solver.reset_operands_unchecked(a=new_a, stream=stream)
                 self.solver.plan(stream=stream)
                 self.solver.factorize(stream=stream)
 
             case (False, True):
-                self.solver.reset_operands(b=b_ready, stream=stream)
+                self.solver.reset_operands_unchecked(b=b_ready, stream=stream)
 
             case (False, False):
                 pass
