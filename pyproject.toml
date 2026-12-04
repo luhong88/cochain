@@ -49,7 +49,7 @@ dev = [
     "pytest-timeout>=2.4.0",
     "ruff>=0.14.3",
     "scikit-fem>=11.0.0",
-    "torch>=2.9.0",
+    "torch>=2.11.0",
     "cupy-cuda13x>=14.0.0",
     "nvmath-python[cu13]>=1.0.0",
 ]

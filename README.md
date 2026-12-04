@@ -10,7 +10,7 @@ First, follow the [PyTorch installation guide](https://pytorch.org/get-started/l
 pip install cochain
 ```
 
-`cochain` is tested against `python>=3.11` and `torch>=2.9.0`, but it will likely work with older versions of both.
+`cochain` is tested against `python>=3.11` and `torch>=2.11.0`, but it will likely work with older versions of both.
 
 ### Hardware-accelerated dependencies
 
