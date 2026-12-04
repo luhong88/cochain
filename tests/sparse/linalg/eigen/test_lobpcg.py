@@ -671,10 +671,10 @@ def test_gep_shift_invert_forward(rand_sp_gep_6x6, device):
 
 
 def test_lorentzian_regularization_smoke(
-    rand_sp_spd_degenerate_9x9: Float[Tensor, "9 9"], device
+    rand_sp_spd_degenerate_8x8: Float[Tensor, "9 9"], device
 ):
     k = 5
-    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_9x9).to(device)
+    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_8x8).to(device)
     a_sdt.requires_grad_()
 
     eig_vals, eig_vecs = lobpcg(
@@ -690,15 +690,15 @@ def test_lorentzian_regularization_smoke(
 
 
 def test_lorentzian_eig_vals_backward_exactness(
-    rand_sp_spd_degenerate_9x9: Float[Tensor, "9 9"], device
+    rand_sp_spd_9x9: Float[Tensor, "9 9"], device
 ):
     """Eigenvalue gradients should not be affected by Lorentzian regularization."""
     k = 5
 
-    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_9x9).to(device)
+    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_9x9).to(device)
     a_sdt.requires_grad_()
 
-    a_dense = rand_sp_spd_degenerate_9x9.to_dense().to(device)
+    a_dense = rand_sp_spd_9x9.to_dense().to(device)
     a_dense.requires_grad_()
 
     eig_vals_true_all, _ = torch.linalg.eigh(a_dense)
@@ -710,13 +710,10 @@ def test_lorentzian_eig_vals_backward_exactness(
     )
     eig_vals = torch.flip(eig_vals_rev, dims=(0,))
 
-    # Compute loss on the eigenvalues. Note that we cannot just dot the eigenvalues
-    # with a random tensor of the same shape here, because some of the resolved
-    # eigenvalues are degenerate. As such, the basis eigenvectors chosen for
-    # computing the gradient may be different between eigh() and lobpcg(). Therefore,
-    # the coefficient on the degenerate eigenvalues must be identical.
-    eig_vals_loss_true = torch.sum(eig_vals_true)
-    eig_vals_loss = torch.sum(eig_vals)
+    # Compute loss on the eigenvalues.
+    eig_vals_rand = torch.randn_like(eig_vals)
+    eig_vals_loss_true = torch.sum(eig_vals_true * eig_vals_rand)
+    eig_vals_loss = torch.sum(eig_vals * eig_vals_rand)
 
     eig_vals_loss_true.backward()
     eig_vals_loss.backward()
@@ -728,7 +725,7 @@ def test_lorentzian_eig_vals_backward_exactness(
 
 
 def test_lorentzian_isolated_eig_vec_exactness(
-    rand_sp_spd_degenerate_9x9: Float[Tensor, "9 9"], device
+    rand_sp_spd_9x9: Float[Tensor, "9 9"], device
 ):
     """
     Test that the Lorentzian regularization effect is small for large spectral gaps.
@@ -739,17 +736,17 @@ def test_lorentzian_isolated_eig_vec_exactness(
     """
     k = 5
 
-    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_degenerate_9x9).to(device)
+    a_sdt = SparseDecoupledTensor.from_tensor(rand_sp_spd_9x9).to(device)
     a_sdt.requires_grad_()
 
-    a_dense = rand_sp_spd_degenerate_9x9.to_dense().to(device)
+    a_dense = rand_sp_spd_9x9.to_dense().to(device)
     a_dense.requires_grad_()
 
     # Get ground truth.
     _, eig_vecs_true_all = torch.linalg.eigh(a_dense)
     eig_vecs_true_k = eig_vecs_true_all[:, -k:]
 
-    # The top eigenvector 45.0 is isolated from 41.95.
+    # The top eigenvector 45.0 is isolated from 44.0.
     eig_vec_isolated_true = eig_vecs_true_k[:, -1:]
 
     # Subspace projector for the k resolved modes.
@@ -757,7 +754,7 @@ def test_lorentzian_isolated_eig_vec_exactness(
 
     # Run sparse solver with regularization.
     _, eig_vecs_rev = lobpcg(
-        a=a_sdt, m=None, k=k, eps=1e-6, lobpcg_config=LOBPCGConfig(largest=True)
+        a=a_sdt, m=None, k=k, eps=1e-7, lobpcg_config=LOBPCGConfig(largest=True)
     )
     eig_vecs = torch.flip(eig_vecs_rev, dims=(-1,))
     eig_vec_isolated = eig_vecs[:, -1:]
@@ -777,7 +774,6 @@ def test_lorentzian_isolated_eig_vec_exactness(
         torch.unbind(a_sdt.pattern.idx_coo, dim=0)
     ]
 
-    # We expect a tiny divergence caused by eps, so we relax atol/rtol slightly.
-    # If eps=1e-6 and the gap is ~3.0, the perturbation is roughly on the
-    # order of eps / gap^2 ≈ 1e-7.
-    torch.testing.assert_close(a_sdt.grad, a_grad_true, rtol=1e-6, atol=1e-6)
+    # We expect a tiny divergence caused by eps. If eps=1e-7 and the gap is 1.0,
+    # the perturbation is roughly on the order of eps / gap^2 ≈ 1e-7.
+    torch.testing.assert_close(a_sdt.grad, a_grad_true)

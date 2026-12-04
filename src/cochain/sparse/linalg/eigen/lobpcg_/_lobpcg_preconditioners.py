@@ -248,9 +248,12 @@ class ChoPrecond(LOBPCGPreconditioner):
         )
 
         if diag_damp == 0:
+            matrix_type = nvmath_sp.DirectSolverMatrixType.SYMMETRIC
             op_sdt = a_sdt
 
         else:
+            matrix_type = nvmath_sp.DirectSolverMatrixType.SPD
+
             if diag_damp == "auto":
                 # If no eps is given, set eps to be proportional to the average
                 # diagonal entry size, scaled by the dtype machine eps.
@@ -268,7 +271,7 @@ class ChoPrecond(LOBPCGPreconditioner):
             op_sdt.values,
             op_sdt.pattern,
             b_dummy,
-            matrix_type=nvmath_sp.DirectSolverMatrixType.SYMMETRIC,
+            matrix_type=matrix_type,
             config=nvmath_config,
         )
 
