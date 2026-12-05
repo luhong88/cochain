@@ -12,6 +12,7 @@ from jaxtyping import Bool, Float
 from torch import Tensor
 
 from ..sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
+from .kernel import HarmonicBasisDiagnostics
 from .laplacians import MixedWeakLaplacianBlocks, _infer_ch_dims
 
 # TODO: revisit docstring to flesh out theory
@@ -139,10 +140,13 @@ class GaugeFixedSystem:
 
     op: Float[SparseDecoupledTensor, "k_splx k_splx"]
     mass: Float[BaseDecoupledTensor, "k_splx k_splx"]
-    kernel: Float[Tensor, "k_splx b_k"]
+    kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics
 
     def __post_init__(self):
-        object.__setattr__(self, "kernel", self.kernel.detach())
+        if isinstance(self.kernel, HarmonicBasisDiagnostics):
+            object.__setattr__(self, "kernel", self.kernel.basis.detach())
+        else:
+            object.__setattr__(self, "kernel", self.kernel.detach())
 
         if (self.kernel.ndim != 2) or (self.kernel.size(0) != self.op.size(0)):
             raise ValueError("Inconsistent 'kernel' shape.")
@@ -282,10 +286,13 @@ class MixedGaugeFixedSystem:
     """
 
     mixed_blocks: Float[MixedWeakLaplacianBlocks, "k_splx k_splx"]
-    kernel: Float[Tensor, "k_splx b_k"]
+    kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics
 
     def __post_init__(self):
-        object.__setattr__(self, "kernel", self.kernel.detach())
+        if isinstance(self.kernel, HarmonicBasisDiagnostics):
+            object.__setattr__(self, "kernel", self.kernel.basis.detach())
+        else:
+            object.__setattr__(self, "kernel", self.kernel.detach())
 
         if (self.kernel.ndim != 2) or (
             self.kernel.size(0) != self.mixed_blocks.size(0)

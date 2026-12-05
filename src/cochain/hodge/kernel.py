@@ -113,11 +113,11 @@ def check_harmonic_basis(
 
     This function checks these four properties as follows:
 
-    * closedness: $\max_i \|d_k h_i\|_\infty / \|d_k\|_\infty \|h_i\|_inf \le \text{res\_tol}$,
+    * closedness: $\max_i \|d_k h_i\|_\infty / \|d_k\|_\infty \|h_i\|_\infty \le \text{res\_tol}$,
     * Co-closedness: $\max_i \|d_{k-1}^T M_k h_i\|_\infty / \|d_{k-1}^T\|_\infty \|M_k h_i\|_\infty \le \text{res\_tol}$,
     * Orthonormality: $\| H^T M_k H - I_{b_k}\|_\infty \le \text{ortho\_tol}$, and
     * Spectral gap: $\lambda_{b_k + 1} > \text{gap\_atol}$ and, if $b_k > 0$,
-      $\max_{i <= b_k}\lambda_i \le \text{gap\_rtol} \cdot $\lambda_{b_k + 1}$
+      $\max_{i <= b_k}\lambda_i \le \text{gap\_rtol} \cdot \lambda_{b_k + 1}$
 
     In general, it is recommended to first determine $b_k$ topologically (via
     tree-cotree decomposition or Morse complex reduction) before determining the
@@ -201,7 +201,7 @@ def check_harmonic_basis(
         if ortho_tol == "auto":
             ortho_tol = eps**0.5
         if gap_rtol == "auto":
-            gap_rtol = ortho_tol
+            gap_rtol = eps**0.5
 
         failures: list[str] = []
 
@@ -245,10 +245,10 @@ def check_harmonic_basis(
                         f"rtol={float(gap_rtol):.3e})."
                     )
 
-        for msg in failures:
-            if on_failure == "raise":
-                raise ValueError(msg)
-            elif on_failure == "warn":
+        if on_failure == "raise":
+            raise ValueError("\n".join(failures))
+        elif on_failure == "warn":
+            for msg in failures:
                 warnings.warn(msg, UserWarning)
 
     return diagnostics
