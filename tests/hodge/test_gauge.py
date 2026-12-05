@@ -9,6 +9,7 @@ from torch import Tensor
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
 from cochain.hodge.gauge import GaugeFixedSystem, MixedGaugeFixedSystem
+from cochain.hodge.kernel import check_harmonic_basis
 from cochain.hodge.laplacians import (
     MixedWeakLaplacianBlocks,
     weak_down_laplacian,
@@ -129,8 +130,16 @@ def test_gauge_fixed_system(
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
             # GEP is more robust for small systems for which LOBPCG fails.
-            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = eig_vecs[:, :betti]
+            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = check_harmonic_basis(
+                betti=betti,
+                eig_vals=eig_vals,
+                eig_vecs=eig_vecs,
+                cbd_km1=mesh.cbd[k - 1] if k > 0 else None,
+                cbd_k=mesh.cbd[k] if k < mesh.dim else None,
+                mass_k=m_k,
+                on_failure="raise",
+            ).basis
         else:
             # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
             kernel = m_k_dense.new_empty((n_k_splx, 0))
@@ -253,8 +262,16 @@ def test_gauge_fixed_system_with_rel_bcs(
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
             # GEP is more robust for small systems for which LOBPCG fails.
-            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = eig_vecs[:, :betti]
+            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = check_harmonic_basis(
+                betti=betti,
+                eig_vals=eig_vals,
+                eig_vecs=eig_vecs,
+                cbd_km1=bc_cache.restricted_cbd[k - 1] if k > 0 else None,
+                cbd_k=bc_cache.restricted_cbd[k] if k < mesh.dim else None,
+                mass_k=m_k,
+                on_failure="raise",
+            ).basis
         else:
             # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
             kernel = m_k_dense.new_empty((n_k_splx, 0))
@@ -383,8 +400,16 @@ def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, 
     m_1_dense = m_1.to_dense()
 
     if b_1 > 0:
-        _, eig_vecs = solve_dense_gep(s_1_dense, m_1_dense)
-        full_kernel = eig_vecs[:, :b_1]
+        eig_vals, eig_vecs = solve_dense_gep(s_1_dense, m_1_dense)
+        full_kernel = check_harmonic_basis(
+            betti=b_1,
+            eig_vals=eig_vals,
+            eig_vecs=eig_vecs,
+            cbd_km1=mesh.cbd[0],
+            cbd_k=mesh.cbd[1],
+            mass_k=m_1,
+            on_failure="raise",
+        ).basis
     else:
         full_kernel = m_1_dense.new_empty((mesh.n_splx[1], 0))
 
@@ -475,8 +500,16 @@ def test_mixed_gauge_fixed_system(
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
             # GEP is more robust for small systems for which LOBPCG fails.
-            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = eig_vecs[:, :betti]
+            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = check_harmonic_basis(
+                betti=betti,
+                eig_vals=eig_vals,
+                eig_vecs=eig_vecs,
+                cbd_km1=s_k_blocks.cbd_km1,
+                cbd_k=s_k_blocks.cbd_k,
+                mass_k=s_k_blocks.mass_k,
+                on_failure="raise",
+            ).basis
         else:
             # For b_k = 0, the MixedGaugeFixedSystem should be a simple pass through.
             kernel = m_k_dense.new_empty((n_k_splx, 0))
@@ -661,8 +694,16 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
         if betti > 0:
             # Use the dense GEP util here instead of LOBPCG, because the dense
             # GEP is more robust for small systems for which LOBPCG fails.
-            _, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = eig_vecs[:, :betti]
+            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
+            kernel = check_harmonic_basis(
+                betti=betti,
+                eig_vals=eig_vals,
+                eig_vecs=eig_vecs,
+                cbd_km1=s_k_blocks.cbd_km1,
+                cbd_k=s_k_blocks.cbd_k,
+                mass_k=s_k_blocks.mass_k,
+                on_failure="raise",
+            ).basis
         else:
             # For b_k = 0, the MixedGaugeFixedSystem should be a simple pass through.
             kernel = m_k_dense.new_empty((n_k_splx, 0))
@@ -815,8 +856,16 @@ def test_mixed_gauge_fixed_sublaplacian_system(
     m_2_dense = s_2_blocks.mass_k.to_dense()
 
     if b_2 > 0:
-        _, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
-        full_kernel = eig_vecs[:, :b_2]
+        eig_vals, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
+        full_kernel = check_harmonic_basis(
+            betti=b_2,
+            eig_vals=eig_vals,
+            eig_vecs=eig_vecs,
+            cbd_km1=s_2_blocks.cbd_km1,
+            cbd_k=s_2_blocks.cbd_k,
+            mass_k=s_2_blocks.mass_k,
+            on_failure="raise",
+        ).basis
     else:
         full_kernel = m_2_dense.new_empty((mesh.n_splx[2], 0))
 
@@ -869,8 +918,16 @@ def test_gauge_incompatibility_policies_and_validation(
     m_2_sparse = tet_masses.mass_2(mesh)
     m_2_dense = m_2_sparse.to_dense()
 
-    _, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
-    kernel = eig_vecs[:, :1]
+    eig_vals, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
+    kernel = check_harmonic_basis(
+        betti=1,
+        eig_vals=eig_vals,
+        eig_vecs=eig_vecs,
+        cbd_km1=s_2_blocks.cbd_km1,
+        cbd_k=s_2_blocks.cbd_k,
+        mass_k=s_2_blocks.mass_k,
+        on_failure="raise",
+    ).basis
 
     # Kernel shape validation.
     with pytest.raises(ValueError, match="Inconsistent 'kernel' shape"):
@@ -923,8 +980,16 @@ def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
     n_k_splx = m_k.size(-1)
 
     if b_k > 0:
-        _, eig_vecs = solve_dense_gep(s_k.to_dense(), m_k.to_dense())
-        kernel = eig_vecs[:, :b_k]
+        eig_vals, eig_vecs = solve_dense_gep(s_k.to_dense(), m_k.to_dense())
+        kernel = check_harmonic_basis(
+            betti=b_k,
+            eig_vals=eig_vals,
+            eig_vecs=eig_vecs,
+            cbd_km1=mesh.cbd[k - 1] if k > 0 else None,
+            cbd_k=mesh.cbd[k] if k < mesh.dim else None,
+            mass_k=m_k,
+            on_failure="raise",
+        ).basis
     else:
         kernel = torch.empty((n_k_splx, 0), dtype=m_k.dtype, device=m_k.device)
 
@@ -1060,9 +1125,17 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
     s_1_down = weak_down_laplacian(bc_cache.restricted_cbd[0], m_1, mass_km1=m_0)
     s_1_up = weak_up_laplacian(bc_cache.restricted_cbd[1], m_2).to_dense()
     s_1_dense = down_scale * s_1_down + up_scale * s_1_up
-    _, eig_vecs = solve_dense_gep(s_1_dense, m_1.to_dense())
+    eig_vals, eig_vecs = solve_dense_gep(s_1_dense, m_1.to_dense())
     # b_1 is 1 for this mesh.
-    kernel = eig_vecs[:, :1]
+    kernel = check_harmonic_basis(
+        betti=1,
+        eig_vals=eig_vals,
+        eig_vecs=eig_vecs,
+        cbd_km1=s_1_blocks.cbd_km1,
+        cbd_k=s_1_blocks.cbd_k,
+        mass_k=s_1_blocks.mass_k,
+        on_failure="raise",
+    ).basis
 
     gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
     solver = SuperLU(gauge_sys.lhs, backend="scipy")

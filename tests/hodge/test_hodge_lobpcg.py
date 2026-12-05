@@ -13,6 +13,7 @@ from cochain.hodge.eigen import (
     LOBPCGConfig,
     mixed_weak_laplacian_lobpcg,
 )
+from cochain.hodge.kernel import check_harmonic_basis
 from cochain.hodge.laplacians import (
     MixedWeakLaplacianBlocks,
     codifferential,
@@ -624,36 +625,15 @@ def test_asym_sc_mesh_abs_and_rel_homology_group(asym_sc_mesh, backend, device):
             lobpcg_config=LOBPCGConfig(largest=False),
         )
 
-        # Check that the multiplicity of the zero eigenvalue is correct.
-        zero_mask = torch.isclose(
-            eig_vals,
-            torch.zeros_like(eig_vals),
-            atol=1e-5,
-            rtol=0.0,
+        # Validate the harmonic basis, its orthogonality, and the spectral gap.
+        diagnostics = check_harmonic_basis(
+            betti=expected_betti,
+            eig_vals=eig_vals,
+            eig_vecs=eig_vecs,
+            cbd_km1=bc_cache.restricted_cbd[0],
+            cbd_k=bc_cache.restricted_cbd[1],
+            mass_k=m1,
+            gap_atol=1e-5,
+            on_failure="raise",
         )
-        betti = zero_mask.sum()
-        torch.testing.assert_close(betti, torch.tensor(expected_betti, device=device))
-
-        # Check that the zero eigenvectors are in the correct null spaces.
-        if betti > 0:
-            harmonic_basis = eig_vecs[:, zero_mask]
-
-            d_H = torch.linalg.vector_norm(
-                bc_cache.restricted_cbd[1] @ harmonic_basis, dim=0
-            )
-            torch.testing.assert_close(
-                d_H,
-                torch.zeros_like(d_H),
-                atol=1e-5,
-                rtol=0.0,
-            )
-
-            d_M_H = torch.linalg.vector_norm(
-                bc_cache.restricted_cbd[0].T @ m1 @ harmonic_basis, dim=0
-            )
-            torch.testing.assert_close(
-                d_M_H,
-                torch.zeros_like(d_M_H),
-                atol=1e-5,
-                rtol=0.0,
-            )
+        assert diagnostics.basis.shape == (m1.size(0), expected_betti)

@@ -245,10 +245,11 @@ def check_harmonic_basis(
                         f"rtol={float(gap_rtol):.3e})."
                     )
 
-        if on_failure == "raise":
-            raise ValueError("\n".join(failures))
-        elif on_failure == "warn":
-            for msg in failures:
-                warnings.warn(msg, UserWarning)
+        if failures:
+            if on_failure == "raise":
+                raise ValueError("\n".join(failures))
+            elif on_failure == "warn":
+                for msg in failures:
+                    warnings.warn(msg, UserWarning)
 
     return diagnostics
