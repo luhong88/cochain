@@ -122,6 +122,9 @@ def check_harmonic_basis(
     In general, it is recommended to first determine $b_k$ topologically (via
     tree-cotree decomposition or Morse complex reduction) before determining the
     harmonic basis with an eigensolver (such as LOBPCG).
+
+    Note that this function is always run under the `torch.no_grad()` mode and
+    never accumulates gradients.
     """
     inf = float("inf")
     n_eigs = eig_vals.size(0)
