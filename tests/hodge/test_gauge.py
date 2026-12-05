@@ -898,3 +898,466 @@ def test_gauge_incompatibility_policies_and_validation(
         )
 
     assert not compatibility.all_compatible.item()
+
+
+@pytest.mark.parametrize(
+    "mesh, k, b_k",
+    [
+        ("two_tris_mesh", 1, 0),
+        ("flat_annulus_mesh", 1, 1),
+        ("two_disjoint_tris_mesh", 0, 2),
+    ],
+)
+def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
+    """Check the GaugeFixedSystem grad through the rhs tensor."""
+    mesh: SimplicialMesh = request.getfixturevalue(mesh).to(
+        dtype=torch.float64, device=device
+    )
+    ch_dims = (2,)
+    tri_star_kwargs = [{}, {"dual_complex": "barycentric"}, {}]
+
+    l_k = getattr(_tri_utils, f"hodge_laplacian_{k}")(mesh, dual_complex="barycentric")
+    m_k = getattr(tri_hodge_stars, f"star_{k}")(mesh, **tri_star_kwargs[k])
+    s_k = m_k @ l_k
+
+    n_k_splx = m_k.size(-1)
+
+    if b_k > 0:
+        _, eig_vecs = solve_dense_gep(s_k.to_dense(), m_k.to_dense())
+        kernel = eig_vecs[:, :b_k]
+    else:
+        kernel = torch.empty((n_k_splx, 0), dtype=m_k.dtype, device=m_k.device)
+
+    gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
+    solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+    if b_k == 0:
+        primary_load = torch.randn(
+            (n_k_splx, *ch_dims),
+            dtype=m_k.dtype,
+            device=m_k.device,
+            requires_grad=True,
+        )
+
+        def rhs_fxn(test_primary_load):
+            rhs, _ = gauge_sys.build_rhs(test_primary_load)
+            sol = solver(rhs)
+            primary_sol, _ = gauge_sys.unpack_sol(sol)
+            return primary_sol
+
+        assert torch.autograd.gradcheck(rhs_fxn, (primary_load,), fast_mode=True)
+
+    else:
+        # Ensure a strictly positive incompatible component in every channel so
+        # compatibility.norm is smooth at the evaluation point.
+        base_load = _get_compatible_load(
+            torch.randn((n_k_splx, *ch_dims), dtype=m_k.dtype, device=m_k.device),
+            mass=m_k,
+            kernel=kernel,
+        )
+        incompat_shift = 2.0 * (m_k @ kernel[:, [0]]).expand(-1, *ch_dims)
+        primary_load = (base_load + incompat_shift).detach().clone().requires_grad_()
+        gauge_constraint = torch.randn(
+            (b_k, *ch_dims),
+            dtype=m_k.dtype,
+            device=m_k.device,
+            requires_grad=True,
+        )
+
+        def rhs_fxn(test_primary_load, test_gauge_constraint):
+            rhs, compatibility = gauge_sys.build_rhs(
+                test_primary_load,
+                test_gauge_constraint,
+                incompatibility="project",
+            )
+            sol = solver(rhs)
+            primary_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+            return (
+                primary_sol,
+                lagrange_mult,
+                compatibility.kernel_proj,
+                compatibility.norm,
+            )
+
+        assert torch.autograd.gradcheck(
+            rhs_fxn, (primary_load, gauge_constraint), fast_mode=True
+        )
+
+
+def test_mixed_gauge_fixed_system_rhs_gradcheck_with_two_tets_mesh(
+    two_tets_mesh, device
+):
+    """Check the MixedGaugeFixedSystem grad through the rhs tensor (b_k = 0)."""
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
+    s_2_blocks: MixedWeakLaplacianBlocks = _tet_utils.weak_laplacian_2(
+        mesh,
+        method="mixed",
+        down_scale=down_scale,
+        up_scale=up_scale,
+    )
+    # b_2 is zero for this mesh.
+    kernel = torch.empty((mesh.n_splx[2], 0), dtype=mesh.dtype, device=mesh.device)
+
+    gauge_sys = MixedGaugeFixedSystem(s_2_blocks, kernel)
+    solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+    primary_load = torch.randn(
+        (mesh.n_splx[2], *ch_dims),
+        dtype=mesh.dtype,
+        device=mesh.device,
+        requires_grad=True,
+    )
+    aux_load = torch.randn(
+        (mesh.n_splx[1], *ch_dims),
+        dtype=mesh.dtype,
+        device=mesh.device,
+        requires_grad=True,
+    )
+
+    def rhs_fxn(test_primary_load, test_aux_load):
+        rhs, _ = gauge_sys.build_rhs(test_primary_load, test_aux_load)
+        sol = solver(rhs)
+        primary_sol, aux_sol, _ = gauge_sys.unpack_sol(sol)
+        return primary_sol, aux_sol
+
+    assert torch.autograd.gradcheck(rhs_fxn, (primary_load, aux_load), fast_mode=True)
+
+
+def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
+    simple_sc_mesh, device
+):
+    """Check the MixedGaugeFixedSystem grad through the rhs tensor (b_k = 1)."""
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+
+    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    m_0 = bc_cache.restrict_op(0, tet_masses.mass_0(mesh))
+    m_1 = bc_cache.restrict_op(1, tet_masses.mass_1(mesh))
+    m_2 = bc_cache.restrict_op(2, tet_masses.mass_2(mesh))
+
+    s_1_blocks = MixedWeakLaplacianBlocks(
+        cbd_km1=bc_cache.restricted_cbd[0],
+        cbd_k=bc_cache.restricted_cbd[1],
+        mass_km1=m_0,
+        mass_k=m_1,
+        mass_kp1=m_2,
+        down_scale=down_scale,
+        up_scale=up_scale,
+    )
+
+    s_1_down = weak_down_laplacian(bc_cache.restricted_cbd[0], m_1, mass_km1=m_0)
+    s_1_up = weak_up_laplacian(bc_cache.restricted_cbd[1], m_2).to_dense()
+    s_1_dense = down_scale * s_1_down + up_scale * s_1_up
+    _, eig_vecs = solve_dense_gep(s_1_dense, m_1.to_dense())
+    # b_1 is 1 for this mesh.
+    kernel = eig_vecs[:, :1]
+
+    gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
+    solver = SuperLU(gauge_sys.lhs, backend="scipy")
+
+    base_load = _get_compatible_load(
+        torch.randn(
+            (bc_sel.n_retained_splx[1], *ch_dims),
+            dtype=mesh.dtype,
+            device=mesh.device,
+        ),
+        mass=m_1,
+        kernel=kernel,
+    )
+    incompat_shift = 2.0 * (m_1 @ kernel[:, [0]]).expand(-1, *ch_dims)
+    primary_load = (base_load + incompat_shift).detach().clone().requires_grad_()
+    aux_load = torch.randn(
+        (bc_sel.n_retained_splx[0], *ch_dims),
+        dtype=mesh.dtype,
+        device=mesh.device,
+        requires_grad=True,
+    )
+    gauge_constraint = torch.randn(
+        (1, *ch_dims),
+        dtype=mesh.dtype,
+        device=mesh.device,
+        requires_grad=True,
+    )
+
+    def rhs_fxn(test_primary_load, test_aux_load, test_gauge_constraint):
+        rhs, compatibility = gauge_sys.build_rhs(
+            test_primary_load,
+            test_aux_load,
+            test_gauge_constraint,
+            incompatibility="project",
+        )
+        sol = solver(rhs)
+        primary_sol, aux_sol, lagrange_mult = gauge_sys.unpack_sol(sol)
+        return (
+            primary_sol,
+            aux_sol,
+            lagrange_mult,
+            compatibility.kernel_proj,
+            compatibility.norm,
+        )
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn, (primary_load, aux_load, gauge_constraint), fast_mode=True
+    )
+
+
+@pytest.mark.parametrize("mesh", ["two_tris_mesh", "two_tets_mesh"])
+def test_gauge_fixed_system_load_and_vert_coords_gradcheck(mesh, request, device):
+    """Check the GaugeFixedSystem grad through the mesh coordinates and primary load (b_k = 0)."""
+    base_mesh: SimplicialMesh = request.getfixturevalue(mesh).to(
+        dtype=torch.float64, device=device
+    )
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+
+    n_1_splx = base_mesh.n_splx[1]
+    ch_dims = (2,)
+
+    primary_load = torch.randn(
+        (n_1_splx, *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
+    )
+
+    def solve_fxn(test_vert_coords, test_primary_load):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+
+        if mesh.dim == 2:
+            m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
+            s_1 = m_1 @ _tri_utils.hodge_laplacian_1(mesh, dual_complex="barycentric")
+        else:
+            m_1 = tet_masses.mass_1(mesh)
+            s_1 = _tet_utils.weak_laplacian_1(mesh)
+
+        empty_kernel = test_vert_coords.new_empty((n_1_splx, 0))
+        gauge_sys = GaugeFixedSystem(s_1, m_1, empty_kernel)
+
+        rhs, _ = gauge_sys.build_rhs(test_primary_load)
+        # Use stateful SuperLU so the factorized solver survives multiple backward
+        # evaluations inside gradcheck.
+        sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
+        primary_sol, _ = gauge_sys.unpack_sol(sol)
+
+        return primary_sol
+
+    assert torch.autograd.gradcheck(
+        solve_fxn,
+        (vert_coords, primary_load),
+        fast_mode=True,
+        nondet_tol=1e-7,
+    )
+
+
+def test_mixed_gauge_fixed_system_load_and_vert_coords_gradcheck(
+    simple_sc_mesh, device
+):
+    """Check the MixedGaugeFixedSystem grad through the mesh coordinates and primary load (b_k = 0)."""
+    base_mesh = simple_sc_mesh.to(dtype=torch.float64, device=device).clone()
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+
+    disjoint_tris_mask = torch.zeros_like(base_mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+    bc_sel = BoundarySelection.from_tangential_bd_mask(base_mesh, disjoint_tris_mask)
+
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    n_1_splx = bc_sel.n_retained_splx[1]
+    n_2_splx = bc_sel.n_retained_splx[2]
+    primary_load = torch.randn(
+        (n_2_splx, *ch_dims), dtype=torch.float64, device=device, requires_grad=True
+    )
+    aux_load = torch.randn(
+        (n_1_splx, *ch_dims), dtype=torch.float64, device=device, requires_grad=True
+    )
+
+    def solve_fxn(test_vert_coords, test_primary_load, test_aux_load):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        s_2_blocks = MixedWeakLaplacianBlocks(
+            cbd_km1=bc_cache.restricted_cbd[1],
+            cbd_k=bc_cache.restricted_cbd[2],
+            mass_km1=bc_cache.restrict_op(1, tet_masses.mass_1(mesh)),
+            mass_k=bc_cache.restrict_op(2, tet_masses.mass_2(mesh)),
+            mass_kp1=bc_cache.restrict_op(3, tet_masses.mass_3(mesh)),
+            down_scale=down_scale,
+            up_scale=up_scale,
+        )
+        empty_kernel = test_vert_coords.new_empty((n_2_splx, 0))
+        gauge_sys = MixedGaugeFixedSystem(s_2_blocks, empty_kernel)
+
+        rhs, _ = gauge_sys.build_rhs(test_primary_load, test_aux_load)
+        sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
+        primary_sol, aux_sol, _ = gauge_sys.unpack_sol(sol)
+
+        return primary_sol, aux_sol
+
+    assert torch.autograd.gradcheck(
+        solve_fxn,
+        (vert_coords, primary_load, aux_load),
+        fast_mode=True,
+        nondet_tol=1e-7,
+    )
+
+
+def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
+    flat_annulus_mesh, device
+):
+    """
+    Check the GaugeFixedSystem grad through the mesh coordinates (b_k > 0).
+
+    This test is setup to stop gradient through the kernel; as such, the autograd
+    gradient agrees with the finite-difference gradient only when the primary load
+    is compatible and the loss function is gauge-invariant (e.g., exact and co-exact
+    energies).
+    """
+    base_mesh = flat_annulus_mesh.to(dtype=torch.float64, device=device)
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+
+    ch_dims = (2,)
+    alpha = torch.randn(
+        (base_mesh.n_splx[0], *ch_dims), dtype=torch.float64, device=device
+    )
+    beta = torch.randn(
+        (base_mesh.n_splx[2], *ch_dims), dtype=torch.float64, device=device
+    )
+
+    def gauge_inv_fxn(test_vert_coords):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+
+        m_0 = tri_hodge_stars.star_0(mesh)
+        m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
+        m_2 = tri_hodge_stars.star_2(mesh)
+        s_1 = m_1 @ _tri_utils.hodge_laplacian_1(mesh, dual_complex="barycentric")
+
+        with torch.no_grad():
+            _, eig_vecs = solve_dense_gep(
+                s_1.detach().to_dense(), m_1.detach().to_dense()
+            )
+            kernel = eig_vecs[:, :1]
+
+        gauge_sys = GaugeFixedSystem(s_1, m_1, kernel)
+
+        # Construct a weak primary load as the sum of two random vectors drawn
+        # from im(d_k.T) and im(M_k@d_{k-1}), which is guaranteed by the Hodge
+        # decomposition to be in im(S_k) and thus compatible with the linear system.
+        # This is an alternative to sampling from the column space of S_k directly
+        # (as in test_gauge_fixed_sublaplacian_system()), but avoids explicit
+        # mass matrix inverse when testing MixedGaugeFixedSystem below.
+        primary_load = (mesh.cbd[1].T @ beta) + (m_1 @ (mesh.cbd[0] @ alpha))
+        rhs, _ = gauge_sys.build_rhs(primary_load, incompatibility="raise")
+        sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
+        primary_sol, _ = gauge_sys.unpack_sol(sol)
+
+        d_sol = mesh.cbd[1] @ primary_sol
+        codiff_sol = (
+            _tri_utils.codifferential_1(mesh, dual_complex="barycentric") @ primary_sol
+        )
+
+        coexact_energy = 0.5 * torch.sum(d_sol * (m_2 @ d_sol), dim=0)
+        exact_energy = 0.5 * torch.sum(codiff_sol * (m_0 @ codiff_sol), dim=0)
+
+        return d_sol, codiff_sol, coexact_energy, exact_energy
+
+    assert torch.autograd.gradcheck(
+        gauge_inv_fxn, (vert_coords,), fast_mode=True, nondet_tol=1e-7
+    )
+
+
+def test_mixed_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
+    simple_sc_mesh, device
+):
+    """
+    Check the MixedGaugeFixedSystem grad through the mesh coordinates (b_k > 0).
+
+    This test is setup to stop gradient through the kernel; as such, the autograd
+    gradient agrees with the finite-difference gradient only when the primary load
+    is compatible and the loss function is gauge-invariant (e.g., exact and co-exact
+    energies).
+    """
+    base_mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+
+    disjoint_tris_mask = torch.zeros_like(base_mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+    bc_sel = BoundarySelection.from_tangential_bd_mask(base_mesh, disjoint_tris_mask)
+
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    alpha = torch.randn(
+        (bc_sel.n_retained_splx[0], *ch_dims), dtype=torch.float64, device=device
+    )
+    beta = torch.randn(
+        (bc_sel.n_retained_splx[2], *ch_dims), dtype=torch.float64, device=device
+    )
+    aux_load = torch.randn(
+        (bc_sel.n_retained_splx[0], *ch_dims), dtype=torch.float64, device=device
+    )
+
+    def gauge_inv_fxn(test_vert_coords):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        d_0 = bc_cache.restricted_cbd[0]
+        d_1 = bc_cache.restricted_cbd[1]
+        m_0 = bc_cache.restrict_op(0, tet_masses.mass_0(mesh))
+        m_1 = bc_cache.restrict_op(1, tet_masses.mass_1(mesh))
+        m_2 = bc_cache.restrict_op(2, tet_masses.mass_2(mesh))
+
+        s_1_blocks = MixedWeakLaplacianBlocks(
+            cbd_km1=d_0,
+            cbd_k=d_1,
+            mass_km1=m_0,
+            mass_k=m_1,
+            mass_kp1=m_2,
+            down_scale=down_scale,
+            up_scale=up_scale,
+        )
+
+        with torch.no_grad():
+            s_1_down = weak_down_laplacian(d_0, m_1.detach(), mass_km1=m_0.detach())
+            s_1_up = weak_up_laplacian(d_1, m_2.detach()).to_dense()
+            s_1_dense = down_scale * s_1_down + up_scale * s_1_up
+
+            _, eig_vecs = solve_dense_gep(s_1_dense, m_1.detach().to_dense())
+            kernel = eig_vecs[:, :1]
+
+        gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
+
+        primary_load = (d_1.T @ (m_2 @ beta)) + (m_1 @ (d_0 @ alpha))
+        rhs, _ = gauge_sys.build_rhs(primary_load, aux_load, incompatibility="raise")
+        sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
+
+        primary_sol, aux_sol, _ = gauge_sys.unpack_sol(sol)
+        d_sol = d_1 @ primary_sol
+
+        coexact_energy = 0.5 * torch.sum(d_sol * (m_2 @ d_sol), dim=0)
+        exact_energy = 0.5 * torch.sum(aux_sol * (m_0 @ aux_sol), dim=0)
+
+        return d_sol, aux_sol, coexact_energy, exact_energy
+
+    assert torch.autograd.gradcheck(
+        gauge_inv_fxn, (vert_coords,), fast_mode=True, nondet_tol=1e-7
+    )
