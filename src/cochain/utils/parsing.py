@@ -75,12 +75,7 @@ def to_col_major(tensor: Tensor, *, batch_first: bool = False) -> Tensor:
                 if tensor.stride() == expected_stride:
                     output_tensor = tensor
                 else:
-                    output_tensor = (
-                        tensor.contiguous()
-                        .transpose(-1, -2)
-                        .contiguous()
-                        .transpose(-1, -2)
-                    )
+                    output_tensor = tensor.contiguous().mT.contiguous().mT
 
             case _:
                 raise ValueError(
@@ -126,3 +121,11 @@ def to_col_major(tensor: Tensor, *, batch_first: bool = False) -> Tensor:
     strided_tensor = output_tensor.as_strided(tensor.shape, expected_stride)
 
     return strided_tensor
+
+
+def dtype_allclose(actual, expected, **kwargs) -> bool:
+    try:
+        torch.testing.assert_close(actual, expected, **kwargs)
+        return True
+    except AssertionError:
+        return False

@@ -1,129 +1,20 @@
-from typing import Literal
-
 import pytest
 import torch
-from jaxtyping import Float
 
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
-from cochain.hodge.laplacians import codifferential
 from cochain.metric.tri import tri_hodge_stars
 from cochain.metric.tri.tri_stiffness import stiffness_matrix
-from cochain.sparse.decoupled_tensor import SparseDecoupledTensor
 
-
-def _codifferential_1(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "vert edge"]:
-    """Codifferential on discrete 1-forms for a tri mesh."""
-    if bc_cache is None:
-        return codifferential(
-            cbd_km1=tri_mesh.cbd[0],
-            mass_k=tri_hodge_stars.star_1(tri_mesh, dual_complex),
-            inv_mass_km1=tri_hodge_stars.star_0(tri_mesh).inv,
-        )
-    else:
-        return codifferential(
-            cbd_km1=bc_cache.restricted_cbd[0],
-            mass_k=bc_cache.restrict_op(
-                1, tri_hodge_stars.star_1(tri_mesh, dual_complex)
-            ),
-            inv_mass_km1=bc_cache.restrict_op(0, tri_hodge_stars.star_0(tri_mesh).inv),
-        )
-
-
-def _codifferential_2(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "edge tri"]:
-    """Codifferential on discrete 2-forms for a tri mesh."""
-    if bc_cache is None:
-        return codifferential(
-            cbd_km1=tri_mesh.cbd[1],
-            mass_k=tri_hodge_stars.star_2(tri_mesh),
-            inv_mass_km1=tri_hodge_stars.star_1(tri_mesh, dual_complex).inv,
-        )
-    else:
-        return codifferential(
-            cbd_km1=bc_cache.restricted_cbd[1],
-            mass_k=bc_cache.restrict_op(2, tri_hodge_stars.star_2(tri_mesh)),
-            inv_mass_km1=bc_cache.restrict_op(
-                1, tri_hodge_stars.star_1(tri_mesh, dual_complex).inv
-            ),
-        )
-
-
-def _hodge_laplacian_0(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "vert vert"]:
-    """Classical Hodge 0-Laplacian for a tri mesh."""
-    if bc_cache is None:
-        return _codifferential_1(tri_mesh, dual_complex) @ tri_mesh.cbd[0]
-    else:
-        return (
-            _codifferential_1(tri_mesh, dual_complex, bc_cache)
-            @ bc_cache.restricted_cbd[0]
-        )
-
-
-def _hodge_laplacian_1_grad_div(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "edge edge"]:
-    """Grad-div component of the classical 1-Laplacian for a tri mesh."""
-    if bc_cache is None:
-        return tri_mesh.cbd[0] @ _codifferential_1(tri_mesh, dual_complex)
-    else:
-        return bc_cache.restricted_cbd[0] @ _codifferential_1(
-            tri_mesh, dual_complex, bc_cache
-        )
-
-
-def _hodge_laplacian_1_curl_curl(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "edge edge"]:
-    """Curl-curl component of the classical 1-Laplacian for a tri mesh."""
-    if bc_cache is None:
-        return _codifferential_2(tri_mesh, dual_complex) @ tri_mesh.cbd[1]
-    else:
-        return (
-            _codifferential_2(tri_mesh, dual_complex, bc_cache)
-            @ bc_cache.restricted_cbd[1]
-        )
-
-
-def _hodge_laplacian_1(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "edge edge"]:
-    """Classical Hodge 1-Laplacian for a tri mesh."""
-    return SparseDecoupledTensor.assemble(
-        _hodge_laplacian_1_grad_div(tri_mesh, dual_complex, bc_cache),
-        _hodge_laplacian_1_curl_curl(tri_mesh, dual_complex, bc_cache),
-    )
-
-
-def _hodge_laplacian_2(
-    tri_mesh: SimplicialMesh,
-    dual_complex: Literal["circumcentric", "barycentric"] = "barycentric",
-    bc_cache: BoundaryRestrictionCache | None = None,
-) -> Float[SparseDecoupledTensor, "tri tri"]:
-    """Classical Hodge 2-Laplacian for a tri mesh."""
-    if bc_cache is None:
-        return tri_mesh.cbd[1] @ _codifferential_2(tri_mesh, dual_complex)
-    else:
-        return bc_cache.restricted_cbd[1] @ _codifferential_2(
-            tri_mesh, dual_complex, bc_cache
-        )
+from ._tri_utils import (
+    codifferential_1,
+    codifferential_2,
+    hodge_laplacian_0,
+    hodge_laplacian_1,
+    hodge_laplacian_1_curl_curl,
+    hodge_laplacian_1_grad_div,
+    hodge_laplacian_2,
+)
 
 
 def test_l0_stiffness_relation(two_tris_mesh: SimplicialMesh, device):
@@ -133,7 +24,7 @@ def test_l0_stiffness_relation(two_tris_mesh: SimplicialMesh, device):
     stiffness_direct = stiffness_matrix(mesh).to_dense()
 
     s0 = tri_hodge_stars.star_0(mesh)
-    l0 = _hodge_laplacian_0(mesh, dual_complex="circumcentric")
+    l0 = hodge_laplacian_0(mesh, dual_complex="circumcentric")
     stiffness_indirect = (s0 @ l0).to_dense()
 
     torch.testing.assert_close(stiffness_indirect, stiffness_direct)
@@ -148,9 +39,9 @@ def test_l0_direct_construction(two_tris_mesh: SimplicialMesh, device):
     """
     mesh = two_tris_mesh.to(device)
 
-    l0_via_cotan = _hodge_laplacian_0(mesh, dual_complex="circumcentric").to_dense()
+    l0_via_cotan = hodge_laplacian_0(mesh, dual_complex="circumcentric").to_dense()
 
-    codiff_1 = _codifferential_1(mesh, dual_complex="circumcentric")
+    codiff_1 = codifferential_1(mesh, dual_complex="circumcentric")
     l0 = (codiff_1 @ mesh.cbd[0]).to_dense()
 
     torch.testing.assert_close(l0, l0_via_cotan)
@@ -159,12 +50,12 @@ def test_l0_direct_construction(two_tris_mesh: SimplicialMesh, device):
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex, betti",
     [
-        (_hodge_laplacian_0, "circumcentric", 1),
-        (_hodge_laplacian_0, "barycentric", 1),
-        (_hodge_laplacian_1, "circumcentric", 0),
-        (_hodge_laplacian_1, "barycentric", 0),
-        (_hodge_laplacian_2, "circumcentric", 0),
-        (_hodge_laplacian_2, "barycentric", 0),
+        (hodge_laplacian_0, "circumcentric", 1),
+        (hodge_laplacian_0, "barycentric", 1),
+        (hodge_laplacian_1, "circumcentric", 0),
+        (hodge_laplacian_1, "barycentric", 0),
+        (hodge_laplacian_2, "circumcentric", 0),
+        (hodge_laplacian_2, "barycentric", 0),
     ],
 )
 def test_disk_homology_group_dims(
@@ -179,12 +70,12 @@ def test_disk_homology_group_dims(
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex, abs_betti, rel_betti, mixed_rel_betti",
     [
-        (_hodge_laplacian_0, "circumcentric", 1, 0, 0),
-        (_hodge_laplacian_0, "barycentric", 1, 0, 0),
-        (_hodge_laplacian_1, "circumcentric", 1, 1, 0),
-        (_hodge_laplacian_1, "barycentric", 1, 1, 0),
-        (_hodge_laplacian_2, "circumcentric", 0, 1, 0),
-        (_hodge_laplacian_2, "barycentric", 0, 1, 0),
+        (hodge_laplacian_0, "circumcentric", 1, 0, 0),
+        (hodge_laplacian_0, "barycentric", 1, 0, 0),
+        (hodge_laplacian_1, "circumcentric", 1, 1, 0),
+        (hodge_laplacian_1, "barycentric", 1, 1, 0),
+        (hodge_laplacian_2, "circumcentric", 0, 1, 0),
+        (hodge_laplacian_2, "barycentric", 0, 1, 0),
     ],
 )
 def test_annulus_absolute_and_relative_homology_group_dims(
@@ -230,12 +121,12 @@ def test_annulus_absolute_and_relative_homology_group_dims(
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex, betti",
     [
-        (_hodge_laplacian_0, "circumcentric", 1),
-        (_hodge_laplacian_0, "barycentric", 1),
-        (_hodge_laplacian_1, "circumcentric", 0),
-        (_hodge_laplacian_1, "barycentric", 0),
-        (_hodge_laplacian_2, "circumcentric", 1),
-        (_hodge_laplacian_2, "barycentric", 1),
+        (hodge_laplacian_0, "circumcentric", 1),
+        (hodge_laplacian_0, "barycentric", 1),
+        (hodge_laplacian_1, "circumcentric", 0),
+        (hodge_laplacian_1, "barycentric", 0),
+        (hodge_laplacian_2, "circumcentric", 1),
+        (hodge_laplacian_2, "barycentric", 1),
     ],
 )
 def test_sphere_homology_group_dims(
@@ -253,7 +144,7 @@ def test_sphere_homology_group_dims(
 )
 def test_laplacian_0_kernel(dual_complex, tent_mesh: SimplicialMesh, device):
     mesh = tent_mesh.to(device)
-    l0 = _hodge_laplacian_0(mesh, dual_complex)
+    l0 = hodge_laplacian_0(mesh, dual_complex)
     row_sum = l0.to_dense().sum(dim=-1)
     torch.testing.assert_close(row_sum, torch.zeros_like(row_sum))
 
@@ -266,7 +157,7 @@ def test_laplacian_2_kernel(dual_complex, hollow_tet_mesh: SimplicialMesh, devic
     """Check that the tri area vector is in the kernel of the 2-Laplacian for a closed mesh."""
     mesh = hollow_tet_mesh.to(device)
 
-    l2 = _hodge_laplacian_2(mesh, dual_complex)
+    l2 = hodge_laplacian_2(mesh, dual_complex)
     areas = tri_hodge_stars.compute_tri_areas(mesh.vert_coords, mesh.tris)
 
     zeros = (l2 @ areas).to_dense()
@@ -277,20 +168,20 @@ def test_laplacian_2_kernel(dual_complex, hollow_tet_mesh: SimplicialMesh, devic
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex, star",
     [
-        (_hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
-        (_hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
+        (hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
+        (hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "circumcentric",
             tri_hodge_stars._star_1_circumcentric,
         ),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "barycentric",
             tri_hodge_stars._star_1_barycentric,
         ),
-        (_hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
-        (_hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
+        (hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
+        (hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
     ],
 )
 def test_laplacian_symmetry(
@@ -313,20 +204,20 @@ def test_laplacian_symmetry(
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex, star",
     [
-        (_hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
-        (_hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
+        (hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
+        (hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "circumcentric",
             tri_hodge_stars._star_1_circumcentric,
         ),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "barycentric",
             tri_hodge_stars._star_1_barycentric,
         ),
-        (_hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
-        (_hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
+        (hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
+        (hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
     ],
 )
 def test_laplacian_PSD(
@@ -353,8 +244,8 @@ def test_laplacian_1_orthogonality(
     """Test that composing the up and down 1-Laplacian gives zero."""
     mesh = hollow_tet_mesh.to(device)
 
-    l1_grad_div = _hodge_laplacian_1_grad_div(mesh, dual_complex)
-    l1_curl_curl = _hodge_laplacian_1_curl_curl(mesh, dual_complex)
+    l1_grad_div = hodge_laplacian_1_grad_div(mesh, dual_complex)
+    l1_curl_curl = hodge_laplacian_1_curl_curl(mesh, dual_complex)
 
     composition_1 = (l1_grad_div @ l1_curl_curl).to_dense()
     composition_2 = (l1_curl_curl @ l1_grad_div).to_dense()
@@ -371,7 +262,7 @@ def test_laplacian_1_curl_free(dual_complex, hollow_tet_mesh: SimplicialMesh, de
     """The curl-curl 1-Laplacian annihilates a curl-free 1-cochain."""
     mesh = hollow_tet_mesh.to(device)
 
-    l1_curl_curl = _hodge_laplacian_1_curl_curl(mesh, dual_complex)
+    l1_curl_curl = hodge_laplacian_1_curl_curl(mesh, dual_complex)
 
     x0 = mesh.vert_coords.sum(axis=-1, keepdim=True)
     # A gradient field is irrotational.
@@ -390,8 +281,8 @@ def test_laplacian_1_div_free(dual_complex, hollow_tet_mesh: SimplicialMesh, dev
     """The grad-div 1-Laplacian annihilates a div-free 1-cochain."""
     mesh = hollow_tet_mesh.to(device)
 
-    codiff_2 = _codifferential_2(mesh, dual_complex)
-    l1_grad_div = _hodge_laplacian_1_grad_div(mesh, dual_complex)
+    codiff_2 = codifferential_2(mesh, dual_complex)
+    l1_grad_div = hodge_laplacian_1_grad_div(mesh, dual_complex)
 
     x2 = torch.randn(mesh.n_tris, dtype=torch.float32, device=mesh.device)
 
@@ -416,7 +307,7 @@ def test_codiff_1_adjoint_relation(
     s1 = tri_hodge_stars.star_1(mesh, dual_complex)
 
     d0 = mesh.cbd[0]
-    codiff_1 = _codifferential_1(mesh, dual_complex)
+    codiff_1 = codifferential_1(mesh, dual_complex)
 
     x0 = torch.randn(mesh.n_verts, dtype=mesh.dtype, device=mesh.device)
     x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
@@ -441,7 +332,7 @@ def test_codiff_2_adjoint_relation(
     s2 = tri_hodge_stars.star_2(mesh)
 
     d1 = mesh.cbd[1]
-    codiff_2 = _codifferential_2(mesh, dual_complex)
+    codiff_2 = codifferential_2(mesh, dual_complex)
 
     x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
     x2 = torch.randn(mesh.n_tris, dtype=mesh.dtype, device=mesh.device)
@@ -455,18 +346,18 @@ def test_codiff_2_adjoint_relation(
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex",
     [
-        (_hodge_laplacian_0, "circumcentric"),
-        (_hodge_laplacian_0, "barycentric"),
+        (hodge_laplacian_0, "circumcentric"),
+        (hodge_laplacian_0, "barycentric"),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "circumcentric",
         ),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "barycentric",
         ),
-        (_hodge_laplacian_2, "circumcentric"),
-        (_hodge_laplacian_2, "barycentric"),
+        (hodge_laplacian_2, "circumcentric"),
+        (hodge_laplacian_2, "barycentric"),
     ],
 )
 def test_laplacian_backward(
@@ -486,18 +377,18 @@ def test_laplacian_backward(
 @pytest.mark.parametrize(
     "laplacian_factory, dual_complex",
     [
-        (_hodge_laplacian_0, "circumcentric"),
-        (_hodge_laplacian_0, "barycentric"),
+        (hodge_laplacian_0, "circumcentric"),
+        (hodge_laplacian_0, "barycentric"),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "circumcentric",
         ),
         (
-            _hodge_laplacian_1,
+            hodge_laplacian_1,
             "barycentric",
         ),
-        (_hodge_laplacian_2, "circumcentric"),
-        (_hodge_laplacian_2, "barycentric"),
+        (hodge_laplacian_2, "circumcentric"),
+        (hodge_laplacian_2, "barycentric"),
     ],
 )
 def test_laplacian_gradcheck(

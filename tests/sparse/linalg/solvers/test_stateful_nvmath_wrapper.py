@@ -411,7 +411,7 @@ def test_persistent_direct_solver_backward_with_batch_and_channel_dim(
         case "N":
             x_via_dense = torch.linalg.solve(a_dense, b)
         case "T":
-            x_via_dense = torch.linalg.solve(a_dense.transpose(-1, -2), b)
+            x_via_dense = torch.linalg.solve(a_dense.mT, b)
 
     loss = torch.sum(x_via_dense * v)
     loss.backward()

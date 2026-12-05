@@ -62,14 +62,14 @@ class MixedWeakLaplacianLOBPCGAutogradFunction(torch.autograd.Function):
             case "identity":
                 precond = IdentityPrecond()
             case "shifted_up":
-                if mixed_weak_laplacian._block_11 is None:
+                if mixed_weak_laplacian.block_11 is None:
                     raise ValueError(
                         "The ShiftedUpPrecond is not applicable for a down-only "
                         "MixedWeakLaplacianBlocks object."
                     )
 
                 precond = ShiftedUpPrecond(
-                    weak_up_laplacian=mixed_weak_laplacian._block_11,
+                    weak_up_laplacian=mixed_weak_laplacian.block_11,
                     mass_k=mixed_weak_laplacian.mass_k,
                     star_k=precond_config.star_k,
                     tau=precond_config.tau,
