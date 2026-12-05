@@ -527,12 +527,14 @@ def grassmann_proj_dists(
     return dist
 
 
-def matrix_inf_norm(sdt: Float[SparseDecoupledTensor, "m m"] | None) -> float:
+def matrix_inf_norm(sdt: Float[SparseDecoupledTensor, "m n"] | None) -> float:
     """Compute the matrix infinity norm."""
     if sdt is None:
         return 1.0
+    elif (sdt.size(0) == 0) or sdt._nnz() == 0:
+        return 0.0
     else:
-        ones = torch.ones(sdt.size(0), dtype=sdt.dtype, device=sdt.device)
+        ones = torch.ones(sdt.size(1), dtype=sdt.dtype, device=sdt.device)
         row_sum = sdt.abs() @ ones
         return row_sum.max().item()
 

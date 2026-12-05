@@ -1,6 +1,8 @@
 __all__ = ["HarmonicBasisDiagnostics", "check_harmonic_basis"]
 
+import warnings
 from dataclasses import dataclass
+from typing import Literal
 
 import torch
 from jaxtyping import Float
@@ -22,72 +24,132 @@ class HarmonicBasisDiagnostics:
 
 @torch.no_grad()
 def check_harmonic_basis(
-    b_k: int,
+    betti: int,
     eig_vals: Float[Tensor, " l"],
     eig_vecs: Float[Tensor, "k_splx l"],
     *,
     cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"] | None,
     cbd_k: Float[SparseDecoupledTensor, "kp1_splx k_splx"] | None,
     mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    res_tol: Float[Tensor, ""] | float | Literal["auto"] = "auto",
+    ortho_tol: Float[Tensor, ""] | float | Literal["auto"] = "auto",
+    gap_rtol: Float[Tensor, ""] | float | Literal["auto"] = "auto",
+    gap_atol: Float[Tensor, ""] | float = 0.0,
+    on_failure: Literal["raise", "warn", "ignore"] = "warn",
 ) -> HarmonicBasisDiagnostics:
     inf = float("inf")
     n_eigs = eig_vals.size(0)
 
-    if b_k < 0:
-        raise ValueError("'b_k' must be a nonnegative integer.")
-    elif b_k == 0:
-        return HarmonicBasisDiagnostics(
-            b_k,
-            eig_vecs.new_empty((eig_vecs.size(0), b_k)),
-            eig_vecs.new_zeros(tuple()),
-            eig_vecs.new_zeros(tuple()),
-            eig_vecs.new_zeros(tuple()),
-            eig_vals.min(),
-        )
-
-    if n_eigs < b_k:
+    if betti < 0:
+        raise ValueError("'betti' must be a nonnegative integer.")
+    if n_eigs < betti:
         raise ValueError(
-            "The number of resolved eigenvalues cannot be smaller than 'b_k'."
+            "The number of resolved eigenvalues cannot be smaller than 'betti'."
         )
+    if (eig_vals.ndim != 1) or (eig_vecs.ndim != 2) or (eig_vecs.size(-1) != n_eigs):
+        raise ValueError("Inconsistent 'eig_vals' and/or 'eig_vecs' shape.")
+    if on_failure not in ("raise", "warn", "ignore"):
+        raise ValueError(f"Unrecognized 'on_failure' argument '{on_failure}'.")
 
-    eig_vals_sorted, sort_idx = torch.sort(
-        eig_vals, dim=0, descending=False, stable=True
-    )
-    eig_vecs_sorted = eig_vecs[:, sort_idx]
-    basis = eig_vecs_sorted[:, :b_k]
-    basis_norm = torch.linalg.matrix_norm(basis, ord=inf)
-
-    if (cbd_k is None) or (cbd_k._nnz() == 0):
-        cbd_residual = basis.new_zeros(tuple())
-    else:
-        cbd_residual = torch.linalg.matrix_norm(cbd_k @ basis, ord=inf) / (
-            matrix_inf_norm(cbd_k) * basis_norm
+    if betti == 0:
+        diagnostics = HarmonicBasisDiagnostics(
+            betti,
+            eig_vecs.new_empty((eig_vecs.size(0), betti)),
+            eig_vecs.new_zeros(tuple()),
+            eig_vecs.new_zeros(tuple()),
+            eig_vecs.new_zeros(tuple()),
+            eig_vals.min() if n_eigs > 0 else None,
         )
-
-    if (cbd_km1 is None) or (cbd_km1._nnz() == 0):
-        codiff_residual = basis.new_zeros(tuple())
     else:
+        eig_vals_sorted, sort_idx = torch.sort(
+            eig_vals, dim=0, descending=False, stable=True
+        )
+        eig_vecs_sorted = eig_vecs[:, sort_idx]
+        basis = eig_vecs_sorted[:, :betti]
+        basis_norms = torch.linalg.vector_norm(basis, ord=inf, dim=0)
         m_h = mass_k @ basis
-        codiff_residual = torch.linalg.matrix_norm(cbd_km1.T @ m_h, ord=inf) / (
-            torch.linalg.matrix_norm(m_h, ord=inf) * basis_norm
+
+        if (cbd_k is None) or ((cbd_k_norm := matrix_inf_norm(cbd_k)) == 0.0):
+            cbd_residual = basis.new_zeros(tuple())
+        else:
+            cbd_residual = torch.max(
+                torch.linalg.vector_norm(cbd_k @ basis, ord=inf, dim=0)
+                / (cbd_k_norm * basis_norms)
+            )
+
+        if (cbd_km1 is None) or ((cbd_km1_norm := matrix_inf_norm(cbd_km1)) == 0.0):
+            codiff_residual = basis.new_zeros(tuple())
+        else:
+            codiff_residual = torch.max(
+                torch.linalg.vector_norm(cbd_km1.T @ m_h, ord=inf, dim=0)
+                / (cbd_km1_norm * torch.linalg.vector_norm(m_h, ord=inf, dim=0))
+            )
+
+        orthonormality_error = torch.linalg.matrix_norm(
+            m_h.T @ basis - torch.eye(betti, dtype=basis.dtype, device=basis.device),
+            ord=inf,
         )
 
-    orthonormality_error = torch.linalg.matrix_norm(
-        basis.T @ mass_k @ basis
-        - torch.eye(b_k, dtype=basis.dtype, device=basis.device),
-        ord=inf,
-    )
+        if n_eigs > betti:
+            spectral_gap = eig_vals_sorted[betti]
+        else:
+            spectral_gap = None
 
-    if n_eigs > b_k:
-        spectral_gap = eig_vals_sorted[b_k]
-    else:
-        spectral_gap = None
+        diagnostics = HarmonicBasisDiagnostics(
+            betti,
+            basis,
+            cbd_residual,
+            codiff_residual,
+            orthonormality_error,
+            spectral_gap,
+        )
 
-    return HarmonicBasisDiagnostics(
-        b_k,
-        basis,
-        cbd_residual,
-        codiff_residual,
-        orthonormality_error,
-        spectral_gap,
-    )
+    if on_failure != "ignore":
+        eps = torch.finfo(basis.dtype).eps
+        if res_tol == "auto":
+            res_tol = eps ** (1.0 / 3.0)
+        if ortho_tol == "auto":
+            ortho_tol = eps**0.5
+        if gap_rtol == "auto":
+            gap_rtol = res_tol
+
+        cbd_residual_passes = (diagnostics.cbd_residual <= res_tol).item()
+        codiff_residual_passes = (diagnostics.codiff_residual <= res_tol).item()
+        orthonormality_error_passes = (
+            diagnostics.orthonormality_error <= ortho_tol
+        ).item()
+
+        if diagnostics.spectral_gap is None:
+            spectral_gap_passes = True
+        else:
+            if betti == 0:
+                spectral_gap_passes = (diagnostics.spectral_gap > gap_atol).item()
+            else:
+                spectral_gap_passes = torch.logical_and(
+                    diagnostics.spectral_gap > gap_atol,
+                    torch.max(eig_vals_sorted[:betti].abs())
+                    <= gap_rtol * diagnostics.spectral_gap,
+                ).item()
+
+        for check_name, check_passes in zip(
+            [
+                "coboundary residual",
+                "codifferential residual",
+                "orthonormality error",
+                "spectral gap",
+            ],
+            [
+                cbd_residual_passes,
+                codiff_residual_passes,
+                orthonormality_error_passes,
+                spectral_gap_passes,
+            ],
+        ):
+            if not check_passes:
+                msg = f"The harmonic basis {check_name} check failed."
+                if on_failure == "raise":
+                    raise ValueError(msg)
+                elif on_failure == "warn":
+                    warnings.warn(msg, UserWarning)
+
+    return diagnostics
