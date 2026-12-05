@@ -77,7 +77,7 @@ def check_harmonic_basis(
                 / (cbd_k_norm * basis_norms)
             )
 
-        if (cbd_km1 is None) or ((cbd_km1_norm := matrix_inf_norm(cbd_km1)) == 0.0):
+        if (cbd_km1 is None) or ((cbd_km1_norm := matrix_inf_norm(cbd_km1.T)) == 0.0):
             codiff_residual = basis.new_zeros(tuple())
         else:
             codiff_residual = torch.max(
@@ -105,7 +105,7 @@ def check_harmonic_basis(
         )
 
     if on_failure != "ignore":
-        eps = torch.finfo(basis.dtype).eps
+        eps = torch.finfo(diagnostics.basis.dtype).eps
         if res_tol == "auto":
             res_tol = eps ** (1.0 / 3.0)
         if ortho_tol == "auto":
@@ -113,43 +113,52 @@ def check_harmonic_basis(
         if gap_rtol == "auto":
             gap_rtol = res_tol
 
-        cbd_residual_passes = (diagnostics.cbd_residual <= res_tol).item()
-        codiff_residual_passes = (diagnostics.codiff_residual <= res_tol).item()
-        orthonormality_error_passes = (
-            diagnostics.orthonormality_error <= ortho_tol
-        ).item()
+        failures: list[str] = []
 
-        if diagnostics.spectral_gap is None:
-            spectral_gap_passes = True
-        else:
-            if betti == 0:
-                spectral_gap_passes = (diagnostics.spectral_gap > gap_atol).item()
-            else:
-                spectral_gap_passes = torch.logical_and(
-                    diagnostics.spectral_gap > gap_atol,
-                    torch.max(eig_vals_sorted[:betti].abs())
-                    <= gap_rtol * diagnostics.spectral_gap,
-                ).item()
+        if not (diagnostics.cbd_residual <= res_tol).item():
+            failures.append(
+                "The harmonic basis coboundary residual check failed "
+                f"(residual={diagnostics.cbd_residual.item():.3e}, "
+                f"tol={float(res_tol):.3e})."
+            )
 
-        for check_name, check_passes in zip(
-            [
-                "coboundary residual",
-                "codifferential residual",
-                "orthonormality error",
-                "spectral gap",
-            ],
-            [
-                cbd_residual_passes,
-                codiff_residual_passes,
-                orthonormality_error_passes,
-                spectral_gap_passes,
-            ],
-        ):
-            if not check_passes:
-                msg = f"The harmonic basis {check_name} check failed."
-                if on_failure == "raise":
-                    raise ValueError(msg)
-                elif on_failure == "warn":
-                    warnings.warn(msg, UserWarning)
+        if not (diagnostics.codiff_residual <= res_tol).item():
+            failures.append(
+                "The harmonic basis codifferential residual check failed "
+                f"(residual={diagnostics.codiff_residual.item():.3e}, "
+                f"tol={float(res_tol):.3e})."
+            )
+
+        if not (diagnostics.orthonormality_error <= ortho_tol).item():
+            failures.append(
+                "The harmonic basis orthonormality error check failed "
+                f"(error={diagnostics.orthonormality_error.item():.3e}, "
+                f"tol={float(ortho_tol):.3e})."
+            )
+
+        if diagnostics.spectral_gap is not None:
+            if not (diagnostics.spectral_gap > gap_atol).item():
+                failures.append(
+                    "The harmonic basis spectral gap check failed "
+                    f"(gap={diagnostics.spectral_gap.item():.3e}, "
+                    f"atol={float(gap_atol):.3e})."
+                )
+            elif betti > 0:
+                max_harm_eig = torch.max(eig_vals_sorted[:betti].abs())
+                gap_thresh = gap_rtol * diagnostics.spectral_gap
+                if not (max_harm_eig <= gap_thresh).item():
+                    failures.append(
+                        "The harmonic basis spectral gap separation check failed "
+                        f"(max_harmonic_eig={max_harm_eig.item():.3e}, "
+                        f"threshold={gap_thresh.item():.3e}, "
+                        f"gap={diagnostics.spectral_gap.item():.3e}, "
+                        f"rtol={float(gap_rtol):.3e})."
+                    )
+
+        for msg in failures:
+            if on_failure == "raise":
+                raise ValueError(msg)
+            elif on_failure == "warn":
+                warnings.warn(msg, UserWarning)
 
     return diagnostics
