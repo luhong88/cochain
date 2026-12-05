@@ -14,6 +14,25 @@ from ..sparse.linalg.eigen.base.utils import matrix_inf_norm
 
 @dataclass(frozen=True)
 class HarmonicBasisDiagnostics:
+    """
+    Mathematical diagnostic metrics for a harmonic basis.
+
+    Parameters
+    ----------
+    betti
+        The size of the harmonic basis.
+    basis : [k_splx, b_k]
+        The harmonic basis.
+    cbd_residual : [,]
+        The deviation of the harmonic basis from closedness.
+    codiff_residual : [,]
+        The deviation of the harmonic basis from co-closedness.
+    orthonormality_error : [,]
+        The deviation of the harmonic basis from M-orthonormality.
+    spectral_gap
+        The value of the smallest nonzero eigenvalue.
+    """
+
     betti: int
     basis: Float[Tensor, "k_splx b_k"]
     cbd_residual: Float[Tensor, ""]
@@ -37,6 +56,73 @@ def check_harmonic_basis(
     gap_atol: Float[Tensor, ""] | float = 0.0,
     on_failure: Literal["raise", "warn", "ignore"] = "warn",
 ) -> HarmonicBasisDiagnostics:
+    r"""
+    Validate the mathematical properties of the harmonic basis of a weak Hodge Laplacian.
+
+    Parameters
+    ----------
+    betti
+        The expected dimension of the kernel of the weak Hodge Laplacian.
+    eig_vals : [l,]
+        The resolved eigenvalue spectrum of the weak Hodge Laplacian; the eigenvalues
+        in the spectrum are not assumed to be ordered by magnitude. If only the
+        zero eigenvalues are provided, this function will not check the spectral
+        gap.
+    eig_vecs : [k_splx, l]
+        The eigenvectors corresponding to the resolved eigenvalues.
+    cbd_km1 : [k_splx, km1_splx]
+        The $(k-1)$th coboundary operator.
+    cbd_k : [kp1_splx, k_splx]
+        The $k$th coboundary operator.
+    mass_k : [k_splx, k_splx]
+        The $k$-mass matrix.
+    res_tol : [,]
+        The relative tolerance for the coboundary residual and codifferential
+        residual; if `'auto'`, uses the cube root of the `eig_vecs` dtype machine
+        epsilon.
+    ortho_tol : [,]
+        The relative tolerance for the orthonormality error; if `'auto'`, uses
+        the square root of the `eig_vecs` dtype machine epsilon.
+    gap_rtol : [,]
+        The relative tolerance for the spectral gap; if `'auto'`, uses the square
+        root of the `eig_vecs` dtype machine epsilon.
+    gap_atol : [,]
+        The absolute tolerance for the spectral gap.
+    on_failure
+        Policy when the harmonic basis fails the mathematical checks: raise a
+        `ValueError` if `'raise'`, emit a `UserWarning` if `'warn'`, or proceed
+        silently if `'ignore'`.
+
+    Returns
+    -------
+    diagnostics
+        A `HarmonicBasisDiagnostics` object containing the harmonic basis and
+        its diagnostic metrics.
+
+    Notes
+    -----
+    Let $d_k$ be the $k$th coboundary operator, $M_k$ be the $k$-mass matrix,
+    and $S_k$ be the weak Hodge $k$-Laplacian with a kernel of size $b_k$. If
+    $H$ is an $M_k$-orthonormal basis set for the kernel of $S_k$, then it should
+    satisfy the following properties, up to numerical precision/convergence:
+
+    * $d_k H = 0$, because $H$ is closed,
+    * $d_{k-1}^T M_k H = 0$, because $H$ is co-closed,
+    * $H^T M_k H = I_{b_k}$, because $H$ is $M_k$-orthonormal, and
+    * $ 0 = \lambda_{b_k} < \lambda_{b_k + 1}$, because $S_k$ is SPSD.
+
+    This function checks these four properties as follows:
+
+    * closedness: $\max_i \|d_k h_i\|_\infty / \|d_k\|_\infty \|h_i\|_inf \le \text{res\_tol}$,
+    * Co-closedness: $\max_i \|d_{k-1}^T M_k h_i\|_\infty / \|d_{k-1}^T\|_\infty \|M_k h_i\|_\infty \le \text{res\_tol}$,
+    * Orthonormality: $\| H^T M_k H - I_{b_k}\|_\infty \le \text{ortho\_tol}$, and
+    * Spectral gap: $\lambda_{b_k + 1} > \text{gap\_atol}$ and, if $b_k > 0$,
+      $\max_{i <= b_k}\lambda_i \le \text{gap\_rtol} \cdot $\lambda_{b_k + 1}$
+
+    In general, it is recommended to first determine $b_k$ topologically (via
+    tree-cotree decomposition or Morse complex reduction) before determining the
+    harmonic basis with an eigensolver (such as LOBPCG).
+    """
     inf = float("inf")
     n_eigs = eig_vals.size(0)
 
@@ -65,6 +151,7 @@ def check_harmonic_basis(
             eig_vals, dim=0, descending=False, stable=True
         )
         eig_vecs_sorted = eig_vecs[:, sort_idx]
+
         basis = eig_vecs_sorted[:, :betti]
         basis_norms = torch.linalg.vector_norm(basis, ord=inf, dim=0)
         m_h = mass_k @ basis
@@ -111,7 +198,7 @@ def check_harmonic_basis(
         if ortho_tol == "auto":
             ortho_tol = eps**0.5
         if gap_rtol == "auto":
-            gap_rtol = res_tol
+            gap_rtol = ortho_tol
 
         failures: list[str] = []
 
