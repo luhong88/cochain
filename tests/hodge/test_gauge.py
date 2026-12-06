@@ -753,7 +753,7 @@ def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
     ch_dims = (2,)
 
     ops = HodgeOperators(mesh, metric="barycentric")
-    s_k = ops.weak_laplacian(k)
+    s_k = ops.weak_laplacian(k, method="inv_star")
     m_k = ops.mass(k)
     n_k_splx = ops.n_splx(k)
     kernel = ops.harmonic_basis(k, b_k, op=s_k)
@@ -1051,7 +1051,7 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         mesh.vert_coords = test_vert_coords
 
         ops = HodgeOperators(mesh, metric="barycentric")
-        s_1 = ops.weak_laplacian(1)
+        s_1 = ops.weak_laplacian(1, method="inv_star")
         kernel = ops.harmonic_basis(1, 1, op=s_1, verify=False)
 
         gauge_sys = GaugeFixedSystem(s_1, ops.mass(1), kernel)
@@ -1068,7 +1068,7 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         primary_sol, _ = gauge_sys.unpack_sol(sol)
 
         d_sol = ops.cbd(1) @ primary_sol
-        codiff_sol = ops.codifferential(1) @ primary_sol
+        codiff_sol = ops.codifferential(1, method="inv_star") @ primary_sol
 
         coexact_energy = 0.5 * torch.sum(d_sol * (ops.mass(2) @ d_sol), dim=0)
         exact_energy = 0.5 * torch.sum(codiff_sol * (ops.mass(0) @ codiff_sol), dim=0)

@@ -15,7 +15,7 @@ from ._hodge_utils import HodgeOperators
 # (k, LaplacianMethod)
 _ALL_MATRIX_CASES = [
     (0, "cotan"),
-    (0, None),
+    (0, "up"),
     (1, "dense"),
     (1, "inv_star"),
     (1, "solver"),
@@ -30,7 +30,7 @@ _ALL_MATRIX_CASES = [
 # (k, component, LaplacianMethod)
 _ALL_AUTOGRAD_CASES = [
     (0, "full", "cotan"),
-    (0, "full", None),
+    (0, "full", "up"),
     (1, "down", "dense"),
     (1, "down", "inv_star"),
     (1, "down", "mixed"),
@@ -157,7 +157,7 @@ def test_laplacian_0_equivalence(two_tets_mesh: SimplicialMesh, device):
     ops = HodgeOperators(two_tets_mesh.to(device))
 
     l0_cotan = ops.weak_laplacian(0, method="cotan").to_dense()
-    l0_consistent = ops.weak_laplacian(0).to_dense()
+    l0_consistent = ops.weak_laplacian(0, method="up").to_dense()
 
     torch.testing.assert_close(l0_cotan, l0_consistent)
 
@@ -186,7 +186,7 @@ def test_laplacian_PSD(k, method, two_tets_mesh: SimplicialMesh, device):
     assert eigs.min() >= -1e-6
 
 
-@pytest.mark.parametrize("method", ["cotan", None])
+@pytest.mark.parametrize("method", ["cotan", "up"])
 def test_laplacian_0_kernel(method, two_tets_mesh: SimplicialMesh, device):
     mesh = two_tets_mesh.to(device)
 

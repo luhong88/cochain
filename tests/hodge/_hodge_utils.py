@@ -5,6 +5,7 @@ try:
 except ImportError:
     from typing_extensions import TypeAlias
 
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import torch
@@ -33,7 +34,10 @@ from cochain.sparse.linalg.solvers import SuperLU
 Metric: TypeAlias = Literal["consistent", "barycentric", "circumcentric"]
 CodiffMethod: TypeAlias = Literal["dense", "inv_star", "solver"]
 DownMethod: TypeAlias = Literal["dense", "inv_star", "solver", "mixed"]
-LaplacianMethod: TypeAlias = Literal["dense", "inv_star", "solver", "mixed", "cotan"]
+LaplacianMethod: TypeAlias = Literal[
+    "dense", "inv_star", "solver", "mixed", "up", "cotan"
+]
+HarmonicMethod: TypeAlias = Literal["dense", "inv_star", "solver", "up", "cotan"]
 
 _TRI_MASSES = (
     tri_masses.mass_0,
@@ -54,6 +58,7 @@ _TET_STARS = (
 )
 
 
+@dataclass(frozen=True, eq=False)
 class HodgeOperators:
     """
     Dimension-agnostic, degree-indexed test helper for building Hodge operators.
@@ -63,33 +68,52 @@ class HodgeOperators:
     matrices and Hodge stars are computed lazily and cached per degree. Use
     `restrict(bc_cache)` to derive a restricted view that shares the underlying
     unrestricted metric tensors (useful for affine systems and `gradcheck`).
+
+    Metric vs. method interactions
+    ------------------------------
+    - `metric="consistent"` uses Whitney mass matrices (`mass_k`) as $M_k$:
+      - `method="dense" | "solver" | "mixed"` invert $M_{k-1}$ consistently
+        (exact Schur complement or mixed saddle-point blocks).
+      - `method="inv_star"` approximates $M_{k-1}^{-1}$ with the diagonal
+        barycentric Hodge star (`star_{k-1}.inv`), yielding a sparse hybrid
+        operator.
+    - `metric="barycentric" | "circumcentric"` uses diagonal Hodge stars
+      (`star_k`) as $M_k$ (`"circumcentric"` is 2D tri meshes only):
+      - `method="inv_star"` is exact and sparse.
+      - `method="dense" | "solver"` are exact and dense.
+      - `method="mixed"` is invalid (raises `ValueError`, since $M_{k-1}$ is
+        diagonal).
+    - Degree-specific rules for `weak_laplacian(k, method)`:
+      - At `k = 0`, there is no down component: `"cotan"` returns the cotan
+        stiffness matrix; `"up"` (as well as `"inv_star"`, `"dense"`, and
+        `"solver"`, for convenience in degree loops) returns the sparse
+        `weak_up_laplacian(0)`; `"mixed"` raises `ValueError`.
+      - At `k > 0`, `"cotan"` and `"up"` raise `ValueError`.
     """
 
-    def __init__(
-        self,
-        mesh: SimplicialMesh,
-        metric: Metric = "consistent",
-        bc_cache: BoundaryRestrictionCache | None = None,
-        *,
-        _base: HodgeOperators | None = None,
-    ):
-        if mesh.dim not in (2, 3):
-            raise ValueError(f"Unsupported mesh dimension: {mesh.dim}.")
-        if metric not in ("consistent", "barycentric", "circumcentric"):
-            raise ValueError(f"Unknown metric '{metric}'.")
-        if mesh.dim == 3 and metric == "circumcentric":
+    mesh: SimplicialMesh
+    metric: Metric = "consistent"
+    bc_cache: BoundaryRestrictionCache | None = None
+    _base: HodgeOperators | None = field(default=None, repr=False, kw_only=True)
+    _masses: dict[int, BaseDecoupledTensor] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _stars: dict[int, DiagDecoupledTensor] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    _stiffness: SparseDecoupledTensor | None = field(
+        default=None, init=False, repr=False
+    )
+
+    def __post_init__(self):
+        if self.mesh.dim not in (2, 3):
+            raise ValueError(f"Unsupported mesh dimension: {self.mesh.dim}.")
+        if self.metric not in ("consistent", "barycentric", "circumcentric"):
+            raise ValueError(f"Unknown metric '{self.metric}'.")
+        if self.mesh.dim == 3 and self.metric == "circumcentric":
             raise ValueError(
                 "Circumcentric Hodge stars are only available for 2D tri meshes."
             )
-
-        self.mesh = mesh
-        self.metric: Metric = metric
-        self.bc_cache = bc_cache
-        self._base = _base
-
-        self._masses: dict[int, BaseDecoupledTensor] = {}
-        self._stars: dict[int, DiagDecoupledTensor] = {}
-        self._stiffness: SparseDecoupledTensor | None = None
 
     @property
     def dim(self) -> int:
@@ -103,15 +127,12 @@ class HodgeOperators:
     def _dual_complex(self) -> Literal["barycentric", "circumcentric"]:
         return "circumcentric" if self.metric == "circumcentric" else "barycentric"
 
-    @property
-    def _default_down_method(self) -> Literal["inv_star", "dense"]:
-        return "inv_star" if self._is_star_metric else "dense"
-
     def _validate_deg(self, k: int, *, min_k: int = 0, max_k: int | None = None):
         upper = self.dim if max_k is None else max_k
         if not (min_k <= k <= upper):
             raise ValueError(
-                f"Degree k={k} out of valid range [{min_k}, {upper}] for {self.dim}D mesh."
+                f"Degree k={k} out of valid range [{min_k}, {upper}] for "
+                f"{self.dim}D mesh."
             )
 
     def restrict(self, bc_cache: BoundaryRestrictionCache) -> HodgeOperators:
@@ -172,7 +193,6 @@ class HodgeOperators:
         # a grad-tracked tensor under no_grad() is safe.
         if torch.is_grad_enabled():
             self._stars[k] = op
-
         return op
 
     def mass(self, k: int) -> Float[BaseDecoupledTensor, "k_splx k_splx"]:
@@ -223,25 +243,23 @@ class HodgeOperators:
             )
 
         if torch.is_grad_enabled():
-            self._stiffness = op
-
+            object.__setattr__(self, "_stiffness", op)
         return op
 
     def codifferential(
         self,
         k: int,
-        method: CodiffMethod | None = None,
+        method: CodiffMethod,
         *,
         solver_kwargs: dict[str, Any] | None = None,
     ) -> Float[SparseDecoupledTensor | Tensor, "km1_splx k_splx"]:
-        """Return the discrete k-codifferential."""
+        """Return the discrete k-codifferential using the specified inversion `method`."""
         self._validate_deg(k, min_k=1)
-        resolved_method = self._default_down_method if method is None else method
 
         d_km1 = self.cbd(k - 1)
         m_k = self.mass(k)
 
-        match resolved_method:
+        match method:
             case "dense":
                 return codifferential(d_km1, m_k, mass_km1=self.mass(k - 1))
             case "inv_star":
@@ -254,12 +272,12 @@ class HodgeOperators:
                     solver_kwargs=solver_kwargs,
                 )
             case _:
-                raise ValueError(f"Unknown codifferential method '{resolved_method}'.")
+                raise ValueError(f"Unknown codifferential method '{method}'.")
 
     def weak_down_laplacian(
         self,
         k: int,
-        method: DownMethod | None = None,
+        method: DownMethod,
         *,
         down_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -268,12 +286,11 @@ class HodgeOperators:
     ]:
         """Return the down component of the weak k-Laplacian."""
         self._validate_deg(k, min_k=1)
-        resolved_method = self._default_down_method if method is None else method
 
         d_km1 = self.cbd(k - 1)
         m_k = self.mass(k)
 
-        match resolved_method:
+        match method:
             case "dense":
                 return down_scale * weak_down_laplacian(
                     d_km1, m_k, mass_km1=self.mass(k - 1)
@@ -299,7 +316,7 @@ class HodgeOperators:
                     down_scale=down_scale,
                 )
             case _:
-                raise ValueError(f"Unknown down Laplacian method '{resolved_method}'.")
+                raise ValueError(f"Unknown down Laplacian method '{method}'.")
 
     def weak_up_laplacian(
         self,
@@ -321,7 +338,7 @@ class HodgeOperators:
     def weak_laplacian(
         self,
         k: int,
-        method: LaplacianMethod | None = None,
+        method: LaplacianMethod,
         *,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
@@ -329,14 +346,14 @@ class HodgeOperators:
     ) -> Float[
         Tensor | SparseDecoupledTensor | MixedWeakLaplacianBlocks, "k_splx k_splx"
     ]:
-        """Return the full weak k-Laplacian (or MixedWeakLaplacianBlocks)."""
+        """Return the full weak k-Laplacian (or `MixedWeakLaplacianBlocks`)."""
         self._validate_deg(k)
 
         if k == 0:
             match method:
                 case "cotan":
                     return self.weak_up_laplacian(0, up_scale=up_scale, cotan=True)
-                case None | "dense" | "inv_star" | "solver":
+                case "up" | "dense" | "inv_star" | "solver":
                     return self.weak_up_laplacian(0, up_scale=up_scale)
                 case "mixed":
                     raise ValueError("Mixed formulation is only defined for k >= 1.")
@@ -345,6 +362,11 @@ class HodgeOperators:
 
         if method == "cotan":
             raise ValueError("Cotan stiffness is only defined for k = 0.")
+        if method == "up":
+            raise ValueError(
+                "Method 'up' is only valid for k = 0; call weak_up_laplacian() "
+                "for the up component alone."
+            )
 
         if k == self.dim:
             return self.weak_down_laplacian(
@@ -354,9 +376,7 @@ class HodgeOperators:
                 solver_kwargs=solver_kwargs,
             )
 
-        resolved_method = self._default_down_method if method is None else method
-
-        match resolved_method:
+        match method:
             case "dense":
                 down = self.weak_down_laplacian(k, "dense", down_scale=down_scale)
                 up = self.weak_up_laplacian(k, up_scale=up_scale).to_dense()
@@ -385,12 +405,12 @@ class HodgeOperators:
                     up_scale=up_scale,
                 )
             case _:
-                raise ValueError(f"Unknown Laplacian method '{resolved_method}'.")
+                raise ValueError(f"Unknown Laplacian method '{method}'.")
 
     def hodge_down_laplacian(
         self,
         k: int,
-        method: CodiffMethod | None = None,
+        method: CodiffMethod,
         *,
         down_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -405,7 +425,7 @@ class HodgeOperators:
     def hodge_up_laplacian(
         self,
         k: int,
-        method: CodiffMethod | None = None,
+        method: CodiffMethod,
         *,
         up_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -420,7 +440,7 @@ class HodgeOperators:
     def hodge_laplacian(
         self,
         k: int,
-        method: CodiffMethod | None = None,
+        method: CodiffMethod,
         *,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
@@ -455,7 +475,7 @@ class HodgeOperators:
         betti: int,
         *,
         op: Float[Tensor | SparseDecoupledTensor, "k_splx k_splx"] | None = None,
-        method: Literal["dense", "inv_star", "solver", "cotan"] | None = None,
+        method: HarmonicMethod | None = None,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
         verify: bool = True,
@@ -463,9 +483,10 @@ class HodgeOperators:
         """
         Compute a detached M_k-orthonormal harmonic basis of dimension `betti`.
 
-        When `betti == 0`, returns an empty `(n_k, 0)` tensor without running a GEP.
-        When `op` is omitted, assembles the weak k-Laplacian using `method` (defaulting
-        to `"inv_star"` for star metrics and `"dense"` for consistent metrics).
+        When `betti == 0`, returns an empty `(n_k, 0)` tensor without running a
+        GEP (neither `op` nor `method` is required). When `betti > 0`, exactly
+        one of `op` (an already-assembled matrix weak k-Laplacian) or `method`
+        (passed to `weak_laplacian()`) must be provided.
         """
         self._validate_deg(k)
         if betti < 0:
@@ -473,6 +494,11 @@ class HodgeOperators:
         if betti == 0:
             return torch.empty(
                 (self.n_splx(k), 0), dtype=self.mesh.dtype, device=self.mesh.device
+            )
+
+        if (op is None) == (method is None):
+            raise ValueError(
+                "When betti > 0, exactly one of 'op' and 'method' must be provided."
             )
 
         with torch.no_grad():
@@ -485,8 +511,8 @@ class HodgeOperators:
                 )
             if isinstance(op, MixedWeakLaplacianBlocks):
                 raise TypeError(
-                    "'op' must be a matrix operator; omit 'op' to assemble the "
-                    "Schur-complement weak Laplacian automatically."
+                    "'op' must be a matrix operator; pass 'method' instead to "
+                    "assemble the Schur-complement weak Laplacian."
                 )
 
             m_k = self.mass(k)
