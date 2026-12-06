@@ -2,6 +2,7 @@ import random
 
 import pytest
 import torch
+from einops import einsum
 
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
@@ -287,7 +288,7 @@ def test_affine_up_lift_independence(flat_annulus_mesh, device):
         )
         primary_essential_bd_coeff = bc_sel.extract_constrained(k, primary_lift)
 
-        # Zero-interior lift
+        # Zero-interior lift.
         bc_data_1 = HodgeBoundaryData(
             primary_essential_bd_coef=primary_essential_bd_coeff
         )
@@ -299,7 +300,7 @@ def test_affine_up_lift_independence(flat_annulus_mesh, device):
             affine_sol_1, affine_load_1
         )
 
-        # Arbitrary nonsmooth lift
+        # Arbitrary nonsmooth lift.
         bc_data_2 = HodgeBoundaryData(primary_lift=primary_lift)
         affine_load_2 = affine_sys.build_rhs(
             full_volume_load, bc_data_2, gauge_constraint, incompatibility="project"
@@ -320,6 +321,15 @@ def test_affine_up_lift_independence(flat_annulus_mesh, device):
 
         torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
         torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
+
+        # Also test the total field gauge condition.
+        kernel_lifted = bc_sel.embed_retained(k, kernel)
+        proj = einsum(
+            kernel_lifted,
+            full_m_k @ affine_primary_sol_1,
+            "k_splx b_k, k_splx ... -> b_k ...",
+        )
+        torch.testing.assert_close(proj, gauge_constraint)
 
 
 def test_affine_schur_lift_independence(solid_spherical_shell_mesh, device):
@@ -423,6 +433,14 @@ def test_affine_schur_lift_independence(solid_spherical_shell_mesh, device):
 
         torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
         torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
+
+        kernel_lifted = bc_sel.embed_retained(k, kernel)
+        proj = einsum(
+            kernel_lifted,
+            full_m_k @ affine_primary_sol_1,
+            "k_splx b_k, k_splx ... -> b_k ...",
+        )
+        torch.testing.assert_close(proj, gauge_constraint)
 
 
 def test_affine_mixed_lift_independence(solid_spherical_shell_mesh, device):
@@ -531,3 +549,11 @@ def test_affine_mixed_lift_independence(solid_spherical_shell_mesh, device):
         torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
         torch.testing.assert_close(affine_aux_sol_1, affine_aux_sol_2)
         torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
+
+        kernel_lifted = bc_sel.embed_retained(k, kernel)
+        proj = einsum(
+            kernel_lifted,
+            full_m_k @ affine_primary_sol_1,
+            "k_splx b_k, k_splx ... -> b_k ...",
+        )
+        torch.testing.assert_close(proj, gauge_constraint)
