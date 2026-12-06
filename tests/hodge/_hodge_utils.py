@@ -79,7 +79,7 @@ class HodgeOperators:
     """
 
     mesh: SimplicialMesh
-    metric: Literal["consistent", "barycentric", "circumcentric"]
+    metric: Literal["consistent", "barycentric", "circumcentric"] = "consistent"
     bc_cache: BoundaryRestrictionCache | None = None
     _base: HodgeOperators | None = field(default=None, repr=False, kw_only=True)
     _masses: dict[int, BaseDecoupledTensor] = field(
