@@ -4,28 +4,16 @@ import torch
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
 from cochain.metric.tri import tri_hodge_stars
-from cochain.metric.tri.tri_stiffness import stiffness_matrix
 
-from ._tri_utils import (
-    codifferential_1,
-    codifferential_2,
-    hodge_laplacian_0,
-    hodge_laplacian_1,
-    hodge_laplacian_1_curl_curl,
-    hodge_laplacian_1_grad_div,
-    hodge_laplacian_2,
-)
+from ._hodge_utils import HodgeOperators
 
 
 def test_l0_stiffness_relation(two_tris_mesh: SimplicialMesh, device):
-    """Check that the 0-Laplacian and the stiffness matrix is related through the 0-star."""
-    mesh = two_tris_mesh.to(device)
+    """Check that the 0-Laplacian and the stiffness matrix are related through the 0-star."""
+    ops = HodgeOperators(two_tris_mesh.to(device), metric="circumcentric")
 
-    stiffness_direct = stiffness_matrix(mesh).to_dense()
-
-    s0 = tri_hodge_stars.star_0(mesh)
-    l0 = hodge_laplacian_0(mesh, dual_complex="circumcentric")
-    stiffness_indirect = (s0 @ l0).to_dense()
+    stiffness_direct = ops.stiffness_matrix().to_dense()
+    stiffness_indirect = (ops.star(0) @ ops.hodge_laplacian(0)).to_dense()
 
     torch.testing.assert_close(stiffness_indirect, stiffness_direct)
 
@@ -37,78 +25,59 @@ def test_l0_direct_construction(two_tris_mesh: SimplicialMesh, device):
     Constructing 0-Laplacian through the codifferential and coboundary operators
     should give the same matrix as through the stiffness matrix.
     """
-    mesh = two_tris_mesh.to(device)
+    ops = HodgeOperators(two_tris_mesh.to(device), metric="circumcentric")
 
-    l0_via_cotan = hodge_laplacian_0(mesh, dual_complex="circumcentric").to_dense()
-
-    codiff_1 = codifferential_1(mesh, dual_complex="circumcentric")
-    l0 = (codiff_1 @ mesh.cbd[0]).to_dense()
+    l0_via_cotan = ops.hodge_laplacian(0).to_dense()
+    l0 = (ops.codifferential(1) @ ops.cbd(0)).to_dense()
 
     torch.testing.assert_close(l0, l0_via_cotan)
 
 
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex, betti",
-    [
-        (hodge_laplacian_0, "circumcentric", 1),
-        (hodge_laplacian_0, "barycentric", 1),
-        (hodge_laplacian_1, "circumcentric", 0),
-        (hodge_laplacian_1, "barycentric", 0),
-        (hodge_laplacian_2, "circumcentric", 0),
-        (hodge_laplacian_2, "barycentric", 0),
-    ],
-)
+@pytest.mark.parametrize("k, betti", [(0, 1), (1, 0), (2, 0)])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_disk_homology_group_dims(
-    laplacian_factory, dual_complex, betti, tent_mesh: SimplicialMesh, device
+    k, betti, dual_complex, tent_mesh: SimplicialMesh, device
 ):
-    mesh = tent_mesh.to(device)
-    operator = laplacian_factory(mesh, dual_complex).to_dense()
+    ops = HodgeOperators(tent_mesh.to(device), metric=dual_complex)
+    operator = ops.hodge_laplacian(k).to_dense()
     dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
     torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
 
 
 @pytest.mark.parametrize(
-    "laplacian_factory, dual_complex, abs_betti, rel_betti, mixed_rel_betti",
+    "k, abs_betti, rel_betti, mixed_rel_betti",
     [
-        (hodge_laplacian_0, "circumcentric", 1, 0, 0),
-        (hodge_laplacian_0, "barycentric", 1, 0, 0),
-        (hodge_laplacian_1, "circumcentric", 1, 1, 0),
-        (hodge_laplacian_1, "barycentric", 1, 1, 0),
-        (hodge_laplacian_2, "circumcentric", 0, 1, 0),
-        (hodge_laplacian_2, "barycentric", 0, 1, 0),
+        (0, 1, 0, 0),
+        (1, 1, 1, 0),
+        (2, 0, 1, 0),
     ],
 )
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_annulus_absolute_and_relative_homology_group_dims(
-    laplacian_factory,
-    dual_complex,
+    k,
     abs_betti,
     rel_betti,
     mixed_rel_betti,
-    flat_annulus_mesh,
+    dual_complex,
+    flat_annulus_mesh: SimplicialMesh,
+    flat_annulus_inner_bc: BoundarySelection,
+    flat_annulus_outer_bc: BoundarySelection,
     device,
 ):
     mesh = flat_annulus_mesh.to(device)
+    full_ops = HodgeOperators(mesh, metric=dual_complex)
+    abs_operator = full_ops.hodge_laplacian(k).to_dense()
 
-    abs_operator = laplacian_factory(mesh, dual_complex).to_dense()
-
-    bc_sels = [
-        BoundarySelection.from_absolute_bc(mesh),
-        BoundarySelection.from_relative_bc(mesh),
+    bc_cases = [
+        (BoundarySelection.from_absolute_bc(mesh), abs_betti),
+        (BoundarySelection.from_relative_bc(mesh), rel_betti),
+        (flat_annulus_inner_bc.to(device), mixed_rel_betti),
+        (flat_annulus_outer_bc.to(device), mixed_rel_betti),
     ]
 
-    for comp in [torch.le, torch.ge]:
-        inner_edge_mask = mesh.bd_edge_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.edges], dim=-1), 0.75
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_edge_mask)
-        bc_sels.append(bc_sel)
-
-    for idx, (bc_sel, betti) in enumerate(
-        zip(bc_sels, (abs_betti, rel_betti, mixed_rel_betti, mixed_rel_betti))
-    ):
+    for idx, (bc_sel, betti) in enumerate(bc_cases):
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
-
-        operator = laplacian_factory(mesh, dual_complex, bc_cache).to_dense()
+        operator = full_ops.restrict(bc_cache).hodge_laplacian(k).to_dense()
         dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
         torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
 
@@ -118,134 +87,70 @@ def test_annulus_absolute_and_relative_homology_group_dims(
             torch.testing.assert_close(operator, abs_operator)
 
 
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex, betti",
-    [
-        (hodge_laplacian_0, "circumcentric", 1),
-        (hodge_laplacian_0, "barycentric", 1),
-        (hodge_laplacian_1, "circumcentric", 0),
-        (hodge_laplacian_1, "barycentric", 0),
-        (hodge_laplacian_2, "circumcentric", 1),
-        (hodge_laplacian_2, "barycentric", 1),
-    ],
-)
+@pytest.mark.parametrize("k, betti", [(0, 1), (1, 0), (2, 1)])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_sphere_homology_group_dims(
-    laplacian_factory, dual_complex, betti, icosphere_mesh: SimplicialMesh, device
+    k, betti, dual_complex, icosphere_mesh: SimplicialMesh, device
 ):
-    mesh = icosphere_mesh.to(device)
-    operator = laplacian_factory(mesh, dual_complex).to_dense()
+    ops = HodgeOperators(icosphere_mesh.to(device), metric=dual_complex)
+    operator = ops.hodge_laplacian(k).to_dense()
     dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
     torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_laplacian_0_kernel(dual_complex, tent_mesh: SimplicialMesh, device):
-    mesh = tent_mesh.to(device)
-    l0 = hodge_laplacian_0(mesh, dual_complex)
-    row_sum = l0.to_dense().sum(dim=-1)
+    ops = HodgeOperators(tent_mesh.to(device), metric=dual_complex)
+    row_sum = ops.hodge_laplacian(0).to_dense().sum(dim=-1)
     torch.testing.assert_close(row_sum, torch.zeros_like(row_sum))
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_laplacian_2_kernel(dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     """Check that the tri area vector is in the kernel of the 2-Laplacian for a closed mesh."""
     mesh = hollow_tet_mesh.to(device)
+    ops = HodgeOperators(mesh, metric=dual_complex)
 
-    l2 = hodge_laplacian_2(mesh, dual_complex)
+    l2 = ops.hodge_laplacian(2)
     areas = tri_hodge_stars.compute_tri_areas(mesh.vert_coords, mesh.tris)
 
     zeros = (l2 @ areas).to_dense()
-
     torch.testing.assert_close(zeros, torch.zeros_like(zeros))
 
 
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex, star",
-    [
-        (hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
-        (hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
-        (
-            hodge_laplacian_1,
-            "circumcentric",
-            tri_hodge_stars._star_1_circumcentric,
-        ),
-        (
-            hodge_laplacian_1,
-            "barycentric",
-            tri_hodge_stars._star_1_barycentric,
-        ),
-        (hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
-        (hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
-    ],
-)
-def test_laplacian_symmetry(
-    laplacian_factory, dual_complex, star, hollow_tet_mesh: SimplicialMesh, device
-):
+@pytest.mark.parametrize("k", [0, 1, 2])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
+def test_laplacian_symmetry(k, dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     """Test that the stiffness matrices are symmetric, but the corresponding Laplacians are not."""
-    mesh = hollow_tet_mesh.to(device)
+    ops = HodgeOperators(hollow_tet_mesh.to(device), metric=dual_complex)
 
-    star_i = star(mesh)
-    laplacian_i = laplacian_factory(mesh, dual_complex)
-    stiffness_i = star_i @ laplacian_i
+    laplacian_i = ops.hodge_laplacian(k)
+    stiffness_i = ops.star(k) @ laplacian_i
 
-    laplacian_i_T = laplacian_i.T
-    stiffness_i_T = stiffness_i.T
-
-    torch.testing.assert_close(stiffness_i.to_dense(), stiffness_i_T.to_dense())
-    assert not torch.allclose(laplacian_i.to_dense(), laplacian_i_T.to_dense())
+    torch.testing.assert_close(stiffness_i.to_dense(), stiffness_i.T.to_dense())
+    assert not torch.allclose(laplacian_i.to_dense(), laplacian_i.T.to_dense())
 
 
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex, star",
-    [
-        (hodge_laplacian_0, "circumcentric", tri_hodge_stars.star_0),
-        (hodge_laplacian_0, "barycentric", tri_hodge_stars.star_0),
-        (
-            hodge_laplacian_1,
-            "circumcentric",
-            tri_hodge_stars._star_1_circumcentric,
-        ),
-        (
-            hodge_laplacian_1,
-            "barycentric",
-            tri_hodge_stars._star_1_barycentric,
-        ),
-        (hodge_laplacian_2, "circumcentric", tri_hodge_stars.star_2),
-        (hodge_laplacian_2, "barycentric", tri_hodge_stars.star_2),
-    ],
-)
-def test_laplacian_PSD(
-    laplacian_factory, dual_complex, star, hollow_tet_mesh: SimplicialMesh, device
-):
+@pytest.mark.parametrize("k", [0, 1, 2])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
+def test_laplacian_PSD(k, dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     """Test that the stiffness matrices are positive semi-definite."""
-    mesh = hollow_tet_mesh.to(device)
+    ops = HodgeOperators(hollow_tet_mesh.to(device), metric=dual_complex)
 
-    star_i = star(mesh)
-    laplacian_i = laplacian_factory(mesh, dual_complex)
-    stiffness_i = (star_i @ laplacian_i).to_dense()
-
+    stiffness_i = (ops.star(k) @ ops.hodge_laplacian(k)).to_dense()
     eigs = torch.linalg.eigvalsh(stiffness_i)
     assert eigs.min() >= -1e-6
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_laplacian_1_orthogonality(
     dual_complex, hollow_tet_mesh: SimplicialMesh, device
 ):
     """Test that composing the up and down 1-Laplacian gives zero."""
-    mesh = hollow_tet_mesh.to(device)
+    ops = HodgeOperators(hollow_tet_mesh.to(device), metric=dual_complex)
 
-    l1_grad_div = hodge_laplacian_1_grad_div(mesh, dual_complex)
-    l1_curl_curl = hodge_laplacian_1_curl_curl(mesh, dual_complex)
+    l1_grad_div = ops.hodge_down_laplacian(1)
+    l1_curl_curl = ops.hodge_up_laplacian(1)
 
     composition_1 = (l1_grad_div @ l1_curl_curl).to_dense()
     composition_2 = (l1_curl_curl @ l1_grad_div).to_dense()
@@ -254,146 +159,68 @@ def test_laplacian_1_orthogonality(
     torch.testing.assert_close(composition_2, torch.zeros_like(composition_2))
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_laplacian_1_curl_free(dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     """The curl-curl 1-Laplacian annihilates a curl-free 1-cochain."""
     mesh = hollow_tet_mesh.to(device)
-
-    l1_curl_curl = hodge_laplacian_1_curl_curl(mesh, dual_complex)
+    ops = HodgeOperators(mesh, metric=dual_complex)
 
     x0 = mesh.vert_coords.sum(axis=-1, keepdim=True)
     # A gradient field is irrotational.
-    x1_irrotational = mesh.cbd[0] @ x0
+    x1_irrotational = ops.cbd(0) @ x0
 
-    x1_zero = (l1_curl_curl @ x1_irrotational).to_dense()
-
+    x1_zero = (ops.hodge_up_laplacian(1) @ x1_irrotational).to_dense()
     torch.testing.assert_close(x1_zero, torch.zeros_like(x1_zero))
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
 def test_laplacian_1_div_free(dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     """The grad-div 1-Laplacian annihilates a div-free 1-cochain."""
     mesh = hollow_tet_mesh.to(device)
-
-    codiff_2 = codifferential_2(mesh, dual_complex)
-    l1_grad_div = hodge_laplacian_1_grad_div(mesh, dual_complex)
+    ops = HodgeOperators(mesh, metric=dual_complex)
 
     x2 = torch.randn(mesh.n_tris, dtype=torch.float32, device=mesh.device)
 
     # The curl of a vector field is divergence-free.
-    x1_solenoidal = codiff_2 @ x2
-    x1_zero = (l1_grad_div @ x1_solenoidal).to_dense()
-
+    x1_solenoidal = ops.codifferential(2) @ x2
+    x1_zero = (ops.hodge_down_laplacian(1) @ x1_solenoidal).to_dense()
     torch.testing.assert_close(x1_zero, torch.zeros_like(x1_zero))
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
-def test_codiff_1_adjoint_relation(
-    dual_complex, hollow_tet_mesh: SimplicialMesh, device
+@pytest.mark.parametrize("k", [1, 2])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
+def test_codiff_adjoint_relation(
+    k, dual_complex, hollow_tet_mesh: SimplicialMesh, device
 ):
-    """Check that the 1-codiff and the 0-cbd are adjoints."""
+    """Check that the k-codiff and the (k-1)-cbd are adjoints."""
     mesh = hollow_tet_mesh.to(device)
+    ops = HodgeOperators(mesh, metric=dual_complex)
 
-    s0 = tri_hodge_stars.star_0(mesh)
-    s1 = tri_hodge_stars.star_1(mesh, dual_complex)
+    x_km1 = torch.randn(mesh.n_splx[k - 1], dtype=mesh.dtype, device=mesh.device)
+    x_k = torch.randn(mesh.n_splx[k], dtype=mesh.dtype, device=mesh.device)
 
-    d0 = mesh.cbd[0]
-    codiff_1 = codifferential_1(mesh, dual_complex)
-
-    x0 = torch.randn(mesh.n_verts, dtype=mesh.dtype, device=mesh.device)
-    x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
-
-    dot_1 = torch.dot(d0 @ x0, s1 @ x1)
-    dot_2 = torch.dot(x0, s0 @ (codiff_1 @ x1))
+    dot_1 = torch.dot(ops.cbd(k - 1) @ x_km1, ops.star(k) @ x_k)
+    dot_2 = torch.dot(x_km1, ops.star(k - 1) @ (ops.codifferential(k) @ x_k))
 
     torch.testing.assert_close(dot_1, dot_2)
 
 
-@pytest.mark.parametrize(
-    "dual_complex",
-    ["circumcentric", "barycentric"],
-)
-def test_codiff_2_adjoint_relation(
-    dual_complex, hollow_tet_mesh: SimplicialMesh, device
-):
-    """Check that the 2-codiff and the 1-cbd are adjoints."""
-    mesh = hollow_tet_mesh.to(device)
-
-    s1 = tri_hodge_stars.star_1(mesh, dual_complex)
-    s2 = tri_hodge_stars.star_2(mesh)
-
-    d1 = mesh.cbd[1]
-    codiff_2 = codifferential_2(mesh, dual_complex)
-
-    x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
-    x2 = torch.randn(mesh.n_tris, dtype=mesh.dtype, device=mesh.device)
-
-    dot_1 = torch.dot(d1 @ x1, s2 @ x2)
-    dot_2 = torch.dot(x1, s1 @ (codiff_2 @ x2))
-
-    torch.testing.assert_close(dot_1, dot_2)
-
-
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex",
-    [
-        (hodge_laplacian_0, "circumcentric"),
-        (hodge_laplacian_0, "barycentric"),
-        (
-            hodge_laplacian_1,
-            "circumcentric",
-        ),
-        (
-            hodge_laplacian_1,
-            "barycentric",
-        ),
-        (hodge_laplacian_2, "circumcentric"),
-        (hodge_laplacian_2, "barycentric"),
-    ],
-)
-def test_laplacian_backward(
-    laplacian_factory, dual_complex, hollow_tet_mesh: SimplicialMesh, device
-):
+@pytest.mark.parametrize("k", [0, 1, 2])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
+def test_laplacian_backward(k, dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     mesh = hollow_tet_mesh.detach().clone().to(device)
     mesh.requires_grad_()
 
-    l = laplacian_factory(mesh, dual_complex)
-    output = l.values.sum()
-    output.backward()
+    l = HodgeOperators(mesh, metric=dual_complex).hodge_laplacian(k)
+    l.values.sum().backward()
 
     assert mesh.grad is not None
     assert torch.isfinite(mesh.grad).all()
 
 
-@pytest.mark.parametrize(
-    "laplacian_factory, dual_complex",
-    [
-        (hodge_laplacian_0, "circumcentric"),
-        (hodge_laplacian_0, "barycentric"),
-        (
-            hodge_laplacian_1,
-            "circumcentric",
-        ),
-        (
-            hodge_laplacian_1,
-            "barycentric",
-        ),
-        (hodge_laplacian_2, "circumcentric"),
-        (hodge_laplacian_2, "barycentric"),
-    ],
-)
-def test_laplacian_gradcheck(
-    laplacian_factory, dual_complex, hollow_tet_mesh: SimplicialMesh, device
-):
+@pytest.mark.parametrize("k", [0, 1, 2])
+@pytest.mark.parametrize("dual_complex", ["circumcentric", "barycentric"])
+def test_laplacian_gradcheck(k, dual_complex, hollow_tet_mesh: SimplicialMesh, device):
     # Scale the vertex coordinates by a factor of 100 to improve numerical
     # precision for gradcheck (esp. for the grad-div component of L_1).
     vert_coords = 100.0 * hollow_tet_mesh.vert_coords.clone().to(
@@ -404,7 +231,7 @@ def test_laplacian_gradcheck(
     def laplacian_fxn(test_vert_coords):
         mesh = hollow_tet_mesh.to(device=device, dtype=torch.float64)
         mesh.vert_coords = test_vert_coords
-        l = laplacian_factory(mesh, dual_complex)
+        l = HodgeOperators(mesh, metric=dual_complex).hodge_laplacian(k)
         return l.values.sum()
 
     assert torch.autograd.gradcheck(laplacian_fxn, (vert_coords,), fast_mode=True)

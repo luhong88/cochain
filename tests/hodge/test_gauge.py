@@ -9,19 +9,11 @@ from torch import Tensor
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
 from cochain.hodge.gauge import GaugeFixedSystem, MixedGaugeFixedSystem
-from cochain.hodge.kernel import check_harmonic_basis
-from cochain.hodge.laplacians import (
-    MixedWeakLaplacianBlocks,
-    weak_down_laplacian,
-    weak_up_laplacian,
-)
-from cochain.metric.tet import tet_masses
-from cochain.metric.tri import tri_hodge_stars
-from cochain.sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
-from cochain.sparse.linalg.eigen import solve_dense_gep
+from cochain.hodge.laplacians import MixedWeakLaplacianBlocks
+from cochain.sparse.decoupled_tensor import BaseDecoupledTensor
 from cochain.sparse.linalg.solvers import SuperLU, splu
 
-from . import _tet_utils, _tri_utils
+from ._hodge_utils import HodgeOperators
 
 
 def _get_compatible_load(
@@ -92,57 +84,20 @@ def test_gauge_fixed_system(
     else:
         ch_dims = (3,)
 
-    tri_laplacian_kwargs = {"dual_complex": "barycentric"}
-    tri_hodge_star_kwargs = [{}, {"dual_complex": "barycentric"}, {}]
-    tet_kwargs = [
-        {"method": "consistent"},
-        {},
-        {"method": "inv_star"},
-        {"method": "inv_star"},
-    ]
+    ops = HodgeOperators(mesh, metric="barycentric" if mesh.dim == 2 else "consistent")
 
     for k, betti in enumerate(bettis):
-        kernel_is_trivial = betti == 0
-        if (primary_load_type == "incompatible") and kernel_is_trivial:
+        if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        if mesh.dim == 2:
-            l_k = getattr(_tri_utils, f"hodge_laplacian_{k}")(
-                mesh, **tri_laplacian_kwargs
-            )
-            m_k = getattr(tri_hodge_stars, f"star_{k}")(
-                mesh, **tri_hodge_star_kwargs[k]
-            )
-            s_k = m_k @ l_k
-
-        elif mesh.dim == 3:
-            s_k = getattr(_tet_utils, f"weak_laplacian_{k}")(mesh, **tet_kwargs[k])
-            m_k = getattr(tet_masses, f"mass_{k}")(mesh)
-
-        else:
-            raise ValueError()
+        s_k = ops.weak_laplacian(k, method="inv_star")
+        m_k = ops.mass(k)
 
         s_k_dense = s_k.to_dense()
         m_k_dense = m_k.to_dense()
+        n_k_splx = ops.n_splx(k)
 
-        n_k_splx = m_k.size(-1)
-
-        if betti > 0:
-            # Use the dense GEP util here instead of LOBPCG, because the dense
-            # GEP is more robust for small systems for which LOBPCG fails.
-            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = check_harmonic_basis(
-                betti=betti,
-                eig_vals=eig_vals,
-                eig_vecs=eig_vecs,
-                cbd_km1=mesh.cbd[k - 1] if k > 0 else None,
-                cbd_k=mesh.cbd[k] if k < mesh.dim else None,
-                mass_k=m_k,
-                on_failure="raise",
-            ).basis
-        else:
-            # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
-            kernel = m_k_dense.new_empty((n_k_splx, 0))
+        kernel = ops.harmonic_basis(k, betti, op=s_k)
 
         gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
         solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -213,7 +168,8 @@ def test_gauge_fixed_system(
 @pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible", "zero"])
 @pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
 def test_gauge_fixed_system_with_rel_bcs(
-    simple_sc_mesh,
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
     primary_load_type,
     gauge_constraint_is_zero,
     device,
@@ -228,53 +184,22 @@ def test_gauge_fixed_system_with_rel_bcs(
     else:
         ch_dims = (3,)
 
-    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-
-    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
     bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
-
-    tet_kwargs = [
-        {"method": "consistent"},
-        {},
-        {"method": "inv_star"},
-        {"method": "inv_star"},
-    ]
+    ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
     for k, betti in enumerate(rel_bettis):
-        kernel_is_trivial = betti == 0
-        if (primary_load_type == "incompatible") and kernel_is_trivial:
+        if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        s_k = getattr(_tet_utils, f"weak_laplacian_{k}")(
-            mesh, bc_cache=bc_cache, **tet_kwargs[k]
-        )
-
-        m_k_full = getattr(tet_masses, f"mass_{k}")(mesh)
-        m_k = bc_cache.restrict_op(k, m_k_full)
+        s_k = ops.weak_laplacian(k, method="inv_star")
+        m_k = ops.mass(k)
 
         s_k_dense = s_k.to_dense()
         m_k_dense = m_k.to_dense()
+        n_k_splx = ops.n_splx(k)
 
-        n_k_splx = bc_sel.n_retained_splx[k]
-
-        if betti > 0:
-            # Use the dense GEP util here instead of LOBPCG, because the dense
-            # GEP is more robust for small systems for which LOBPCG fails.
-            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = check_harmonic_basis(
-                betti=betti,
-                eig_vals=eig_vals,
-                eig_vecs=eig_vecs,
-                cbd_km1=bc_cache.restricted_cbd[k - 1] if k > 0 else None,
-                cbd_k=bc_cache.restricted_cbd[k] if k < mesh.dim else None,
-                mass_k=m_k,
-                on_failure="raise",
-            ).basis
-        else:
-            # For b_k = 0, the GaugeFixedSystem should be a simple pass through.
-            kernel = m_k_dense.new_empty((n_k_splx, 0))
+        kernel = ops.harmonic_basis(k, betti, op=s_k)
 
         gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
         solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -360,58 +285,20 @@ def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, 
     scale = 2.0
     ch_dims = (3,)
 
-    if mesh.dim == 2:
-        m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
-        s_1_down = m_1 @ _tri_utils.hodge_laplacian_1_grad_div(
-            mesh, dual_complex="barycentric"
-        )
-        s_1_up = m_1 @ _tri_utils.hodge_laplacian_1_curl_curl(
-            mesh, dual_complex="barycentric"
-        )
+    ops = HodgeOperators(mesh, metric="barycentric" if mesh.dim == 2 else "consistent")
+    m_1 = ops.mass(1)
 
-        match sublaplacian_type:
-            case "down":
-                s_1 = SparseDecoupledTensor.assemble(scale * s_1_up, s_1_down)
-                s_1_sub = s_1_down
-            case "up":
-                s_1 = SparseDecoupledTensor.assemble(s_1_up, scale * s_1_down)
-                s_1_sub = s_1_up
-            case _:
-                raise ValueError()
+    match sublaplacian_type:
+        case "down":
+            s_1 = ops.weak_laplacian(1, method="inv_star", up_scale=scale)
+            s_1_sub = ops.weak_down_laplacian(1, method="inv_star")
+        case "up":
+            s_1 = ops.weak_laplacian(1, method="inv_star", down_scale=scale)
+            s_1_sub = ops.weak_up_laplacian(1)
+        case _:
+            raise ValueError()
 
-    elif mesh.dim == 3:
-        m_1 = tet_masses.mass_1(mesh)
-
-        match sublaplacian_type:
-            case "down":
-                s_1 = _tet_utils.weak_laplacian_1(mesh, up_scale=scale)
-                s_1_sub = _tet_utils.weak_laplacian_1_grad_div(mesh)
-            case "up":
-                s_1 = _tet_utils.weak_laplacian_1(mesh, down_scale=scale)
-                s_1_sub = _tet_utils.weak_laplacian_1_curl_curl(mesh)
-            case _:
-                raise ValueError()
-
-    else:
-        raise ValueError()
-
-    s_1_dense = s_1.to_dense()
-    s_1_sub_dense = s_1_sub.to_dense()
-    m_1_dense = m_1.to_dense()
-
-    if b_1 > 0:
-        eig_vals, eig_vecs = solve_dense_gep(s_1_dense, m_1_dense)
-        full_kernel = check_harmonic_basis(
-            betti=b_1,
-            eig_vals=eig_vals,
-            eig_vecs=eig_vecs,
-            cbd_km1=mesh.cbd[0],
-            cbd_k=mesh.cbd[1],
-            mass_k=m_1,
-            on_failure="raise",
-        ).basis
-    else:
-        full_kernel = m_1_dense.new_empty((mesh.n_splx[1], 0))
+    full_kernel = ops.harmonic_basis(1, b_1, op=s_1)
 
     gauge_sys = GaugeFixedSystem(s_1, m_1, full_kernel)
     solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -421,7 +308,9 @@ def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, 
     weak_load = s_1_sub @ torch.randn(
         (mesh.n_splx[1], *ch_dims), dtype=m_1.dtype, device=m_1.device
     )
-    primary_sol_true = _min_m_norm_solve(a=s_1_sub_dense, b=weak_load, m=m_1_dense)
+    primary_sol_true = _min_m_norm_solve(
+        a=s_1_sub.to_dense(), b=weak_load, m=m_1.to_dense()
+    )
 
     rhs, _ = gauge_sys.build_rhs(weak_load, None, incompatibility="project")
 
@@ -435,8 +324,8 @@ def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, 
 @pytest.mark.parametrize(
     "mesh, bettis",
     [
-        ("two_tets_mesh", [0, 0]),
-        ("solid_spherical_shell_mesh", [1, 0]),
+        ("two_tets_mesh", [0, 0, 0]),
+        ("solid_spherical_shell_mesh", [0, 1, 0]),
     ],
 )
 @pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible", "zero"])
@@ -468,51 +357,29 @@ def test_mixed_gauge_fixed_system(
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    # Only consider the weak 2- and 3-Laplacians.
-    for k, betti in enumerate(bettis, start=2):
-        kernel_is_trivial = betti == 0
-        if (primary_load_type == "incompatible") and kernel_is_trivial:
+    ops = HodgeOperators(mesh)
+
+    # Consider the weak 1-, 2-, and 3-Laplacians.
+    for k, betti in enumerate(bettis, start=1):
+        if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        s_k_blocks: MixedWeakLaplacianBlocks = getattr(
-            _tet_utils, f"weak_laplacian_{k}"
-        )(
-            mesh,
-            method="mixed",
-            down_scale=down_scale,
-            up_scale=up_scale,
+        s_k_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
+            k, method="mixed", down_scale=down_scale, up_scale=up_scale
         )
         mass_km1_solver = SuperLU(s_k_blocks.mass_km1, backend="scipy")
 
         # Form the dense primal Schur-complement weak k-Laplacian S_k for GEP
         # and minimum-M_k-norm reference solves.
-        s_k_dense = getattr(_tet_utils, f"weak_laplacian_{k}")(
-            mesh,
-            method="solver",
-            down_scale=down_scale,
-            up_scale=up_scale,
+        s_k_dense = ops.weak_laplacian(
+            k, method="solver", down_scale=down_scale, up_scale=up_scale
         )
         m_k_dense = s_k_blocks.mass_k.to_dense()
 
-        n_km1_splx = s_k_blocks.mass_km1.size(-1)
-        n_k_splx = s_k_blocks.mass_k.size(-1)
+        n_km1_splx = ops.n_splx(k - 1)
+        n_k_splx = ops.n_splx(k)
 
-        if betti > 0:
-            # Use the dense GEP util here instead of LOBPCG, because the dense
-            # GEP is more robust for small systems for which LOBPCG fails.
-            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = check_harmonic_basis(
-                betti=betti,
-                eig_vals=eig_vals,
-                eig_vecs=eig_vecs,
-                cbd_km1=s_k_blocks.cbd_km1,
-                cbd_k=s_k_blocks.cbd_k,
-                mass_k=s_k_blocks.mass_k,
-                on_failure="raise",
-            ).basis
-        else:
-            # For b_k = 0, the MixedGaugeFixedSystem should be a simple pass through.
-            kernel = m_k_dense.new_empty((n_k_splx, 0))
+        kernel = ops.harmonic_basis(k, betti, op=s_k_dense)
 
         gauge_sys = MixedGaugeFixedSystem(s_k_blocks, kernel)
         gauge_sys_solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -596,7 +463,7 @@ def test_mixed_gauge_fixed_system(
 
         # When the weak auxiliary load is not zero, the shifted codiff relation
         # between the primary and auxiliary solutions is y = δ_k@x - inv(M_{k-1})@r_{k-1},
-        # or y = inv(M_{k-1} @ (d_{k-1}.T @ M_k @ x - r_{k-1})
+        # or y = inv(M_{k-1}) @ (d_{k-1}.T @ M_k @ x - r_{k-1})
         codiff_rhs = s_k_blocks.cbd_km1.T @ (s_k_blocks.mass_k @ primary_sol_true)
         if weak_aux_load is not None:
             codiff_rhs = codiff_rhs - weak_aux_load
@@ -624,7 +491,8 @@ def test_mixed_gauge_fixed_system(
 @pytest.mark.parametrize("aux_load_is_zero", [True, False])
 @pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
 def test_mixed_gauge_fixed_system_with_rel_bc(
-    simple_sc_mesh,
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
     primary_load_type,
     aux_load_is_zero,
     gauge_constraint_is_zero,
@@ -632,9 +500,6 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
 ):
     mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
     rel_bettis = [1, 0]
-
-    if (primary_load_type == "incompatible") and all(b == 0 for b in rel_bettis):
-        pytest.skip()
 
     # When primary_load, aux_load, and gauge_constraint are all None,
     # the channel dims cannot be inferred and are assumed to be trivial.
@@ -646,75 +511,35 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-
-    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
     bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+    ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
     # Only consider the weak 1- and 2-Laplacians.
     for k, betti in enumerate(rel_bettis, start=1):
-        kernel_is_trivial = betti == 0
-        if (primary_load_type == "incompatible") and kernel_is_trivial:
+        if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        mass_km1_full = getattr(tet_masses, f"mass_{k - 1}")(mesh)
-        mass_k_full = getattr(tet_masses, f"mass_{k}")(mesh)
-        mass_kp1_full = getattr(tet_masses, f"mass_{k + 1}")(mesh)
-
-        mass_km1 = bc_cache.restrict_op(k - 1, mass_km1_full)
-        mass_k = bc_cache.restrict_op(k, mass_k_full)
-        mass_kp1 = bc_cache.restrict_op(k + 1, mass_kp1_full)
-
-        s_k_blocks = MixedWeakLaplacianBlocks(
-            cbd_km1=bc_cache.restricted_cbd[k - 1],
-            cbd_k=bc_cache.restricted_cbd[k],
-            mass_km1=mass_km1,
-            mass_k=mass_k,
-            mass_kp1=mass_kp1,
-            down_scale=down_scale,
-            up_scale=up_scale,
+        s_k_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
+            k, method="mixed", down_scale=down_scale, up_scale=up_scale
         )
-
         mass_km1_solver = SuperLU(s_k_blocks.mass_km1, backend="scipy")
 
         # Form the dense primal Schur-complement weak k-Laplacian S_k for GEP
         # and minimum-M_k-norm reference solves.
-        s_k_down = weak_down_laplacian(
-            bc_cache.restricted_cbd[k - 1], mass_k, mass_km1=mass_km1
+        s_k_dense = ops.weak_laplacian(
+            k, method="dense", down_scale=down_scale, up_scale=up_scale
         )
-        s_k_up = weak_up_laplacian(bc_cache.restricted_cbd[k], mass_kp1).to_dense()
-        s_k_dense = down_scale * s_k_down + up_scale * s_k_up
         m_k_dense = s_k_blocks.mass_k.to_dense()
 
-        n_km1_splx = bc_sel.n_retained_splx[k - 1]
-        n_k_splx = bc_sel.n_retained_splx[k]
+        n_km1_splx = ops.n_splx(k - 1)
+        n_k_splx = ops.n_splx(k)
 
-        if betti > 0:
-            # Use the dense GEP util here instead of LOBPCG, because the dense
-            # GEP is more robust for small systems for which LOBPCG fails.
-            eig_vals, eig_vecs = solve_dense_gep(s_k_dense, m_k_dense)
-            kernel = check_harmonic_basis(
-                betti=betti,
-                eig_vals=eig_vals,
-                eig_vecs=eig_vecs,
-                cbd_km1=s_k_blocks.cbd_km1,
-                cbd_k=s_k_blocks.cbd_k,
-                mass_k=s_k_blocks.mass_k,
-                on_failure="raise",
-            ).basis
-        else:
-            # For b_k = 0, the MixedGaugeFixedSystem should be a simple pass through.
-            kernel = m_k_dense.new_empty((n_k_splx, 0))
+        kernel = ops.harmonic_basis(k, betti, op=s_k_dense)
 
         gauge_sys = MixedGaugeFixedSystem(s_k_blocks, kernel)
         gauge_sys_solver = SuperLU(gauge_sys.lhs, backend="scipy")
 
-        # Whether the primary weak load is compatible affects the Lagrange multiplier.
-        # Whether the auxiliary weak load is zero affects the codiff relation.
-        # Whether the gauge constraint target is zero affects whether the primary
-        # deg-k solution has a component in the kernel.
         match primary_load_type:
             case "compatible":
                 weak_primary_load = _get_compatible_load(
@@ -750,16 +575,6 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
                 compatible_primary_load = s_k_dense.new_zeros((n_k_splx, *ch_dims))
                 lagrange_mult_true = s_k_dense.new_zeros((betti, *ch_dims))
 
-        # When the weak auxiliary load is not zero, it effectively shifts the
-        # Schur-complement primary RHS as
-        #
-        # r_k -> r_k + τ_down * M_k @ d_{k-1} @ inv(M_{k-1}) @ r_{k-1}
-        #
-        # This shifted RHS can be used in combination with the dense Schur-complement
-        # S_k to determine the minimum-M_k-norm using _min_m_norm_solve(). Note
-        # that the shift is always orthogonal to H (since all harmonic forms are
-        # co-closed d_{k-1}.T@M_kH =0) and thus does not affect the compatibility
-        # of the (shifted) weak primary load.
         if aux_load_is_zero:
             weak_aux_load = None
             shifted_primary_load = compatible_primary_load
@@ -788,9 +603,6 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
             null_component = kernel @ gauge_constraint
             primary_sol_true = min_norm_primary_sol + null_component
 
-        # When the weak auxiliary load is not zero, the shifted codiff relation
-        # between the primary and auxiliary solutions is y = δ_k@x - inv(M_{k-1})@r_{k-1},
-        # or y = inv(M_{k-1} @ (d_{k-1}.T @ M_k @ x - r_{k-1})
         codiff_rhs = s_k_blocks.cbd_km1.T @ (s_k_blocks.mass_k @ primary_sol_true)
         if weak_aux_load is not None:
             codiff_rhs = codiff_rhs - weak_aux_load
@@ -834,40 +646,17 @@ def test_mixed_gauge_fixed_sublaplacian_system(
     scale = 2.0
     ch_dims = (3,)
 
-    s_2_blocks = _tet_utils.weak_laplacian_2(
-        mesh,
-        method="mixed",
-        up_scale=scale,
-    )
-    s_2_dense = _tet_utils.weak_laplacian_2(
-        mesh,
-        method="solver",
-        up_scale=scale,
-    )
+    ops = HodgeOperators(mesh)
+    s_2_blocks = ops.weak_laplacian(2, method="mixed", up_scale=scale)
+    s_2_dense = ops.weak_laplacian(2, method="solver", up_scale=scale)
 
-    s_2_down_blocks = _tet_utils.weak_laplacian_2_curl_curl(
-        mesh, method="mixed", up_scale=scale
-    )
-    s_2_down_dense = _tet_utils.weak_laplacian_2_curl_curl(
-        mesh, method="solver", up_scale=scale
-    )
+    s_2_down_blocks = ops.weak_down_laplacian(2, method="mixed")
+    s_2_down_dense = ops.weak_down_laplacian(2, method="solver")
 
     mass_1_solver = SuperLU(s_2_blocks.mass_km1, backend="scipy")
     m_2_dense = s_2_blocks.mass_k.to_dense()
 
-    if b_2 > 0:
-        eig_vals, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
-        full_kernel = check_harmonic_basis(
-            betti=b_2,
-            eig_vals=eig_vals,
-            eig_vecs=eig_vecs,
-            cbd_km1=s_2_blocks.cbd_km1,
-            cbd_k=s_2_blocks.cbd_k,
-            mass_k=s_2_blocks.mass_k,
-            on_failure="raise",
-        ).basis
-    else:
-        full_kernel = m_2_dense.new_empty((mesh.n_splx[2], 0))
+    full_kernel = ops.harmonic_basis(2, b_2, op=s_2_dense)
 
     gauge_sys = MixedGaugeFixedSystem(s_2_blocks, full_kernel)
     gauge_sys_solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -909,25 +698,16 @@ def test_mixed_gauge_fixed_sublaplacian_system(
 def test_gauge_incompatibility_policies_and_validation(
     solid_spherical_shell_mesh: SimplicialMesh, device
 ):
-    mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
+    ops = HodgeOperators(
+        solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
+    )
 
-    s_2_sparse = _tet_utils.weak_laplacian_2(mesh, method="inv_star")
-    s_2_blocks = _tet_utils.weak_laplacian_2(mesh, method="mixed")
-    s_2_dense = _tet_utils.weak_laplacian_2(mesh, method="dense")
+    s_2_sparse = ops.weak_laplacian(2, method="inv_star")
+    s_2_blocks = ops.weak_laplacian(2, method="mixed")
+    s_2_dense = ops.weak_laplacian(2, method="dense")
 
-    m_2_sparse = tet_masses.mass_2(mesh)
-    m_2_dense = m_2_sparse.to_dense()
-
-    eig_vals, eig_vecs = solve_dense_gep(s_2_dense, m_2_dense)
-    kernel = check_harmonic_basis(
-        betti=1,
-        eig_vals=eig_vals,
-        eig_vecs=eig_vecs,
-        cbd_km1=s_2_blocks.cbd_km1,
-        cbd_k=s_2_blocks.cbd_k,
-        mass_k=s_2_blocks.mass_k,
-        on_failure="raise",
-    ).basis
+    m_2_sparse = ops.mass(2)
+    kernel = ops.harmonic_basis(2, 1, op=s_2_dense)
 
     # Kernel shape validation.
     with pytest.raises(ValueError, match="Inconsistent 'kernel' shape"):
@@ -971,27 +751,12 @@ def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
         dtype=torch.float64, device=device
     )
     ch_dims = (2,)
-    tri_star_kwargs = [{}, {"dual_complex": "barycentric"}, {}]
 
-    l_k = getattr(_tri_utils, f"hodge_laplacian_{k}")(mesh, dual_complex="barycentric")
-    m_k = getattr(tri_hodge_stars, f"star_{k}")(mesh, **tri_star_kwargs[k])
-    s_k = m_k @ l_k
-
-    n_k_splx = m_k.size(-1)
-
-    if b_k > 0:
-        eig_vals, eig_vecs = solve_dense_gep(s_k.to_dense(), m_k.to_dense())
-        kernel = check_harmonic_basis(
-            betti=b_k,
-            eig_vals=eig_vals,
-            eig_vecs=eig_vecs,
-            cbd_km1=mesh.cbd[k - 1] if k > 0 else None,
-            cbd_k=mesh.cbd[k] if k < mesh.dim else None,
-            mass_k=m_k,
-            on_failure="raise",
-        ).basis
-    else:
-        kernel = torch.empty((n_k_splx, 0), dtype=m_k.dtype, device=m_k.device)
+    ops = HodgeOperators(mesh, metric="barycentric")
+    s_k = ops.weak_laplacian(k)
+    m_k = ops.mass(k)
+    n_k_splx = ops.n_splx(k)
+    kernel = ops.harmonic_basis(k, b_k, op=s_k)
 
     gauge_sys = GaugeFixedSystem(s_k, m_k, kernel)
     solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -1050,7 +815,7 @@ def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
 
 
 def test_mixed_gauge_fixed_system_rhs_gradcheck_with_two_tets_mesh(
-    two_tets_mesh, device
+    two_tets_mesh: SimplicialMesh, device
 ):
     """Check the MixedGaugeFixedSystem grad through the rhs tensor (b_k = 0)."""
     ch_dims = (2,)
@@ -1058,14 +823,12 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_two_tets_mesh(
     up_scale = 0.5 + random.random()
 
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
-    s_2_blocks: MixedWeakLaplacianBlocks = _tet_utils.weak_laplacian_2(
-        mesh,
-        method="mixed",
-        down_scale=down_scale,
-        up_scale=up_scale,
+    ops = HodgeOperators(mesh)
+    s_2_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
+        2, method="mixed", down_scale=down_scale, up_scale=up_scale
     )
     # b_2 is zero for this mesh.
-    kernel = torch.empty((mesh.n_splx[2], 0), dtype=mesh.dtype, device=mesh.device)
+    kernel = ops.harmonic_basis(2, 0)
 
     gauge_sys = MixedGaugeFixedSystem(s_2_blocks, kernel)
     solver = SuperLU(gauge_sys.lhs, backend="scipy")
@@ -1093,7 +856,9 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_two_tets_mesh(
 
 
 def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
-    simple_sc_mesh, device
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
 ):
     """Check the MixedGaugeFixedSystem grad through the rhs tensor (b_k = 1)."""
     ch_dims = (2,)
@@ -1101,48 +866,25 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
     up_scale = 0.5 + random.random()
 
     mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
-    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-
-    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
     bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+    ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
-    m_0 = bc_cache.restrict_op(0, tet_masses.mass_0(mesh))
-    m_1 = bc_cache.restrict_op(1, tet_masses.mass_1(mesh))
-    m_2 = bc_cache.restrict_op(2, tet_masses.mass_2(mesh))
-
-    s_1_blocks = MixedWeakLaplacianBlocks(
-        cbd_km1=bc_cache.restricted_cbd[0],
-        cbd_k=bc_cache.restricted_cbd[1],
-        mass_km1=m_0,
-        mass_k=m_1,
-        mass_kp1=m_2,
-        down_scale=down_scale,
-        up_scale=up_scale,
+    s_1_blocks = ops.weak_laplacian(
+        1, method="mixed", down_scale=down_scale, up_scale=up_scale
     )
-
-    s_1_down = weak_down_laplacian(bc_cache.restricted_cbd[0], m_1, mass_km1=m_0)
-    s_1_up = weak_up_laplacian(bc_cache.restricted_cbd[1], m_2).to_dense()
-    s_1_dense = down_scale * s_1_down + up_scale * s_1_up
-    eig_vals, eig_vecs = solve_dense_gep(s_1_dense, m_1.to_dense())
+    m_1 = ops.mass(1)
     # b_1 is 1 for this mesh.
-    kernel = check_harmonic_basis(
-        betti=1,
-        eig_vals=eig_vals,
-        eig_vecs=eig_vecs,
-        cbd_km1=s_1_blocks.cbd_km1,
-        cbd_k=s_1_blocks.cbd_k,
-        mass_k=s_1_blocks.mass_k,
-        on_failure="raise",
-    ).basis
+    kernel = ops.harmonic_basis(
+        1, 1, method="dense", down_scale=down_scale, up_scale=up_scale
+    )
 
     gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
     solver = SuperLU(gauge_sys.lhs, backend="scipy")
 
     base_load = _get_compatible_load(
         torch.randn(
-            (bc_sel.n_retained_splx[1], *ch_dims),
+            (ops.n_splx(1), *ch_dims),
             dtype=mesh.dtype,
             device=mesh.device,
         ),
@@ -1152,7 +894,7 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
     incompat_shift = 2.0 * (m_1 @ kernel[:, [0]]).expand(-1, *ch_dims)
     primary_load = (base_load + incompat_shift).detach().clone().requires_grad_()
     aux_load = torch.randn(
-        (bc_sel.n_retained_splx[0], *ch_dims),
+        (ops.n_splx(0), *ch_dims),
         dtype=mesh.dtype,
         device=mesh.device,
         requires_grad=True,
@@ -1208,15 +950,11 @@ def test_gauge_fixed_system_load_and_vert_coords_gradcheck(mesh, request, device
         mesh = base_mesh.clone()
         mesh.vert_coords = test_vert_coords
 
-        if mesh.dim == 2:
-            m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
-            s_1 = m_1 @ _tri_utils.hodge_laplacian_1(mesh, dual_complex="barycentric")
-        else:
-            m_1 = tet_masses.mass_1(mesh)
-            s_1 = _tet_utils.weak_laplacian_1(mesh)
-
-        empty_kernel = test_vert_coords.new_empty((n_1_splx, 0))
-        gauge_sys = GaugeFixedSystem(s_1, m_1, empty_kernel)
+        ops = HodgeOperators(
+            mesh, metric="barycentric" if mesh.dim == 2 else "consistent"
+        )
+        s_1 = ops.weak_laplacian(1, method="inv_star")
+        gauge_sys = GaugeFixedSystem(s_1, ops.mass(1), ops.harmonic_basis(1, 0))
 
         rhs, _ = gauge_sys.build_rhs(test_primary_load)
         # Use stateful SuperLU so the factorized solver survives multiple backward
@@ -1235,46 +973,42 @@ def test_gauge_fixed_system_load_and_vert_coords_gradcheck(mesh, request, device
 
 
 def test_mixed_gauge_fixed_system_load_and_vert_coords_gradcheck(
-    simple_sc_mesh, device
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
 ):
     """Check the MixedGaugeFixedSystem grad through the mesh coordinates and primary load (b_k = 0)."""
     base_mesh = simple_sc_mesh.to(dtype=torch.float64, device=device).clone()
     vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
-
-    disjoint_tris_mask = torch.zeros_like(base_mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-    bc_sel = BoundarySelection.from_tangential_bd_mask(base_mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
 
     ch_dims = (2,)
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    n_1_splx = bc_sel.n_retained_splx[1]
-    n_2_splx = bc_sel.n_retained_splx[2]
     primary_load = torch.randn(
-        (n_2_splx, *ch_dims), dtype=torch.float64, device=device, requires_grad=True
+        (bc_sel.n_retained_splx[2], *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
     )
     aux_load = torch.randn(
-        (n_1_splx, *ch_dims), dtype=torch.float64, device=device, requires_grad=True
+        (bc_sel.n_retained_splx[1], *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
     )
 
     def solve_fxn(test_vert_coords, test_primary_load, test_aux_load):
         mesh = base_mesh.clone()
         mesh.vert_coords = test_vert_coords
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+        ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
-        s_2_blocks = MixedWeakLaplacianBlocks(
-            cbd_km1=bc_cache.restricted_cbd[1],
-            cbd_k=bc_cache.restricted_cbd[2],
-            mass_km1=bc_cache.restrict_op(1, tet_masses.mass_1(mesh)),
-            mass_k=bc_cache.restrict_op(2, tet_masses.mass_2(mesh)),
-            mass_kp1=bc_cache.restrict_op(3, tet_masses.mass_3(mesh)),
-            down_scale=down_scale,
-            up_scale=up_scale,
+        s_2_blocks = ops.weak_laplacian(
+            2, method="mixed", down_scale=down_scale, up_scale=up_scale
         )
-        empty_kernel = test_vert_coords.new_empty((n_2_splx, 0))
-        gauge_sys = MixedGaugeFixedSystem(s_2_blocks, empty_kernel)
+        gauge_sys = MixedGaugeFixedSystem(s_2_blocks, ops.harmonic_basis(2, 0))
 
         rhs, _ = gauge_sys.build_rhs(test_primary_load, test_aux_load)
         sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
@@ -1291,7 +1025,7 @@ def test_mixed_gauge_fixed_system_load_and_vert_coords_gradcheck(
 
 
 def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
-    flat_annulus_mesh, device
+    flat_annulus_mesh: SimplicialMesh, device
 ):
     """
     Check the GaugeFixedSystem grad through the mesh coordinates (b_k > 0).
@@ -1316,18 +1050,11 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         mesh = base_mesh.clone()
         mesh.vert_coords = test_vert_coords
 
-        m_0 = tri_hodge_stars.star_0(mesh)
-        m_1 = tri_hodge_stars.star_1(mesh, dual_complex="barycentric")
-        m_2 = tri_hodge_stars.star_2(mesh)
-        s_1 = m_1 @ _tri_utils.hodge_laplacian_1(mesh, dual_complex="barycentric")
+        ops = HodgeOperators(mesh, metric="barycentric")
+        s_1 = ops.weak_laplacian(1)
+        kernel = ops.harmonic_basis(1, 1, op=s_1, verify=False)
 
-        with torch.no_grad():
-            _, eig_vecs = solve_dense_gep(
-                s_1.detach().to_dense(), m_1.detach().to_dense()
-            )
-            kernel = eig_vecs[:, :1]
-
-        gauge_sys = GaugeFixedSystem(s_1, m_1, kernel)
+        gauge_sys = GaugeFixedSystem(s_1, ops.mass(1), kernel)
 
         # Construct a weak primary load as the sum of two random vectors drawn
         # from im(d_k.T) and im(M_k@d_{k-1}), which is guaranteed by the Hodge
@@ -1335,18 +1062,16 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         # This is an alternative to sampling from the column space of S_k directly
         # (as in test_gauge_fixed_sublaplacian_system()), but avoids explicit
         # mass matrix inverse when testing MixedGaugeFixedSystem below.
-        primary_load = (mesh.cbd[1].T @ beta) + (m_1 @ (mesh.cbd[0] @ alpha))
+        primary_load = (ops.cbd(1).T @ beta) + (ops.mass(1) @ (ops.cbd(0) @ alpha))
         rhs, _ = gauge_sys.build_rhs(primary_load, incompatibility="raise")
         sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
         primary_sol, _ = gauge_sys.unpack_sol(sol)
 
-        d_sol = mesh.cbd[1] @ primary_sol
-        codiff_sol = (
-            _tri_utils.codifferential_1(mesh, dual_complex="barycentric") @ primary_sol
-        )
+        d_sol = ops.cbd(1) @ primary_sol
+        codiff_sol = ops.codifferential(1) @ primary_sol
 
-        coexact_energy = 0.5 * torch.sum(d_sol * (m_2 @ d_sol), dim=0)
-        exact_energy = 0.5 * torch.sum(codiff_sol * (m_0 @ codiff_sol), dim=0)
+        coexact_energy = 0.5 * torch.sum(d_sol * (ops.mass(2) @ d_sol), dim=0)
+        exact_energy = 0.5 * torch.sum(codiff_sol * (ops.mass(0) @ codiff_sol), dim=0)
 
         return d_sol, codiff_sol, coexact_energy, exact_energy
 
@@ -1356,7 +1081,9 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
 
 
 def test_mixed_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
-    simple_sc_mesh, device
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
 ):
     """
     Check the MixedGaugeFixedSystem grad through the mesh coordinates (b_k > 0).
@@ -1368,11 +1095,7 @@ def test_mixed_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
     """
     base_mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
     vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
-
-    disjoint_tris_mask = torch.zeros_like(base_mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-    bc_sel = BoundarySelection.from_tangential_bd_mask(base_mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
 
     ch_dims = (2,)
     down_scale = 0.5 + random.random()
@@ -1392,42 +1115,28 @@ def test_mixed_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         mesh = base_mesh.clone()
         mesh.vert_coords = test_vert_coords
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+        ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
-        d_0 = bc_cache.restricted_cbd[0]
-        d_1 = bc_cache.restricted_cbd[1]
-        m_0 = bc_cache.restrict_op(0, tet_masses.mass_0(mesh))
-        m_1 = bc_cache.restrict_op(1, tet_masses.mass_1(mesh))
-        m_2 = bc_cache.restrict_op(2, tet_masses.mass_2(mesh))
-
-        s_1_blocks = MixedWeakLaplacianBlocks(
-            cbd_km1=d_0,
-            cbd_k=d_1,
-            mass_km1=m_0,
-            mass_k=m_1,
-            mass_kp1=m_2,
-            down_scale=down_scale,
-            up_scale=up_scale,
+        s_1_blocks = ops.weak_laplacian(
+            1, method="mixed", down_scale=down_scale, up_scale=up_scale
         )
-
-        with torch.no_grad():
-            s_1_down = weak_down_laplacian(d_0, m_1.detach(), mass_km1=m_0.detach())
-            s_1_up = weak_up_laplacian(d_1, m_2.detach()).to_dense()
-            s_1_dense = down_scale * s_1_down + up_scale * s_1_up
-
-            _, eig_vecs = solve_dense_gep(s_1_dense, m_1.detach().to_dense())
-            kernel = eig_vecs[:, :1]
+        kernel = ops.harmonic_basis(
+            1, 1, method="dense", down_scale=down_scale, up_scale=up_scale, verify=False
+        )
 
         gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
 
-        primary_load = (d_1.T @ (m_2 @ beta)) + (m_1 @ (d_0 @ alpha))
+        primary_load = (ops.cbd(1).T @ (ops.mass(2) @ beta)) + (
+            ops.mass(1) @ (ops.cbd(0) @ alpha)
+        )
         rhs, _ = gauge_sys.build_rhs(primary_load, aux_load, incompatibility="raise")
         sol = SuperLU(gauge_sys.lhs, backend="scipy")(rhs)
 
         primary_sol, aux_sol, _ = gauge_sys.unpack_sol(sol)
-        d_sol = d_1 @ primary_sol
+        d_sol = ops.cbd(1) @ primary_sol
 
-        coexact_energy = 0.5 * torch.sum(d_sol * (m_2 @ d_sol), dim=0)
-        exact_energy = 0.5 * torch.sum(aux_sol * (m_0 @ aux_sol), dim=0)
+        coexact_energy = 0.5 * torch.sum(d_sol * (ops.mass(2) @ d_sol), dim=0)
+        exact_energy = 0.5 * torch.sum(aux_sol * (ops.mass(0) @ aux_sol), dim=0)
 
         return d_sol, aux_sol, coexact_energy, exact_energy
 

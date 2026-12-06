@@ -77,16 +77,19 @@ def test_two_disjoint_tri_mesh_relative_betti_with_mixed_bc_via_trees(
         assert b == b_true
 
 
-def test_annulus_relative_betti_with_mixed_bc_via_trees(flat_annulus_mesh, device):
+def test_annulus_relative_betti_with_mixed_bc_via_trees(
+    flat_annulus_mesh,
+    flat_annulus_inner_bc,
+    flat_annulus_outer_bc,
+    device,
+):
     mesh = flat_annulus_mesh.to(device)
 
     # Put the relative BC on either the inner or outer edge.
-    for comp in [torch.le, torch.ge]:
-        inner_edge_mask = mesh.bd_edge_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.edges], dim=-1), 0.75
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_edge_mask)
-
+    for bc_sel in (
+        flat_annulus_inner_bc.to(device),
+        flat_annulus_outer_bc.to(device),
+    ):
         betti = _tri_manifold_betti_via_trees(mesh, bc_sel)
 
         for b, b_true in zip(betti, [0, 0, 0, 0]):
@@ -137,30 +140,28 @@ def test_relative_betti_via_morse(mesh, betti_true, request, device):
 
 
 def test_solid_spherical_shell_mesh_relative_betti_with_mixed_bc_via_morse(
-    solid_spherical_shell_mesh, device
+    solid_spherical_shell_mesh,
+    solid_spherical_shell_inner_bc,
+    solid_spherical_shell_outer_bc,
+    device,
 ):
     mesh = solid_spherical_shell_mesh.to(device)
 
-    for comp in [torch.le, torch.ge]:
-        inner_surface_mask = mesh.bd_tri_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.tris], dim=-1), 1.5
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_surface_mask)
-
+    for bc_sel in (
+        solid_spherical_shell_inner_bc.to(device),
+        solid_spherical_shell_outer_bc.to(device),
+    ):
         betti = _betti_via_morse(mesh, bc_sel)
 
         for b, b_true in zip(betti, [0, 0, 0, 0]):
             assert b == b_true
 
 
-def test_simple_sc_mesh_relative_betti_with_mixed_bc_via_morse(simple_sc_mesh, device):
+def test_simple_sc_mesh_relative_betti_with_mixed_bc_via_morse(
+    simple_sc_mesh, simple_sc_disjoint_tris_bc, device
+):
     mesh = simple_sc_mesh.to(device)
-
-    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-
-    bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
 
     betti = _betti_via_morse(mesh, bc_sel)
 

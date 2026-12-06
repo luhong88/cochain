@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 import torch
 
+from cochain.boundary import BoundarySelection
 from cochain.complex import SimplicialMesh
 from cochain.datasets import synthetic_tet_meshes, synthetic_tri_meshes
 
@@ -186,3 +187,70 @@ def solid_spherical_shell_mesh() -> SimplicialMesh:
     return synthetic_tet_meshes.load_spherical_shell(
         outer_r=2.0, inner_r=1.0, theta_res=6, phi_res=6, edge_length_frac=0.3
     )
+
+
+@pytest.fixture(scope="session")
+def flat_annulus_inner_bc(flat_annulus_mesh: SimplicialMesh) -> BoundarySelection:
+    """Relative BC on the inner boundary circle (r = 0.5) of `flat_annulus_mesh`."""
+    inner_edge_mask = flat_annulus_mesh.bd_edge_mask & (
+        torch.linalg.vector_norm(
+            flat_annulus_mesh.vert_coords[flat_annulus_mesh.edges], dim=-1
+        )
+        <= 0.75
+    ).all(dim=-1)
+    return BoundarySelection.from_tangential_bd_mask(flat_annulus_mesh, inner_edge_mask)
+
+
+@pytest.fixture(scope="session")
+def flat_annulus_outer_bc(flat_annulus_mesh: SimplicialMesh) -> BoundarySelection:
+    """Relative BC on the outer boundary circle (r = 1.0) of `flat_annulus_mesh`."""
+    outer_edge_mask = flat_annulus_mesh.bd_edge_mask & (
+        torch.linalg.vector_norm(
+            flat_annulus_mesh.vert_coords[flat_annulus_mesh.edges], dim=-1
+        )
+        >= 0.75
+    ).all(dim=-1)
+    return BoundarySelection.from_tangential_bd_mask(flat_annulus_mesh, outer_edge_mask)
+
+
+@pytest.fixture(scope="session")
+def solid_spherical_shell_inner_bc(
+    solid_spherical_shell_mesh: SimplicialMesh,
+) -> BoundarySelection:
+    """Relative BC on the inner boundary sphere (r = 1.0) of `solid_spherical_shell_mesh`."""
+    inner_surface_mask = solid_spherical_shell_mesh.bd_tri_mask & (
+        torch.linalg.vector_norm(
+            solid_spherical_shell_mesh.vert_coords[solid_spherical_shell_mesh.tris],
+            dim=-1,
+        )
+        <= 1.5
+    ).all(dim=-1)
+    return BoundarySelection.from_tangential_bd_mask(
+        solid_spherical_shell_mesh, inner_surface_mask
+    )
+
+
+@pytest.fixture(scope="session")
+def solid_spherical_shell_outer_bc(
+    solid_spherical_shell_mesh: SimplicialMesh,
+) -> BoundarySelection:
+    """Relative BC on the outer boundary sphere (r = 2.0) of `solid_spherical_shell_mesh`."""
+    outer_surface_mask = solid_spherical_shell_mesh.bd_tri_mask & (
+        torch.linalg.vector_norm(
+            solid_spherical_shell_mesh.vert_coords[solid_spherical_shell_mesh.tris],
+            dim=-1,
+        )
+        >= 1.5
+    ).all(dim=-1)
+    return BoundarySelection.from_tangential_bd_mask(
+        solid_spherical_shell_mesh, outer_surface_mask
+    )
+
+
+@pytest.fixture(scope="session")
+def simple_sc_disjoint_tris_bc(simple_sc_mesh: SimplicialMesh) -> BoundarySelection:
+    """Relative BC on two disjoint boundary triangles of `simple_sc_mesh` (b_1 = 1)."""
+    disjoint_tris_mask = torch.zeros_like(simple_sc_mesh.bd_tri_mask, dtype=torch.bool)
+    disjoint_tris_mask[1] = True
+    disjoint_tris_mask[27] = True
+    return BoundarySelection.from_tangential_bd_mask(simple_sc_mesh, disjoint_tris_mask)

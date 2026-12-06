@@ -40,7 +40,12 @@ def test_mass_matrix_positive_definite(
     [(0, tri_masses.mass_0), (1, tri_masses.mass_1), (2, tri_masses.mass_2)],
 )
 def test_mass_matrix_spd_with_boundary_conditions(
-    deg, mass_matrix, flat_annulus_mesh: SimplicialMesh, device
+    deg,
+    mass_matrix,
+    flat_annulus_mesh: SimplicialMesh,
+    flat_annulus_inner_bc: BoundarySelection,
+    flat_annulus_outer_bc: BoundarySelection,
+    device,
 ):
     mesh = flat_annulus_mesh.to(device)
     mass = mass_matrix(mesh)
@@ -48,14 +53,9 @@ def test_mass_matrix_spd_with_boundary_conditions(
     bc_sels = [
         BoundarySelection.from_relative_bc(mesh),
         BoundarySelection.from_absolute_bc(mesh),
+        flat_annulus_inner_bc.to(device),
+        flat_annulus_outer_bc.to(device),
     ]
-
-    for comp in [torch.le, torch.ge]:
-        inner_edge_mask = mesh.bd_edge_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.edges], dim=-1), 0.75
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_edge_mask)
-        bc_sels.append(bc_sel)
 
     for bc_sel in bc_sels:
         mass_restricted = mass.submatrix(bc_sel.retained_mask[deg]).tensor.to_dense()

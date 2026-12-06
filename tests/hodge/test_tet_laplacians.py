@@ -1,5 +1,4 @@
 import random
-from functools import partial
 
 import pytest
 import torch
@@ -7,123 +6,138 @@ from torch import Tensor
 
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
-from cochain.hodge.laplacians import (
-    MixedWeakLaplacianBlocks,
-    codifferential,
-    weak_down_laplacian,
-    weak_up_laplacian,
-)
-from cochain.metric.tet import tet_hodge_stars, tet_masses
+from cochain.hodge.laplacians import MixedWeakLaplacianBlocks
 from cochain.sparse.decoupled_tensor import SparseDecoupledTensor
 from cochain.sparse.linalg.solvers import SuperLU
 
-from ._tet_utils import (
-    weak_laplacian_0,
-    weak_laplacian_1,
-    weak_laplacian_1_curl_curl,
-    weak_laplacian_1_grad_div,
-    weak_laplacian_2,
-    weak_laplacian_2_curl_curl,
-    weak_laplacian_2_grad_div,
-    weak_laplacian_3,
-)
+from ._hodge_utils import HodgeOperators
+
+# (k, LaplacianMethod)
+_ALL_MATRIX_CASES = [
+    (0, "cotan"),
+    (0, None),
+    (1, "dense"),
+    (1, "inv_star"),
+    (1, "solver"),
+    (2, "dense"),
+    (2, "inv_star"),
+    (2, "solver"),
+    (3, "dense"),
+    (3, "inv_star"),
+    (3, "solver"),
+]
+
+# (k, component, LaplacianMethod)
+_ALL_AUTOGRAD_CASES = [
+    (0, "full", "cotan"),
+    (0, "full", None),
+    (1, "down", "dense"),
+    (1, "down", "inv_star"),
+    (1, "down", "mixed"),
+    (1, "down", "solver"),
+    (1, "up", None),
+    (1, "full", "dense"),
+    (1, "full", "inv_star"),
+    (1, "full", "mixed"),
+    (1, "full", "solver"),
+    (2, "down", "dense"),
+    (2, "down", "inv_star"),
+    (2, "down", "mixed"),
+    (2, "down", "solver"),
+    (2, "up", None),
+    (2, "full", "dense"),
+    (2, "full", "inv_star"),
+    (2, "full", "mixed"),
+    (2, "full", "solver"),
+    (3, "full", "dense"),
+    (3, "full", "inv_star"),
+    (3, "full", "mixed"),
+    (3, "full", "solver"),
+]
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian, betti",
-    [
-        (partial(weak_laplacian_0, method="cotan"), 1),
-        (partial(weak_laplacian_0, method="consistent"), 1),
-        (weak_laplacian_1, 0),
-        (partial(weak_laplacian_2, method="dense"), 0),
-        (partial(weak_laplacian_2, method="inv_star"), 0),
-        (partial(weak_laplacian_2, method="solver"), 0),
-        (partial(weak_laplacian_3, method="dense"), 0),
-        (partial(weak_laplacian_3, method="inv_star"), 0),
-        (partial(weak_laplacian_3, method="solver"), 0),
-    ],
-)
-def test_sphere_homology_group_dims(
-    weak_laplacian, betti, two_tets_mesh: SimplicialMesh, device
+def _build_weak_op(
+    ops: HodgeOperators,
+    k: int,
+    component: str,
+    method: str | None,
+    *,
+    down_scale: float = 1.0,
+    up_scale: float = 1.0,
 ):
+    match component:
+        case "full":
+            return ops.weak_laplacian(
+                k, method, down_scale=down_scale, up_scale=up_scale
+            )
+        case "down":
+            return ops.weak_down_laplacian(k, method, down_scale=down_scale)
+        case "up":
+            return ops.weak_up_laplacian(k, up_scale=up_scale)
+        case _:
+            raise ValueError(f"Unknown component '{component}'.")
+
+
+def _reduce_op(op: Tensor | SparseDecoupledTensor | MixedWeakLaplacianBlocks) -> Tensor:
+    match op:
+        case Tensor():
+            return torch.sum(op)
+        case MixedWeakLaplacianBlocks():
+            return op.lhs.values.sum()
+        case _:
+            return op.values.sum()
+
+
+@pytest.mark.parametrize("k, method", _ALL_MATRIX_CASES)
+def test_sphere_homology_group_dims(k, method, two_tets_mesh: SimplicialMesh, device):
+    bettis = (1, 0, 0, 0)
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
 
-    operator = weak_laplacian(mesh).to_dense()
+    operator = HodgeOperators(mesh).weak_laplacian(k, method).to_dense()
     dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
 
-    torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
+    torch.testing.assert_close(dim_ker, torch.tensor(bettis[k], device=device))
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian, betti",
-    [
-        (partial(weak_laplacian_0, method="cotan"), 1),
-        (partial(weak_laplacian_0, method="consistent"), 1),
-        (weak_laplacian_1, 1),
-        (partial(weak_laplacian_2, method="dense"), 0),
-        (partial(weak_laplacian_2, method="inv_star"), 0),
-        (partial(weak_laplacian_2, method="solver"), 0),
-        (partial(weak_laplacian_3, method="dense"), 0),
-        (partial(weak_laplacian_3, method="inv_star"), 0),
-        (partial(weak_laplacian_3, method="solver"), 0),
-    ],
-)
-def test_torus_homology_group_dims(
-    weak_laplacian, betti, solid_torus_mesh: SimplicialMesh, device
-):
+@pytest.mark.parametrize("k, method", _ALL_MATRIX_CASES)
+def test_torus_homology_group_dims(k, method, solid_torus_mesh: SimplicialMesh, device):
+    bettis = (1, 1, 0, 0)
     mesh = solid_torus_mesh.to(dtype=torch.float64, device=device)
 
-    operator = weak_laplacian(mesh).to_dense()
+    operator = HodgeOperators(mesh).weak_laplacian(k, method).to_dense()
     dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
 
-    torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
+    torch.testing.assert_close(dim_ker, torch.tensor(bettis[k], device=device))
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian, abs_betti, rel_betti, mixed_rel_betti",
-    [
-        (partial(weak_laplacian_0, method="cotan"), 1, 0, 0),
-        (partial(weak_laplacian_0, method="consistent"), 1, 0, 0),
-        (weak_laplacian_1, 0, 1, 0),
-        (partial(weak_laplacian_2, method="dense"), 1, 0, 0),
-        (partial(weak_laplacian_2, method="inv_star"), 1, 0, 0),
-        (partial(weak_laplacian_2, method="solver"), 1, 0, 0),
-        (partial(weak_laplacian_3, method="dense"), 0, 1, 0),
-        (partial(weak_laplacian_3, method="inv_star"), 0, 1, 0),
-        (partial(weak_laplacian_3, method="solver"), 0, 1, 0),
-    ],
-)
+@pytest.mark.parametrize("k, method", _ALL_MATRIX_CASES)
 def test_spherical_shell_absolute_and_relative_homology_group_dims(
-    weak_laplacian,
-    abs_betti,
-    rel_betti,
-    mixed_rel_betti,
-    solid_spherical_shell_mesh,
+    k,
+    method,
+    solid_spherical_shell_mesh: SimplicialMesh,
+    solid_spherical_shell_inner_bc: BoundarySelection,
+    solid_spherical_shell_outer_bc: BoundarySelection,
     device,
 ):
+    abs_bettis = (1, 0, 1, 0)
+    rel_bettis = (0, 1, 0, 1)
+    mixed_rel_bettis = (0, 0, 0, 0)
+
     mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
+    full_ops = HodgeOperators(mesh)
+    abs_operator = full_ops.weak_laplacian(k, method).to_dense()
 
-    abs_operator = weak_laplacian(mesh).to_dense()
-
-    bc_sels = [
-        BoundarySelection.from_absolute_bc(mesh),
-        BoundarySelection.from_relative_bc(mesh),
+    bc_cases = [
+        (BoundarySelection.from_absolute_bc(mesh), abs_bettis[k]),
+        (BoundarySelection.from_relative_bc(mesh), rel_bettis[k]),
+        (solid_spherical_shell_inner_bc.to(device), mixed_rel_bettis[k]),
+        (solid_spherical_shell_outer_bc.to(device), mixed_rel_bettis[k]),
     ]
 
-    for comp in [torch.le, torch.ge]:
-        inner_surface_mask = mesh.bd_tri_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.tris], dim=-1), 1.5
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_surface_mask)
-
-        bc_sels.append(bc_sel)
-
-    for idx, (bc_sel, betti) in enumerate(
-        zip(bc_sels, (abs_betti, rel_betti, mixed_rel_betti, mixed_rel_betti))
-    ):
+    for idx, (bc_sel, betti) in enumerate(bc_cases):
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+        operator = full_ops.restrict(bc_cache).weak_laplacian(k, method).to_dense()
 
-        operator = weak_laplacian(mesh, bc_cache=bc_cache).to_dense()
         dim_ker = operator.shape[0] - torch.linalg.matrix_rank(operator)
         torch.testing.assert_close(dim_ker, torch.tensor(betti, device=device))
 
@@ -138,35 +152,22 @@ def test_laplacian_0_equivalence(two_tets_mesh: SimplicialMesh, device):
     Check consistency in weak 0-Laplacian construction methods.
 
     Check that the weak 0-Laplacians constructed using the cotan formula and
-    the mass-1 matrix are equivalent (for a well-centered and Delaunay mesh)
+    the mass-1 matrix are equivalent (for a well-centered and Delaunay mesh).
     """
-    mesh = two_tets_mesh.to(device)
+    ops = HodgeOperators(two_tets_mesh.to(device))
 
-    l0_cotan = weak_laplacian_0(mesh, method="cotan").to_dense()
-    l0_consistent = weak_laplacian_0(mesh, method="consistent").to_dense()
+    l0_cotan = ops.weak_laplacian(0, method="cotan").to_dense()
+    l0_consistent = ops.weak_laplacian(0).to_dense()
 
     torch.testing.assert_close(l0_cotan, l0_consistent)
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian",
-    [
-        partial(weak_laplacian_0, method="cotan"),
-        partial(weak_laplacian_0, method="consistent"),
-        weak_laplacian_1,
-        partial(weak_laplacian_2, method="dense"),
-        partial(weak_laplacian_2, method="inv_star"),
-        partial(weak_laplacian_2, method="solver"),
-        partial(weak_laplacian_3, method="dense"),
-        partial(weak_laplacian_3, method="inv_star"),
-        partial(weak_laplacian_3, method="solver"),
-    ],
-)
-def test_laplacian_symmetry(weak_laplacian, two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("k, method", _ALL_MATRIX_CASES)
+def test_laplacian_symmetry(k, method, two_tets_mesh: SimplicialMesh, device):
     """Test that the weak Laplacians are symmetric."""
     mesh = two_tets_mesh.to(device)
 
-    weak_laplacian_i = weak_laplacian(mesh)
+    weak_laplacian_i = HodgeOperators(mesh).weak_laplacian(k, method)
     weak_laplacian_i_T = weak_laplacian_i.T
 
     torch.testing.assert_close(
@@ -174,157 +175,118 @@ def test_laplacian_symmetry(weak_laplacian, two_tets_mesh: SimplicialMesh, devic
     )
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian",
-    [
-        partial(weak_laplacian_0, method="cotan"),
-        partial(weak_laplacian_0, method="consistent"),
-        weak_laplacian_1,
-        partial(weak_laplacian_2, method="dense"),
-        partial(weak_laplacian_2, method="inv_star"),
-        partial(weak_laplacian_2, method="solver"),
-        partial(weak_laplacian_3, method="dense"),
-        partial(weak_laplacian_3, method="inv_star"),
-        partial(weak_laplacian_3, method="solver"),
-    ],
-)
-def test_laplacian_PSD(weak_laplacian, two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("k, method", _ALL_MATRIX_CASES)
+def test_laplacian_PSD(k, method, two_tets_mesh: SimplicialMesh, device):
     """Test that the stiffness matrices are positive semi-definite."""
     mesh = two_tets_mesh.to(device)
 
-    laplacian_i = weak_laplacian(mesh).to_dense()
+    laplacian_i = HodgeOperators(mesh).weak_laplacian(k, method).to_dense()
     eigs = torch.linalg.eigvalsh(laplacian_i)
 
     assert eigs.min() >= -1e-6
 
 
-@pytest.mark.parametrize(
-    "weak_laplacian",
-    [
-        partial(weak_laplacian_0, method="cotan"),
-        partial(weak_laplacian_0, method="consistent"),
-    ],
-)
-def test_laplacian_0_kernel(weak_laplacian, two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("method", ["cotan", None])
+def test_laplacian_0_kernel(method, two_tets_mesh: SimplicialMesh, device):
     mesh = two_tets_mesh.to(device)
 
-    l0 = weak_laplacian(mesh)
+    l0 = HodgeOperators(mesh).weak_laplacian(0, method)
     row_sum = l0.to_dense().sum(dim=-1)
 
     torch.testing.assert_close(row_sum, torch.zeros_like(row_sum))
 
 
 @pytest.mark.parametrize(
-    "weak_laplacian",
+    "k, component",
     [
-        weak_laplacian_2_curl_curl,
-        weak_laplacian_2,
-        weak_laplacian_3,
+        (1, "down"),
+        (1, "full"),
+        (2, "down"),
+        (2, "full"),
+        (3, "full"),
     ],
 )
 def test_mixed_formulation_forward_pass(
-    weak_laplacian, solid_torus_mesh: SimplicialMesh, device
+    k, component, solid_torus_mesh: SimplicialMesh, device
 ):
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
     # Double precision is required for this test to pass.
     mesh = solid_torus_mesh.to(dtype=torch.float64, device=device)
+    ops = HodgeOperators(mesh)
 
-    l_dense = weak_laplacian(
-        mesh, method="dense", down_scale=down_scale, up_scale=up_scale
+    l_dense = _build_weak_op(
+        ops, k, component, "dense", down_scale=down_scale, up_scale=up_scale
     )
-    l_block: MixedWeakLaplacianBlocks = weak_laplacian(
-        mesh, method="mixed", down_scale=down_scale, up_scale=up_scale
+    l_block: MixedWeakLaplacianBlocks = _build_weak_op(
+        ops, k, component, "mixed", down_scale=down_scale, up_scale=up_scale
     )
 
     x = torch.randn(l_dense.size(0), dtype=mesh.dtype, device=device)
-
     b_dense = l_dense @ x
 
-    lhs = l_block.mass_km1
-    rhs = l_block.build_codiff_rhs(x)
-    solver = SuperLU(lhs, backend="scipy")
-    y = solver(rhs)
+    solver = SuperLU(l_block.mass_km1, backend="scipy")
+    y = solver(l_block.build_codiff_rhs(x))
     b_mix = l_block.matvec_with_codiff(x, y)
 
     torch.testing.assert_close(b_mix, b_dense)
 
 
 @pytest.mark.parametrize(
-    "weak_laplacian, k",
+    "k, mesh_name",
     [
-        (weak_laplacian_2, 2),
-        (weak_laplacian_3, 3),
+        (1, "two_tets_mesh"),
+        (2, "solid_torus_mesh"),
+        (3, "solid_torus_mesh"),
     ],
 )
-def test_mixed_formulation_linear_solve(
-    weak_laplacian, k, solid_torus_mesh: SimplicialMesh, device
-):
+def test_mixed_formulation_linear_solve(k, mesh_name, request, device):
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    mesh = solid_torus_mesh.to(device)
+    mesh: SimplicialMesh = request.getfixturevalue(mesh_name).to(device)
+    ops = HodgeOperators(mesh)
 
-    l_dense = weak_laplacian(
-        mesh, method="dense", down_scale=down_scale, up_scale=up_scale
+    l_dense = ops.weak_laplacian(
+        k, method="dense", down_scale=down_scale, up_scale=up_scale
     )
-    l_block: MixedWeakLaplacianBlocks = weak_laplacian(
-        mesh, method="mixed", down_scale=down_scale, up_scale=up_scale
+    l_block: MixedWeakLaplacianBlocks = ops.weak_laplacian(
+        k, method="mixed", down_scale=down_scale, up_scale=up_scale
     )
 
     b = torch.randn(l_dense.size(0), dtype=mesh.dtype, device=device)
-
     x_dense = torch.linalg.solve(l_dense, b)
 
-    l_mix = l_block.lhs
-    b_mix = l_block.build_rhs(b)
-    solver = SuperLU(l_mix, backend="scipy")
-    x_full = solver(b_mix)
+    solver = SuperLU(l_block.lhs, backend="scipy")
+    x_full = solver(l_block.build_rhs(b))
     x_mix, y_mix = l_block.unpack_sol(x_full)
 
     torch.testing.assert_close(x_mix, x_dense)
 
-    codiff = codifferential(
-        cbd_km1=mesh.cbd[k - 1],
-        mass_k=getattr(tet_masses, f"mass_{k}")(mesh),
-        mass_km1=getattr(tet_masses, f"mass_{k - 1}")(mesh),
-    )
-    y_dense = codiff @ x_dense
-
+    y_dense = ops.codifferential(k, method="dense") @ x_dense
     torch.testing.assert_close(y_mix, y_dense)
 
 
 @pytest.mark.parametrize(
-    "down, up, mass",
+    "k, down_method",
     [
-        (
-            weak_laplacian_1_grad_div,
-            weak_laplacian_1_curl_curl,
-            tet_masses.mass_1,
-        ),
-        (
-            partial(weak_laplacian_2_curl_curl, method="dense"),
-            weak_laplacian_2_grad_div,
-            tet_masses.mass_2,
-        ),
+        (1, "inv_star"),
+        (1, "dense"),
+        (2, "dense"),
     ],
 )
-def test_laplacian_orthogonality(down, up, mass, two_tets_mesh: SimplicialMesh, device):
+def test_laplacian_orthogonality(k, down_method, two_tets_mesh: SimplicialMesh, device):
     """Test that composing the up and down k-Laplacian gives zero."""
-    mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
+    ops = HodgeOperators(two_tets_mesh.to(dtype=torch.float64, device=device))
 
-    l_down = down(mesh).to_dense()
-    l_up = up(mesh).to_dense()
+    l_down = ops.weak_down_laplacian(k, method=down_method).to_dense()
+    l_up = ops.weak_up_laplacian(k).to_dense()
+    m = ops.mass(k).to_dense()
 
-    m = mass(mesh).to_dense()
+    composition_1 = l_down @ torch.linalg.solve(m, l_up)
+    composition_2 = l_up @ torch.linalg.solve(m, l_down)
 
-    composition_1 = l_down @ torch.linalg.solve(m, l_up)  # dg @ inv_m @ cc
-    composition_2 = l_up @ torch.linalg.solve(m, l_down)  # cc @ inv_m @ dg
-
-    # For these tests, the numerical tolerance needs to be more lenient, since
-    # the calculation involves a long chain of matrix multiplications and effectively
-    # two matrix inverses.
     torch.testing.assert_close(composition_1, torch.zeros_like(composition_1))
     torch.testing.assert_close(composition_2, torch.zeros_like(composition_2))
 
@@ -332,36 +294,34 @@ def test_laplacian_orthogonality(down, up, mass, two_tets_mesh: SimplicialMesh, 
 def test_laplacian_1_curl_free(two_tets_mesh: SimplicialMesh, device):
     """The curl-curl 1-Laplacian annihilates a curl-free 1-cochain."""
     mesh = two_tets_mesh.to(device)
+    ops = HodgeOperators(mesh)
 
-    l1_curl_curl = weak_laplacian_1_curl_curl(mesh)
-
-    d0 = mesh.cbd[0]
+    l1_curl_curl = ops.weak_up_laplacian(1)
     x0 = torch.randn(mesh.n_verts, dtype=mesh.dtype, device=mesh.device)
     # A gradient field is irrotational.
-    x1_irrotational = d0 @ x0
+    x1_irrotational = ops.cbd(0) @ x0
 
     x1_zero = (l1_curl_curl @ x1_irrotational).to_dense()
-
     torch.testing.assert_close(x1_zero, torch.zeros_like(x1_zero))
 
 
-def test_laplacian_1_div_free(two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("method", ["inv_star", "dense"])
+def test_laplacian_1_div_free(method, two_tets_mesh: SimplicialMesh, device):
     """The grad-div 1-Laplacian annihilates a div-free 1-cochain."""
-    mesh = two_tets_mesh.to(device)
+    mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
+    ops = HodgeOperators(mesh)
 
-    l1_grad_div = weak_laplacian_1_grad_div(mesh)
-
-    d1_T = mesh.cbd[1].T.to_dense()
-    m1 = tet_masses.mass_1(mesh).to_dense()
+    l1_grad_div = ops.weak_down_laplacian(1, method=method)
+    d1_T = ops.cbd(1).T.to_dense()
+    m1 = ops.mass(1).to_dense()
 
     x2 = torch.randn(mesh.n_tris, dtype=mesh.dtype, device=mesh.device)
     # Generate a solenoidal 1-cochain as δ_2 @ x2 = inv_m1 @ d1_T @ m2 @ x2
-    # ignore m2 since it gets absorbed by the random x2.
+    # (ignoring m2 since it gets absorbed by the random x2).
     x1_solenoidal = torch.linalg.solve(m1, d1_T @ x2)
 
     # The codifferentials satisfy the exactness relation δ_1 ∘ δ_2 = 0.
     x1_zero = (l1_grad_div @ x1_solenoidal).to_dense()
-
     torch.testing.assert_close(x1_zero, torch.zeros_like(x1_zero))
 
 
@@ -369,97 +329,60 @@ def test_laplacian_2_curl_free(two_tets_mesh: SimplicialMesh, device):
     """The curl-curl 2-Laplacian annihilates a curl-free 2-cochain."""
     # Double precision is required for this test to pass.
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
+    ops = HodgeOperators(mesh)
 
-    l2_curl_curl = weak_laplacian_2_curl_curl(mesh, method="dense")
-
-    d2_T = mesh.cbd[2].T.to_dense()
-    m2 = tet_masses.mass_2(mesh).to_dense()
+    l2_curl_curl = ops.weak_down_laplacian(2, method="dense")
+    d2_T = ops.cbd(2).T.to_dense()
+    m2 = ops.mass(2).to_dense()
 
     x3 = torch.randn(mesh.n_tets, dtype=mesh.dtype, device=mesh.device)
     # Generate a solenoidal 2-cochain as δ_3 @ x3 = inv_m2 @ d2_T @ m3 @ x3
-    # ignore m3 since it gets absorbed by the random x3.
+    # (ignoring m3 since it gets absorbed by the random x3).
     x2_irrotational = torch.linalg.solve(m2, d2_T @ x3)
 
     # The codifferentials satisfy the exactness relation δ_2 ∘ δ_3 = 0.
     x2_zero = (l2_curl_curl @ x2_irrotational).to_dense()
-
     torch.testing.assert_close(x2_zero, torch.zeros_like(x2_zero))
 
 
 def test_laplacian_2_div_free(two_tets_mesh: SimplicialMesh, device):
     """The grad-div component of the 2-Laplacian annihilates a div-free 2-cochain."""
     mesh = two_tets_mesh.to(device)
+    ops = HodgeOperators(mesh)
 
-    l2_grad_div = weak_laplacian_2_grad_div(mesh)
-
-    d1 = mesh.cbd[1]
+    l2_grad_div = ops.weak_up_laplacian(2)
     x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
 
     # The curl of a vector field is divergence-free.
-    x2_solenoidal = d1 @ x1
+    x2_solenoidal = ops.cbd(1) @ x1
     x2_zero = (l2_grad_div @ x2_solenoidal).to_dense()
-
     torch.testing.assert_close(x2_zero, torch.zeros_like(x2_zero))
 
 
-def test_codiff_1_adjoint_relation(two_tets_mesh: SimplicialMesh, device):
-    """Check that the 1-codiff and the 0-cbd are adjoints."""
+@pytest.mark.parametrize(
+    "k, method",
+    [
+        (1, "inv_star"),
+        (1, "dense"),
+        (2, "dense"),
+        (3, "dense"),
+    ],
+)
+def test_codiff_adjoint_relation(k, method, two_tets_mesh: SimplicialMesh, device):
+    """Check that the k-codiff and the (k-1)-cbd operators are adjoints."""
     mesh = two_tets_mesh.to(device)
+    ops = HodgeOperators(mesh)
 
-    m0 = tet_hodge_stars.star_0(mesh)
-    inv_m0 = m0.inv
-    m1 = tet_masses.mass_1(mesh)
+    d_km1 = ops.cbd(k - 1)
+    m_km1 = ops.star(k - 1) if method == "inv_star" else ops.mass(k - 1)
+    m_k = ops.mass(k)
+    codiff_k = ops.codifferential(k, method=method)
 
-    d0 = mesh.cbd[0]
+    x_km1 = torch.randn(mesh.n_splx[k - 1], dtype=mesh.dtype, device=mesh.device)
+    x_k = torch.randn(mesh.n_splx[k], dtype=mesh.dtype, device=mesh.device)
 
-    codiff_1 = codifferential(cbd_km1=d0, mass_k=m1, inv_mass_km1=inv_m0)
-
-    x0 = torch.randn(mesh.n_verts, dtype=mesh.dtype, device=mesh.device)
-    x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
-
-    dot_1 = torch.dot(d0 @ x0, m1 @ x1)
-    dot_2 = torch.dot(x0, m0 @ (codiff_1 @ x1))
-
-    torch.testing.assert_close(dot_1, dot_2)
-
-
-def test_codiff_2_adjoint_relation(two_tets_mesh: SimplicialMesh, device):
-    """Check that the 2-codiff and the 1-cbd are adjoints."""
-    mesh = two_tets_mesh.to(device)
-
-    m1 = tet_masses.mass_1(mesh).to_dense()
-    m2 = tet_masses.mass_2(mesh).to_dense()
-
-    d1 = mesh.cbd[1].to_dense()
-
-    codiff_2 = codifferential(cbd_km1=d1, mass_k=m2, mass_km1=m1)
-
-    x1 = torch.randn(mesh.n_edges, dtype=mesh.dtype, device=mesh.device)
-    x2 = torch.randn(mesh.n_tris, dtype=mesh.dtype, device=mesh.device)
-
-    dot_1 = torch.dot(d1 @ x1, m2 @ x2)
-    dot_2 = torch.dot(x1, m1 @ (codiff_2 @ x2))
-
-    torch.testing.assert_close(dot_1, dot_2)
-
-
-def test_codiff_3_adjoint_relation(two_tets_mesh: SimplicialMesh, device):
-    """Check that the 3-codiff and the 2-cbd operators are adjoints."""
-    mesh = two_tets_mesh.to(device)
-
-    m2 = tet_masses.mass_2(mesh).to_dense()
-    m3 = tet_masses.mass_3(mesh).to_dense()
-
-    d2 = mesh.cbd[2].to_dense()
-    d2_T = d2.T
-
-    codiff_3 = torch.linalg.solve(m2, d2_T @ m3)  # inv_m2 @ d2_T @ m3
-
-    x2 = torch.randn(mesh.n_tris, dtype=mesh.dtype, device=mesh.device)
-    x3 = torch.randn(mesh.n_tets, dtype=mesh.dtype, device=mesh.device)
-
-    dot_1 = torch.dot(d2 @ x2, m3 @ x3)
-    dot_2 = torch.dot(x2, m2 @ (codiff_3 @ x3))
+    dot_1 = torch.dot(d_km1 @ x_km1, m_k @ x_k)
+    dot_2 = torch.dot(x_km1, m_km1 @ (codiff_k @ x_k))
 
     torch.testing.assert_close(dot_1, dot_2)
 
@@ -469,119 +392,58 @@ def test_laplacian_1_boundary_restriction_routes(
 ):
     mesh = solid_torus_mesh.to(device)
     bc_sel = BoundarySelection.from_relative_bc(mesh)
-
-    l1_down = weak_laplacian_1_grad_div(mesh)
-    l1_up = weak_laplacian_1_curl_curl(mesh)
-
-    s0 = tet_hodge_stars.star_0(mesh)
-    m1 = tet_masses.mass_1(mesh)
-    m2 = tet_masses.mass_2(mesh)
-
     bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
 
-    s0_restricted = bc_cache.restrict_op(0, s0)
-    m1_restricted = bc_cache.restrict_op(1, m1)
-    m2_restricted = bc_cache.restrict_op(2, m2)
+    full_ops = HodgeOperators(mesh)
+    ret_ops = full_ops.restrict(bc_cache)
 
     # The restricted down component must be assembled from restricted coboundaries
     # and mass matrices directly.
-    l1_down_restricted = bc_cache.restrict_op(1, l1_down)
-    l1_down_restricted_true = weak_down_laplacian(
-        cbd_km1=bc_cache.restricted_cbd[0],
-        mass_k=m1_restricted,
-        inv_mass_km1=s0_restricted.inv,
+    l1_down_restricted = bc_cache.restrict_op(
+        1, full_ops.weak_down_laplacian(1, method="inv_star")
     )
+    l1_down_restricted_true = ret_ops.weak_down_laplacian(1, method="inv_star")
     assert not torch.allclose(
         l1_down_restricted.to_dense(), l1_down_restricted_true.to_dense()
     )
 
     # The restricted up component can be constructed by restricting the full
     # up component after the fact.
-    l1_up_restricted = bc_cache.restrict_op(1, l1_up)
-    l1_up_restricted_true = weak_up_laplacian(
-        cbd_k=bc_cache.restricted_cbd[1], mass_kp1=m2_restricted
-    )
+    l1_up_restricted = bc_cache.restrict_op(1, full_ops.weak_up_laplacian(1))
+    l1_up_restricted_true = ret_ops.weak_up_laplacian(1)
     torch.testing.assert_close(
         l1_up_restricted.to_dense(), l1_up_restricted_true.to_dense()
     )
 
 
-@pytest.mark.parametrize(
-    "laplacian, method",
-    [
-        (weak_laplacian_0, "cotan"),
-        (weak_laplacian_0, "consistent"),
-        (weak_laplacian_1_grad_div, None),
-        (weak_laplacian_1_curl_curl, None),
-        (weak_laplacian_1, None),
-        (weak_laplacian_2_curl_curl, "dense"),
-        (weak_laplacian_2_curl_curl, "inv_star"),
-        (weak_laplacian_2_curl_curl, "mixed"),
-        (weak_laplacian_2_curl_curl, "solver"),
-        (weak_laplacian_2_grad_div, None),
-        (weak_laplacian_2, "dense"),
-        (weak_laplacian_2, "inv_star"),
-        (weak_laplacian_2, "mixed"),
-        (weak_laplacian_2, "solver"),
-        (weak_laplacian_3, "dense"),
-        (weak_laplacian_3, "inv_star"),
-        (weak_laplacian_3, "mixed"),
-        (weak_laplacian_3, "solver"),
-    ],
-)
-def test_laplacian_backward(laplacian, method, two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("k, component, method", _ALL_AUTOGRAD_CASES)
+def test_laplacian_backward(
+    k, component, method, two_tets_mesh: SimplicialMesh, device
+):
     mesh = two_tets_mesh.detach().clone().to(device)
     mesh.requires_grad_()
 
-    if method is None:
-        l = laplacian(mesh)
-    elif method == "mixed":
-        down_scale = 0.5 + random.random()
-        up_scale = 0.5 + random.random()
-        l = laplacian(mesh, method, down_scale=down_scale, up_scale=up_scale)
-    else:
-        l = laplacian(mesh, method)
+    down_scale = 0.5 + random.random() if method == "mixed" else 1.0
+    up_scale = 0.5 + random.random() if method == "mixed" else 1.0
 
-    match l:
-        case Tensor():
-            output = torch.sum(l)
-        case SparseDecoupledTensor():
-            output = l.values.sum()
-        case MixedWeakLaplacianBlocks():
-            output = l.lhs.values.sum()
-        case _:
-            raise TypeError()
-
-    output.backward()
+    op = _build_weak_op(
+        HodgeOperators(mesh),
+        k,
+        component,
+        method,
+        down_scale=down_scale,
+        up_scale=up_scale,
+    )
+    _reduce_op(op).backward()
 
     assert mesh.grad is not None
     assert torch.isfinite(mesh.grad).all()
 
 
-@pytest.mark.parametrize(
-    "laplacian, method",
-    [
-        (weak_laplacian_0, "cotan"),
-        (weak_laplacian_0, "consistent"),
-        (weak_laplacian_1_grad_div, None),
-        (weak_laplacian_1_curl_curl, None),
-        (weak_laplacian_1, None),
-        (weak_laplacian_2_curl_curl, "dense"),
-        (weak_laplacian_2_curl_curl, "inv_star"),
-        (weak_laplacian_2_curl_curl, "mixed"),
-        (weak_laplacian_2_curl_curl, "solver"),
-        (weak_laplacian_2_grad_div, None),
-        (weak_laplacian_2, "dense"),
-        (weak_laplacian_2, "inv_star"),
-        (weak_laplacian_2, "mixed"),
-        (weak_laplacian_2, "solver"),
-        (weak_laplacian_3, "dense"),
-        (weak_laplacian_3, "inv_star"),
-        (weak_laplacian_3, "mixed"),
-        (weak_laplacian_3, "solver"),
-    ],
-)
-def test_laplacian_gradcheck(laplacian, method, two_tets_mesh: SimplicialMesh, device):
+@pytest.mark.parametrize("k, component, method", _ALL_AUTOGRAD_CASES)
+def test_laplacian_gradcheck(
+    k, component, method, two_tets_mesh: SimplicialMesh, device
+):
     # Scale the vertex coordinates by a factor of 1000 to improve numerical
     # precision for gradcheck.
     vert_coords = 1000.0 * two_tets_mesh.vert_coords.clone().to(
@@ -589,31 +451,21 @@ def test_laplacian_gradcheck(laplacian, method, two_tets_mesh: SimplicialMesh, d
     )
     vert_coords.requires_grad_()
 
-    down_scale = 0.5 + random.random()
-    up_scale = 0.5 + random.random()
+    down_scale = 0.5 + random.random() if method == "mixed" else 1.0
+    up_scale = 0.5 + random.random() if method == "mixed" else 1.0
 
     def laplacian_fxn(test_vert_coords):
         mesh = two_tets_mesh.to(device=device, dtype=torch.float64)
         mesh.vert_coords = test_vert_coords
-
-        if method is None:
-            l = laplacian(mesh)
-        elif method == "mixed":
-            l = laplacian(mesh, method, down_scale=down_scale, up_scale=up_scale)
-        else:
-            l = laplacian(mesh, method)
-
-        match l:
-            case Tensor():
-                output = torch.sum(l)
-            case SparseDecoupledTensor():
-                output = l.values.sum()
-            case MixedWeakLaplacianBlocks():
-                output = l.lhs.values.sum()
-            case _:
-                raise TypeError()
-
-        return output
+        op = _build_weak_op(
+            HodgeOperators(mesh),
+            k,
+            component,
+            method,
+            down_scale=down_scale,
+            up_scale=up_scale,
+        )
+        return _reduce_op(op)
 
     # Use a nondet_tol since sparse-sparse matmul involves scatter_add_(). Because
     # scatter add is parallelized, the order in which different terms get added
