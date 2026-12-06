@@ -34,6 +34,7 @@ pip install cochain[vis,examples]
 
 * Simplicial complexes & combinatorial topology:
     * Piecewise-linear triangular and tetrahedral meshes immersed in $\mathbb{R}^3$.
+    * Absolute, relative, and mixed boundary conditions.
     * Coboundary operators (discrete exterior derivatives).
     * Reduced coboundary operators via discrete Morse theory.
     * Combinatorial Laplacians on both the primal and dual meshes.
@@ -52,10 +53,6 @@ pip install cochain[vis,examples]
     * PyTorch interfaces for existing sparse linear solvers (SuperLU and cuDSS) and eigensolvers (Lanczos and LOBPCG) that support generalized eigenvalue problems and the shift-invert mode.
     * Autograd support for fixed-topology sparse operations.
 
-
-### Planned Features
-
-* Harmonic form generator.
 
 ## License
 
