@@ -3,6 +3,7 @@ import random
 import pytest
 import torch
 from einops import einsum
+from torch import Tensor
 
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
@@ -927,3 +928,899 @@ def test_affine_mixed_arbitrary_boundary_data(
         torch.testing.assert_close(affine_primary_sol, affine_primary_sol_true)
         torch.testing.assert_close(affine_aux_sol, affine_aux_sol_true)
         torch.testing.assert_close(affine_lagrange_mult, lagrange_mult_true)
+
+
+def _shift_volume_load_for_strict_incompatibility(
+    affine_sys: (
+        AffineUpGaugeFixedSystem
+        | AffineSchurGaugeFixedSystem
+        | AffineMixedGaugeFixedSystem
+    ),
+    volume_load: Tensor,
+    bc_data: HodgeBoundaryData,
+    gauge_constraint: Tensor,
+) -> Tensor:
+    """Shift `volume_load` along the first harmonic mode so `compatibility.norm` is strictly positive."""
+    with torch.no_grad():
+        probe = affine_sys.build_rhs(
+            volume_load, bc_data, gauge_constraint, incompatibility="project"
+        )
+        shift_sign = torch.where(probe.compatibility.kernel_proj[0] >= 0.0, 1.0, -1.0)
+        kernel_lifted = affine_sys.bc_sel.embed_retained(
+            affine_sys.k, affine_sys.gauge_sys.kernel[:, [0]]
+        )
+        incompat_shift = (
+            2.0 * shift_sign.unsqueeze(0) * (affine_sys.mass_k @ kernel_lifted)
+        )
+    return (volume_load + incompat_shift).detach().clone().requires_grad_()
+
+
+def test_affine_up_rhs_gradcheck(
+    tent_mesh: SimplicialMesh, two_disjoint_tris_mesh: SimplicialMesh, device
+):
+    """Check AffineUpGaugeFixedSystem grad through volume load, boundary data, and gauge constraint."""
+    k = 0
+    ch_dims = (2,)
+
+    # Case 1: b_0 = 0 with essential_bd_coef (embed_constrained lift path).
+    mesh = tent_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = BoundarySelection.from_relative_bc(mesh)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    full_s_0 = full_ops.weak_laplacian(k, laplacian_method="up")
+    full_m_0 = full_ops.mass(k)
+    retained_s_0 = retained_ops.weak_laplacian(k, laplacian_method="up")
+    retained_m_0 = retained_ops.mass(k)
+    kernel = retained_ops.harmonic_basis(k, 0)
+
+    gauge_sys = GaugeFixedSystem(retained_s_0, retained_m_0, kernel)
+    affine_sys = AffineUpGaugeFixedSystem(k, bc_sel, gauge_sys, full_s_0, full_m_0)
+    solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+    n_constrained_0_splx = int(bc_sel.constrained_mask[k].sum().item())
+    volume_load = torch.randn(
+        (full_ops.n_splx(k), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    primary_essential_bd_coef = torch.randn(
+        (n_constrained_0_splx, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    primary_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+
+    def rhs_fxn_b0(test_volume_load, test_essential_bd_coef, test_natural_bd_load):
+        bc_data = HodgeBoundaryData(
+            primary_essential_bd_coef=test_essential_bd_coef,
+            primary_natural_bd_load=test_natural_bd_load,
+        )
+        affine_load = affine_sys.build_rhs(test_volume_load, bc_data)
+        sol = solver(affine_load.rhs)
+        primary_sol, _ = affine_sys.reconstruct_sol(sol, affine_load)
+        return primary_sol
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn_b0,
+        (volume_load, primary_essential_bd_coef, primary_natural_bd_load),
+        fast_mode=True,
+    )
+
+    # Case 2: b_0 = 1 with explicit primary_lift (exercises nonzero lift_proj and compatibility).
+    mesh_b1 = two_disjoint_tris_mesh.to(dtype=torch.float64, device=device)
+    bd_mask = torch.zeros_like(mesh_b1.bd_edge_mask, dtype=torch.bool)
+    bd_mask[0] = True
+    bc_sel_b1 = BoundarySelection.from_tangential_bd_mask(mesh_b1, bd_mask)
+    bc_cache_b1 = BoundaryRestrictionCache.from_mesh(mesh_b1, bc_sel_b1)
+
+    full_ops_b1 = HodgeOperators(mesh_b1, metric="consistent")
+    retained_ops_b1 = full_ops_b1.restrict(bc_cache_b1)
+
+    full_s_0_b1 = full_ops_b1.weak_laplacian(k, laplacian_method="up")
+    full_m_0_b1 = full_ops_b1.mass(k)
+    retained_s_0_b1 = retained_ops_b1.weak_laplacian(k, laplacian_method="up")
+    retained_m_0_b1 = retained_ops_b1.mass(k)
+    kernel_b1 = retained_ops_b1.harmonic_basis(k, 1, op=retained_s_0_b1)
+
+    gauge_sys_b1 = GaugeFixedSystem(retained_s_0_b1, retained_m_0_b1, kernel_b1)
+    affine_sys_b1 = AffineUpGaugeFixedSystem(
+        k, bc_sel_b1, gauge_sys_b1, full_s_0_b1, full_m_0_b1
+    )
+    solver_b1 = SuperLU(affine_sys_b1.lhs, backend="scipy")
+
+    primary_lift = torch.randn(
+        (full_ops_b1.n_splx(k), *ch_dims),
+        dtype=mesh_b1.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    primary_natural_bd_load_b1 = torch.randn(
+        (full_ops_b1.n_splx(k), *ch_dims),
+        dtype=mesh_b1.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    gauge_constraint = torch.randn(
+        (1, *ch_dims),
+        dtype=mesh_b1.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    volume_load_b1 = _shift_volume_load_for_strict_incompatibility(
+        affine_sys_b1,
+        torch.randn(
+            (full_ops_b1.n_splx(k), *ch_dims), dtype=mesh_b1.dtype, device=device
+        ),
+        HodgeBoundaryData(
+            primary_lift=primary_lift.detach(),
+            primary_natural_bd_load=primary_natural_bd_load_b1.detach(),
+        ),
+        gauge_constraint.detach(),
+    )
+
+    def rhs_fxn_b1(
+        test_volume_load,
+        test_primary_lift,
+        test_natural_bd_load,
+        test_gauge_constraint,
+    ):
+        bc_data = HodgeBoundaryData(
+            primary_lift=test_primary_lift,
+            primary_natural_bd_load=test_natural_bd_load,
+        )
+        affine_load = affine_sys_b1.build_rhs(
+            test_volume_load,
+            bc_data,
+            test_gauge_constraint,
+            incompatibility="project",
+        )
+        sol = solver_b1(affine_load.rhs)
+        primary_sol, lagrange_mult = affine_sys_b1.reconstruct_sol(sol, affine_load)
+        return (
+            primary_sol,
+            lagrange_mult,
+            affine_load.compatibility.kernel_proj,
+            affine_load.compatibility.norm,
+        )
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn_b1,
+        (
+            volume_load_b1,
+            primary_lift,
+            primary_natural_bd_load_b1,
+            gauge_constraint,
+        ),
+        fast_mode=True,
+    )
+
+
+@pytest.mark.parametrize("lift_mode", ["essential_coef", "explicit_lift"])
+def test_affine_schur_rhs_gradcheck(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    lift_mode,
+    device,
+):
+    """Check AffineSchurGaugeFixedSystem grad through volume load, boundary data, and gauge constraint (b_1 = 1)."""
+    k = 1
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    full_m_km1 = full_ops.star(k - 1)
+    full_m_k = full_ops.mass(k)
+    full_m_kp1 = full_ops.mass(k + 1)
+
+    retained_s_k = retained_ops.weak_laplacian(
+        k, laplacian_method="inv_star", down_scale=down_scale, up_scale=up_scale
+    )
+    retained_m_km1 = retained_ops.star(k - 1)
+    retained_m_k = retained_ops.mass(k)
+    kernel = retained_ops.harmonic_basis(
+        k, 1, op=retained_s_k, down_scale=down_scale, up_scale=up_scale
+    )
+
+    gauge_sys = GaugeFixedSystem(retained_s_k, retained_m_k, kernel)
+    affine_sys = AffineSchurGaugeFixedSystem(
+        k=k,
+        bc_sel=bc_sel,
+        gauge_sys=gauge_sys,
+        cbd_km1=full_ops.cbd(k - 1),
+        cbd_km1_retained=retained_ops.cbd(k - 1),
+        cbd_k=full_ops.cbd(k),
+        mass_km1=full_m_km1,
+        mass_km1_retained=retained_m_km1,
+        mass_k=full_m_k,
+        mass_kp1=full_m_kp1,
+        down_scale=down_scale,
+        up_scale=up_scale,
+    )
+    solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+    if lift_mode == "essential_coef":
+        n_primary_bd = int(bc_sel.constrained_mask[k].sum().item())
+        n_aux_bd = int(bc_sel.constrained_mask[k - 1].sum().item())
+    else:
+        n_primary_bd = full_ops.n_splx(k)
+        n_aux_bd = full_ops.n_splx(k - 1)
+
+    primary_bd = torch.randn(
+        (n_primary_bd, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_bd = torch.randn(
+        (n_aux_bd, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    primary_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k - 1), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    gauge_constraint = torch.randn(
+        (1, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+
+    def _make_bc_data(p_bd, a_bd, p_nat, a_nat):
+        if lift_mode == "essential_coef":
+            return HodgeBoundaryData(
+                primary_essential_bd_coef=p_bd,
+                aux_essential_bd_coef=a_bd,
+                primary_natural_bd_load=p_nat,
+                aux_natural_bd_load=a_nat,
+            )
+        return HodgeBoundaryData(
+            primary_lift=p_bd,
+            aux_lift=a_bd,
+            primary_natural_bd_load=p_nat,
+            aux_natural_bd_load=a_nat,
+        )
+
+    volume_load = _shift_volume_load_for_strict_incompatibility(
+        affine_sys,
+        torch.randn((full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=device),
+        _make_bc_data(
+            primary_bd.detach(),
+            aux_bd.detach(),
+            primary_natural_bd_load.detach(),
+            aux_natural_bd_load.detach(),
+        ),
+        gauge_constraint.detach(),
+    )
+
+    def rhs_fxn(
+        test_volume_load,
+        test_primary_bd,
+        test_aux_bd,
+        test_primary_natural,
+        test_aux_natural,
+        test_gauge_constraint,
+    ):
+        bc_data = _make_bc_data(
+            test_primary_bd,
+            test_aux_bd,
+            test_primary_natural,
+            test_aux_natural,
+        )
+        affine_load = affine_sys.build_rhs(
+            test_volume_load,
+            bc_data,
+            test_gauge_constraint,
+            incompatibility="project",
+        )
+        sol = solver(affine_load.rhs)
+        primary_sol, lagrange_mult = affine_sys.reconstruct_sol(sol, affine_load)
+        return (
+            primary_sol,
+            lagrange_mult,
+            affine_load.compatibility.kernel_proj,
+            affine_load.compatibility.norm,
+        )
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn,
+        (
+            volume_load,
+            primary_bd,
+            aux_bd,
+            primary_natural_bd_load,
+            aux_natural_bd_load,
+            gauge_constraint,
+        ),
+        fast_mode=True,
+    )
+
+
+@pytest.mark.parametrize("lift_mode", ["essential_coef", "explicit_lift"])
+def test_affine_mixed_rhs_gradcheck(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    lift_mode,
+    device,
+):
+    """Check AffineMixedGaugeFixedSystem grad through volume load, boundary data, and gauge constraint (b_1 = 1)."""
+    k = 1
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    full_m_km1 = full_ops.mass(k - 1)
+    full_m_k = full_ops.mass(k)
+    full_m_kp1 = full_ops.mass(k + 1)
+
+    retained_s_k = retained_ops.weak_laplacian(
+        k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
+    kernel = retained_ops.harmonic_basis(
+        k, 1, harmonic_method="dense", down_scale=down_scale, up_scale=up_scale
+    )
+
+    gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
+    affine_sys = AffineMixedGaugeFixedSystem(
+        k=k,
+        bc_sel=bc_sel,
+        gauge_sys=gauge_sys,
+        cbd_km1=full_ops.cbd(k - 1),
+        cbd_k=full_ops.cbd(k),
+        mass_km1=full_m_km1,
+        mass_k=full_m_k,
+        mass_kp1=full_m_kp1,
+    )
+    solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+    if lift_mode == "essential_coef":
+        n_primary_bd = int(bc_sel.constrained_mask[k].sum().item())
+        n_aux_bd = int(bc_sel.constrained_mask[k - 1].sum().item())
+    else:
+        n_primary_bd = full_ops.n_splx(k)
+        n_aux_bd = full_ops.n_splx(k - 1)
+
+    primary_bd = torch.randn(
+        (n_primary_bd, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_bd = torch.randn(
+        (n_aux_bd, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    primary_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k - 1), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    gauge_constraint = torch.randn(
+        (1, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+
+    def _make_bc_data(p_bd, a_bd, p_nat, a_nat):
+        if lift_mode == "essential_coef":
+            return HodgeBoundaryData(
+                primary_essential_bd_coef=p_bd,
+                aux_essential_bd_coef=a_bd,
+                primary_natural_bd_load=p_nat,
+                aux_natural_bd_load=a_nat,
+            )
+        return HodgeBoundaryData(
+            primary_lift=p_bd,
+            aux_lift=a_bd,
+            primary_natural_bd_load=p_nat,
+            aux_natural_bd_load=a_nat,
+        )
+
+    volume_load = _shift_volume_load_for_strict_incompatibility(
+        affine_sys,
+        torch.randn((full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=device),
+        _make_bc_data(
+            primary_bd.detach(),
+            aux_bd.detach(),
+            primary_natural_bd_load.detach(),
+            aux_natural_bd_load.detach(),
+        ),
+        gauge_constraint.detach(),
+    )
+
+    def rhs_fxn(
+        test_volume_load,
+        test_primary_bd,
+        test_aux_bd,
+        test_primary_natural,
+        test_aux_natural,
+        test_gauge_constraint,
+    ):
+        bc_data = _make_bc_data(
+            test_primary_bd,
+            test_aux_bd,
+            test_primary_natural,
+            test_aux_natural,
+        )
+        affine_load = affine_sys.build_rhs(
+            test_volume_load,
+            bc_data,
+            test_gauge_constraint,
+            incompatibility="project",
+        )
+        sol = solver(affine_load.rhs)
+        primary_sol, aux_sol, lagrange_mult = affine_sys.reconstruct_sol(
+            sol, affine_load
+        )
+        return (
+            primary_sol,
+            aux_sol,
+            lagrange_mult,
+            affine_load.compatibility.kernel_proj,
+            affine_load.compatibility.norm,
+        )
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn,
+        (
+            volume_load,
+            primary_bd,
+            aux_bd,
+            primary_natural_bd_load,
+            aux_natural_bd_load,
+            gauge_constraint,
+        ),
+        fast_mode=True,
+    )
+
+
+@pytest.mark.parametrize("system_type", ["schur", "mixed"])
+def test_affine_down_only_rhs_gradcheck(tent_mesh: SimplicialMesh, system_type, device):
+    """Check down-only (cbd_k=None, mass_kp1=None) grad through RHS and boundary data (k = 2, b_2 = 1)."""
+    k = 2
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+
+    mesh = tent_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = BoundarySelection.from_relative_bc(mesh)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    full_m_k = full_ops.mass(k)
+
+    if system_type == "schur":
+        retained_s_k = retained_ops.weak_laplacian(
+            k, laplacian_method="inv_star", down_scale=down_scale
+        )
+        kernel = retained_ops.harmonic_basis(
+            k, 1, op=retained_s_k, down_scale=down_scale
+        )
+        gauge_sys = GaugeFixedSystem(retained_s_k, retained_ops.mass(k), kernel)
+        affine_sys = AffineSchurGaugeFixedSystem(
+            k=k,
+            bc_sel=bc_sel,
+            gauge_sys=gauge_sys,
+            cbd_km1=full_ops.cbd(k - 1),
+            cbd_km1_retained=retained_ops.cbd(k - 1),
+            cbd_k=None,
+            mass_km1=full_ops.star(k - 1),
+            mass_km1_retained=retained_ops.star(k - 1),
+            mass_k=full_m_k,
+            mass_kp1=None,
+            down_scale=down_scale,
+        )
+    else:
+        retained_s_k = retained_ops.weak_laplacian(
+            k, laplacian_method="mixed", down_scale=down_scale
+        )
+        kernel = retained_ops.harmonic_basis(
+            k, 1, harmonic_method="dense", down_scale=down_scale
+        )
+        gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
+        affine_sys = AffineMixedGaugeFixedSystem(
+            k=k,
+            bc_sel=bc_sel,
+            gauge_sys=gauge_sys,
+            cbd_km1=full_ops.cbd(k - 1),
+            cbd_k=None,
+            mass_km1=full_ops.mass(k - 1),
+            mass_k=full_m_k,
+            mass_kp1=None,
+        )
+
+    solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+    n_constrained_km1 = int(bc_sel.constrained_mask[k - 1].sum().item())
+    primary_lift = torch.randn(
+        (full_ops.n_splx(k), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_essential_bd_coef = torch.randn(
+        (n_constrained_km1, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    aux_natural_bd_load = torch.randn(
+        (full_ops.n_splx(k - 1), *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+    gauge_constraint = torch.randn(
+        (1, *ch_dims),
+        dtype=mesh.dtype,
+        device=device,
+        requires_grad=True,
+    )
+
+    volume_load = _shift_volume_load_for_strict_incompatibility(
+        affine_sys,
+        torch.randn((full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=device),
+        HodgeBoundaryData(
+            primary_lift=primary_lift.detach(),
+            aux_essential_bd_coef=aux_essential_bd_coef.detach(),
+            aux_natural_bd_load=aux_natural_bd_load.detach(),
+        ),
+        gauge_constraint.detach(),
+    )
+
+    def rhs_fxn(
+        test_volume_load,
+        test_primary_lift,
+        test_aux_essential,
+        test_aux_natural,
+        test_gauge_constraint,
+    ):
+        bc_data = HodgeBoundaryData(
+            primary_lift=test_primary_lift,
+            aux_essential_bd_coef=test_aux_essential,
+            aux_natural_bd_load=test_aux_natural,
+        )
+        affine_load = affine_sys.build_rhs(
+            test_volume_load,
+            bc_data,
+            test_gauge_constraint,
+            incompatibility="project",
+        )
+        sol = solver(affine_load.rhs)
+        unpacked = affine_sys.reconstruct_sol(sol, affine_load)
+        return (
+            *unpacked,
+            affine_load.compatibility.kernel_proj,
+            affine_load.compatibility.norm,
+        )
+
+    assert torch.autograd.gradcheck(
+        rhs_fxn,
+        (
+            volume_load,
+            primary_lift,
+            aux_essential_bd_coef,
+            aux_natural_bd_load,
+            gauge_constraint,
+        ),
+        fast_mode=True,
+    )
+
+
+def test_affine_up_vert_coords_gradcheck(tent_mesh: SimplicialMesh, device):
+    """Check AffineUpGaugeFixedSystem grad through mesh coordinates and essential boundary data (b_0 = 0)."""
+    k = 0
+    ch_dims = (2,)
+
+    base_mesh = tent_mesh.to(dtype=torch.float64, device=device)
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+    bc_sel = BoundarySelection.from_relative_bc(base_mesh)
+
+    n_constrained_0_splx = int(bc_sel.constrained_mask[k].sum().item())
+    volume_load = torch.randn(
+        (base_mesh.n_splx[k], *ch_dims), dtype=torch.float64, device=device
+    )
+    primary_natural_bd_load = torch.randn(
+        (base_mesh.n_splx[k], *ch_dims), dtype=torch.float64, device=device
+    )
+    primary_essential_bd_coef = torch.randn(
+        (n_constrained_0_splx, *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
+    )
+
+    def solve_fxn(test_vert_coords, test_primary_essential):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_s_0 = full_ops.weak_laplacian(k, laplacian_method="up")
+        full_m_0 = full_ops.mass(k)
+        retained_s_0 = retained_ops.weak_laplacian(k, laplacian_method="up")
+        retained_m_0 = retained_ops.mass(k)
+
+        gauge_sys = GaugeFixedSystem(
+            retained_s_0, retained_m_0, retained_ops.harmonic_basis(k, 0)
+        )
+        affine_sys = AffineUpGaugeFixedSystem(k, bc_sel, gauge_sys, full_s_0, full_m_0)
+
+        bc_data = HodgeBoundaryData(
+            primary_essential_bd_coef=test_primary_essential,
+            primary_natural_bd_load=primary_natural_bd_load,
+        )
+        affine_load = affine_sys.build_rhs(volume_load, bc_data)
+        sol = SuperLU(affine_sys.lhs, backend="scipy")(affine_load.rhs)
+        primary_sol, _ = affine_sys.reconstruct_sol(sol, affine_load)
+        return primary_sol
+
+    assert torch.autograd.gradcheck(
+        solve_fxn,
+        (vert_coords, primary_essential_bd_coef),
+        fast_mode=True,
+        nondet_tol=1e-7,
+    )
+
+
+@pytest.mark.parametrize("system_type", ["schur", "mixed"])
+def test_affine_weak_laplacian_vert_coords_gradcheck(
+    tent_mesh: SimplicialMesh, system_type, device
+):
+    """Check AffineSchur and AffineMixed grad through mesh coordinates and essential boundary data (k = 1, b_1 = 0)."""
+    k = 1
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    base_mesh = tent_mesh.to(dtype=torch.float64, device=device)
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+    bc_sel = BoundarySelection.from_relative_bc(base_mesh)
+
+    n_constrained_k = int(bc_sel.constrained_mask[k].sum().item())
+    n_constrained_km1 = int(bc_sel.constrained_mask[k - 1].sum().item())
+
+    volume_load = torch.randn(
+        (base_mesh.n_splx[k], *ch_dims), dtype=torch.float64, device=device
+    )
+    primary_natural_bd_load = torch.randn(
+        (base_mesh.n_splx[k], *ch_dims), dtype=torch.float64, device=device
+    )
+    aux_natural_bd_load = torch.randn(
+        (base_mesh.n_splx[k - 1], *ch_dims), dtype=torch.float64, device=device
+    )
+    primary_essential_bd_coef = torch.randn(
+        (n_constrained_k, *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
+    )
+    aux_essential_bd_coef = torch.randn(
+        (n_constrained_km1, *ch_dims),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
+    )
+
+    def solve_fxn(test_vert_coords, test_primary_essential, test_aux_essential):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_m_k = full_ops.mass(k)
+        full_m_kp1 = full_ops.mass(k + 1)
+        kernel = retained_ops.harmonic_basis(k, 0)
+
+        if system_type == "schur":
+            retained_s_k = retained_ops.weak_laplacian(
+                k,
+                laplacian_method="inv_star",
+                down_scale=down_scale,
+                up_scale=up_scale,
+            )
+            gauge_sys = GaugeFixedSystem(retained_s_k, retained_ops.mass(k), kernel)
+            affine_sys = AffineSchurGaugeFixedSystem(
+                k=k,
+                bc_sel=bc_sel,
+                gauge_sys=gauge_sys,
+                cbd_km1=full_ops.cbd(k - 1),
+                cbd_km1_retained=retained_ops.cbd(k - 1),
+                cbd_k=full_ops.cbd(k),
+                mass_km1=full_ops.star(k - 1),
+                mass_km1_retained=retained_ops.star(k - 1),
+                mass_k=full_m_k,
+                mass_kp1=full_m_kp1,
+                down_scale=down_scale,
+                up_scale=up_scale,
+            )
+        else:
+            retained_s_k = retained_ops.weak_laplacian(
+                k,
+                laplacian_method="mixed",
+                down_scale=down_scale,
+                up_scale=up_scale,
+            )
+            gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
+            affine_sys = AffineMixedGaugeFixedSystem(
+                k=k,
+                bc_sel=bc_sel,
+                gauge_sys=gauge_sys,
+                cbd_km1=full_ops.cbd(k - 1),
+                cbd_k=full_ops.cbd(k),
+                mass_km1=full_ops.mass(k - 1),
+                mass_k=full_m_k,
+                mass_kp1=full_m_kp1,
+            )
+
+        bc_data = HodgeBoundaryData(
+            primary_essential_bd_coef=test_primary_essential,
+            aux_essential_bd_coef=test_aux_essential,
+            primary_natural_bd_load=primary_natural_bd_load,
+            aux_natural_bd_load=aux_natural_bd_load,
+        )
+        affine_load = affine_sys.build_rhs(volume_load, bc_data)
+        sol = SuperLU(affine_sys.lhs, backend="scipy")(affine_load.rhs)
+        if system_type == "schur":
+            primary_sol, _ = affine_sys.reconstruct_sol(sol, affine_load)
+            return primary_sol
+        else:
+            primary_sol, aux_sol, _ = affine_sys.reconstruct_sol(sol, affine_load)
+            return primary_sol, aux_sol
+
+    assert torch.autograd.gradcheck(
+        solve_fxn,
+        (vert_coords, primary_essential_bd_coef, aux_essential_bd_coef),
+        fast_mode=True,
+        nondet_tol=1e-7,
+    )
+
+
+def test_affine_mixed_gauge_invariant_vert_coords_gradcheck(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
+):
+    """
+    Check AffineMixedGaugeFixedSystem grad through mesh coordinates with inhomogeneous BCs (b_1 = 1).
+
+    With a detached harmonic kernel, autograd agrees with finite differences when
+    the shifted primary load remains compatible (e.g., arbitrary primary essential
+    BCs with zero auxiliary essential BCs and a compatible volume/natural load)
+    and the outputs are gauge-invariant.
+    """
+    k = 1
+    ch_dims = (2,)
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    base_mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    vert_coords = (10.0 * base_mesh.vert_coords.clone()).requires_grad_()
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+
+    n_constrained_1_splx = int(bc_sel.constrained_mask[k].sum().item())
+    alpha = torch.randn(
+        (bc_sel.n_retained_splx[0], *ch_dims), dtype=torch.float64, device=device
+    )
+    beta = torch.randn(
+        (base_mesh.n_splx[2], *ch_dims), dtype=torch.float64, device=device
+    )
+    primary_essential_bd_coef = torch.randn(
+        (n_constrained_1_splx, *ch_dims), dtype=torch.float64, device=device
+    )
+    aux_natural_bd_load = torch.randn(
+        (base_mesh.n_splx[0], *ch_dims), dtype=torch.float64, device=device
+    )
+    gauge_constraint = torch.randn((1, *ch_dims), dtype=torch.float64, device=device)
+
+    def gauge_inv_fxn(test_vert_coords):
+        mesh = base_mesh.clone()
+        mesh.vert_coords = test_vert_coords
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        retained_s_1 = retained_ops.weak_laplacian(
+            k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+        )
+        kernel = retained_ops.harmonic_basis(
+            k,
+            1,
+            harmonic_method="dense",
+            down_scale=down_scale,
+            up_scale=up_scale,
+            verify=False,
+        )
+
+        gauge_sys = MixedGaugeFixedSystem(retained_s_1, kernel)
+        affine_sys = AffineMixedGaugeFixedSystem(
+            k=k,
+            bc_sel=bc_sel,
+            gauge_sys=gauge_sys,
+            cbd_km1=full_ops.cbd(k - 1),
+            cbd_k=full_ops.cbd(k),
+            mass_km1=full_ops.mass(k - 1),
+            mass_k=full_ops.mass(k),
+            mass_kp1=full_ops.mass(k + 1),
+        )
+
+        # Both volume_load (in im(M_1^Γ d_0^Γ)) and primary_natural_bd_load
+        # (in im(d_1^T)) are orthogonal to the relative harmonic basis for all
+        # mesh geometries, as is the primary essential lift shift -up_scale * d_1^T M_2 d_1 φ_g.
+        volume_load = bc_sel.embed_retained(
+            k, retained_ops.mass(k) @ (retained_ops.cbd(0) @ alpha)
+        )
+        primary_natural_bd_load = full_ops.cbd(k).T @ (full_ops.mass(k + 1) @ beta)
+        bc_data = HodgeBoundaryData(
+            primary_essential_bd_coef=primary_essential_bd_coef,
+            primary_natural_bd_load=primary_natural_bd_load,
+            aux_natural_bd_load=aux_natural_bd_load,
+        )
+
+        affine_load = affine_sys.build_rhs(
+            volume_load, bc_data, gauge_constraint, incompatibility="raise"
+        )
+        sol = SuperLU(affine_sys.lhs, backend="scipy")(affine_load.rhs)
+        primary_sol, aux_sol, _ = affine_sys.reconstruct_sol(sol, affine_load)
+
+        d_sol = full_ops.cbd(k) @ primary_sol
+        coexact_energy = 0.5 * torch.sum(d_sol * (full_ops.mass(k + 1) @ d_sol), dim=0)
+        exact_energy = 0.5 * torch.sum(
+            aux_sol * (full_ops.mass(k - 1) @ aux_sol), dim=0
+        )
+
+        return d_sol, aux_sol, coexact_energy, exact_energy
+
+    assert torch.autograd.gradcheck(
+        gauge_inv_fxn, (vert_coords,), fast_mode=True, nondet_tol=1e-7
+    )
