@@ -835,7 +835,7 @@ def test_affine_mixed_arbitrary_boundary_data(
             solid_spherical_shell_inner_bc.to(device),
             solid_spherical_shell_outer_bc.to(device),
         ),
-        (1, 0),
+        (1, 0, 0, 0),
     ):
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
 
@@ -944,6 +944,484 @@ def test_affine_mixed_arbitrary_boundary_data(
         torch.testing.assert_close(affine_primary_sol, affine_primary_sol_true)
         torch.testing.assert_close(affine_aux_sol, affine_aux_sol_true)
         torch.testing.assert_close(affine_lagrange_mult, lagrange_mult_true)
+
+
+@pytest.mark.parametrize("system_type", ["schur", "mixed"])
+@pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible"])
+@pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
+def test_affine_down_only_arbitrary_boundary_data(
+    flat_annulus_mesh,
+    flat_annulus_inner_bc,
+    flat_annulus_outer_bc,
+    system_type,
+    primary_load_type,
+    gauge_constraint_is_zero,
+    device,
+):
+    """Test down-only (k = dim, cbd_k=None, mass_kp1=None) AffineSchur and AffineMixed solves."""
+    mesh = flat_annulus_mesh.to(dtype=torch.float64, device=device)
+
+    k = 2
+    ch_dims = (3,)
+    down_scale = 0.5 + random.random()
+
+    for bc_sel, betti in zip(
+        (
+            BoundarySelection.from_absolute_bc(mesh),
+            BoundarySelection.from_relative_bc(mesh),
+            flat_annulus_inner_bc.to(device),
+            flat_annulus_outer_bc.to(device),
+        ),
+        (0, 1, 0, 0),
+    ):
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_m_k = full_ops.mass(k)
+
+        if system_type == "schur":
+            full_m_km1 = full_ops.star(k - 1)
+            retained_s_k = retained_ops.weak_laplacian(
+                k, laplacian_method="inv_star", down_scale=down_scale
+            )
+            kernel = retained_ops.harmonic_basis(
+                k, betti, op=retained_s_k, down_scale=down_scale
+            )
+            gauge_sys = GaugeFixedSystem(retained_s_k, retained_ops.mass(k), kernel)
+            affine_sys = AffineSchurGaugeFixedSystem(
+                k=k,
+                bc_sel=bc_sel,
+                gauge_sys=gauge_sys,
+                cbd_km1=full_ops.cbd(k - 1),
+                cbd_km1_retained=retained_ops.cbd(k - 1),
+                cbd_k=None,
+                mass_km1=full_m_km1,
+                mass_km1_retained=retained_ops.star(k - 1),
+                mass_k=full_m_k,
+                mass_kp1=None,
+                down_scale=down_scale,
+            )
+        else:
+            full_m_km1 = full_ops.mass(k - 1)
+            retained_s_k = retained_ops.weak_laplacian(
+                k, laplacian_method="mixed", down_scale=down_scale
+            )
+            kernel = retained_ops.harmonic_basis(
+                k, betti, harmonic_method="solver", down_scale=down_scale
+            )
+            gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
+            affine_sys = AffineMixedGaugeFixedSystem(
+                k=k,
+                bc_sel=bc_sel,
+                gauge_sys=gauge_sys,
+                cbd_km1=full_ops.cbd(k - 1),
+                cbd_k=None,
+                mass_km1=full_m_km1,
+                mass_k=full_m_k,
+                mass_kp1=None,
+            )
+
+        kernel_lifted = bc_sel.embed_retained(k, kernel)
+
+        affine_primary_sol_true = torch.randn(
+            (full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=device
+        )
+        affine_aux_sol_true = torch.randn(
+            (full_ops.n_splx(k - 1), *ch_dims), dtype=mesh.dtype, device=device
+        )
+
+        if gauge_constraint_is_zero:
+            gauge_constraint = None
+            proj = einsum(
+                kernel_lifted,
+                kernel_lifted,
+                full_m_k @ affine_primary_sol_true,
+                "k_splx_i b_k, k_splx_j b_k, k_splx_j ... -> k_splx_i ...",
+            )
+            affine_primary_sol_true = affine_primary_sol_true - proj
+        else:
+            gauge_constraint = einsum(
+                kernel_lifted,
+                full_m_k @ affine_primary_sol_true,
+                "k_splx b_k, k_splx ... -> b_k ...",
+            )
+
+        aux_essential_bd_coef = bc_sel.extract_constrained(k - 1, affine_aux_sol_true)
+
+        # No up-Laplacian or primary natural boundary load in the down-only system.
+        volume_load = down_scale * (
+            full_m_k @ (full_ops.cbd(k - 1) @ affine_aux_sol_true)
+        )
+        aux_natural_bd_load = -(full_m_km1 @ affine_aux_sol_true) + (
+            full_ops.cbd(k - 1).T @ (full_m_k @ affine_primary_sol_true)
+        )
+
+        if (primary_load_type == "incompatible") and (betti > 0):
+            c = random.random()
+            volume_load = volume_load + c * (full_m_k @ kernel_lifted[:, [0]])
+            lagrange_mult_true = c * torch.ones(
+                (betti, *ch_dims), dtype=mesh.dtype, device=device
+            )
+        else:
+            lagrange_mult_true = torch.zeros(
+                (betti, *ch_dims), dtype=mesh.dtype, device=device
+            )
+
+        affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
+        incompat_policy = (
+            "project" if (primary_load_type == "incompatible") else "raise"
+        )
+
+        # Check both zero-interior lift (primary_lift=None, aux_essential_bd_coef)
+        # and explicit arbitrary lifts (primary_lift + matching aux_lift).
+        rand_primary_lift = torch.randn_like(affine_primary_sol_true)
+        rand_aux_lift = torch.randn_like(affine_aux_sol_true)
+        rand_aux_lift = (
+            rand_aux_lift
+            - bc_sel.embed_constrained(
+                k - 1, bc_sel.extract_constrained(k - 1, rand_aux_lift)
+            )
+            + bc_sel.embed_constrained(k - 1, aux_essential_bd_coef)
+        )
+
+        for bc_data in (
+            HodgeBoundaryData(
+                aux_essential_bd_coef=aux_essential_bd_coef,
+                aux_natural_bd_load=aux_natural_bd_load,
+            ),
+            HodgeBoundaryData(
+                primary_lift=rand_primary_lift,
+                aux_essential_bd_coef=aux_essential_bd_coef,
+                aux_lift=rand_aux_lift,
+                aux_natural_bd_load=aux_natural_bd_load,
+            ),
+        ):
+            affine_load = affine_sys.build_rhs(
+                volume_load,
+                bc_data,
+                gauge_constraint,
+                incompatibility=incompat_policy,
+            )
+            affine_sol = affine_solver(affine_load.rhs)
+
+            if system_type == "schur":
+                affine_primary_sol, affine_lagrange_mult = affine_sys.reconstruct_sol(
+                    affine_sol, affine_load
+                )
+            else:
+                (
+                    affine_primary_sol,
+                    affine_aux_sol,
+                    affine_lagrange_mult,
+                ) = affine_sys.reconstruct_sol(affine_sol, affine_load)
+                torch.testing.assert_close(affine_aux_sol, affine_aux_sol_true)
+
+            torch.testing.assert_close(affine_primary_sol, affine_primary_sol_true)
+            torch.testing.assert_close(affine_lagrange_mult, lagrange_mult_true)
+
+
+def test_hodge_boundary_data_resolve_lift(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
+):
+    """Test HodgeBoundaryData.resolve_lift across all input combinations and mismatch checks."""
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+
+    lift = torch.randn((mesh.n_splx[1], 2), dtype=mesh.dtype, device=device)
+    bd = bc_sel.extract_constrained(1, lift)
+
+    assert HodgeBoundaryData.resolve_lift(1, bc_sel, bd, lift) is lift
+    assert HodgeBoundaryData.resolve_lift(1, bc_sel, None, lift) is lift
+    assert HodgeBoundaryData.resolve_lift(1, bc_sel, None, None) is None
+    torch.testing.assert_close(
+        HodgeBoundaryData.resolve_lift(1, bc_sel, bd, None),
+        bc_sel.embed_constrained(1, bd),
+    )
+
+    with pytest.raises(ValueError, match="inconsistent with the lift"):
+        HodgeBoundaryData.resolve_lift(1, bc_sel, bd + 1.0, lift)
+    with pytest.raises(ValueError, match="inconsistent with the lift"):
+        HodgeBoundaryData.resolve_lift(1, bc_sel, bd[:, :1], lift)
+
+
+def test_affine_up_validation(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
+):
+    """Test AffineUpGaugeFixedSystem constructor and auxiliary boundary data validation."""
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    s_0_full = full_ops.weak_laplacian(0, laplacian_method="up")
+    m_0_full = full_ops.mass(0)
+    s_0_ret = retained_ops.weak_laplacian(0, laplacian_method="up")
+    m_0_ret = retained_ops.mass(0)
+    gauge_sys_0 = GaugeFixedSystem(s_0_ret, m_0_ret, retained_ops.harmonic_basis(0, 0))
+
+    with pytest.raises(ValueError, match="k must be a nonnegative integer"):
+        AffineUpGaugeFixedSystem(-1, bc_sel, gauge_sys_0, s_0_full, m_0_full)
+
+    affine_up = AffineUpGaugeFixedSystem(0, bc_sel, gauge_sys_0, s_0_full, m_0_full)
+    dummy_aux = torch.zeros((1,), dtype=mesh.dtype, device=device)
+    for bad_bc_data in (
+        HodgeBoundaryData(aux_essential_bd_coef=dummy_aux),
+        HodgeBoundaryData(aux_natural_bd_load=dummy_aux),
+        HodgeBoundaryData(aux_lift=dummy_aux),
+    ):
+        with pytest.raises(
+            ValueError, match="Auxiliary boundary data is not supported"
+        ):
+            affine_up.build_rhs(bc_data=bad_bc_data)
+
+
+def test_affine_schur_validation(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
+):
+    """Test AffineSchurGaugeFixedSystem constructor and down-only boundary load validation."""
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    s_1_ret = retained_ops.weak_laplacian(1, laplacian_method="inv_star")
+    kernel_1 = retained_ops.harmonic_basis(1, 1, op=s_1_ret)
+    gauge_sys_1 = GaugeFixedSystem(s_1_ret, retained_ops.mass(1), kernel_1)
+
+    schur_kwargs = dict(
+        k=1,
+        bc_sel=bc_sel,
+        gauge_sys=gauge_sys_1,
+        cbd_km1=full_ops.cbd(0),
+        cbd_km1_retained=retained_ops.cbd(0),
+        cbd_k=full_ops.cbd(1),
+        mass_km1=full_ops.star(0),
+        mass_km1_retained=retained_ops.star(0),
+        mass_k=full_ops.mass(1),
+        mass_kp1=full_ops.mass(2),
+    )
+
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        AffineSchurGaugeFixedSystem(**(schur_kwargs | {"k": 0}))
+    with pytest.raises(ValueError, match="must both be None or neither be None"):
+        AffineSchurGaugeFixedSystem(**(schur_kwargs | {"cbd_k": None}))
+    with pytest.raises(ValueError, match="must both be None or neither be None"):
+        AffineSchurGaugeFixedSystem(**(schur_kwargs | {"mass_kp1": None}))
+    with pytest.raises(ValueError, match="must be positive floats"):
+        AffineSchurGaugeFixedSystem(**(schur_kwargs | {"down_scale": 0.0}))
+    with pytest.raises(ValueError, match="must be positive floats"):
+        AffineSchurGaugeFixedSystem(**(schur_kwargs | {"up_scale": -1.0}))
+
+    affine_schur_down_only = AffineSchurGaugeFixedSystem(
+        **(schur_kwargs | {"cbd_k": None, "mass_kp1": None})
+    )
+    with pytest.raises(
+        ValueError, match="primary natural boundary load is incompatible"
+    ):
+        affine_schur_down_only.build_rhs(
+            bc_data=HodgeBoundaryData(
+                primary_natural_bd_load=torch.ones(
+                    (full_ops.n_splx(1),), dtype=mesh.dtype, device=device
+                )
+            )
+        )
+
+
+def test_affine_mixed_validation(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    device,
+):
+    """Test AffineMixedGaugeFixedSystem constructor and down-only boundary load validation."""
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    s_1_ret = retained_ops.weak_laplacian(1, laplacian_method="mixed")
+    kernel_1 = retained_ops.harmonic_basis(1, 1, harmonic_method="dense")
+    gauge_sys_1 = MixedGaugeFixedSystem(s_1_ret, kernel_1)
+
+    mixed_kwargs = dict(
+        k=1,
+        bc_sel=bc_sel,
+        gauge_sys=gauge_sys_1,
+        cbd_km1=full_ops.cbd(0),
+        cbd_k=full_ops.cbd(1),
+        mass_km1=full_ops.mass(0),
+        mass_k=full_ops.mass(1),
+        mass_kp1=full_ops.mass(2),
+    )
+
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        AffineMixedGaugeFixedSystem(**(mixed_kwargs | {"k": 0}))
+    with pytest.raises(ValueError, match="must both be None or neither be None"):
+        AffineMixedGaugeFixedSystem(**(mixed_kwargs | {"cbd_k": None}))
+    with pytest.raises(ValueError, match="must both be None or neither be None"):
+        AffineMixedGaugeFixedSystem(**(mixed_kwargs | {"mass_kp1": None}))
+    with pytest.raises(ValueError, match="inconsistent with the underlying mixed"):
+        AffineMixedGaugeFixedSystem(
+            **(mixed_kwargs | {"cbd_k": None, "mass_kp1": None})
+        )
+    with pytest.raises(ValueError, match="AffineSchurGaugeFixedSystem"):
+        AffineMixedGaugeFixedSystem(**(mixed_kwargs | {"mass_km1": full_ops.star(0)}))
+
+    s_3_ret_down = retained_ops.weak_laplacian(3, laplacian_method="mixed")
+    gauge_sys_3_down = MixedGaugeFixedSystem(
+        s_3_ret_down, retained_ops.harmonic_basis(3, 0)
+    )
+    with pytest.raises(ValueError, match="inconsistent with the underlying mixed"):
+        AffineMixedGaugeFixedSystem(
+            k=3,
+            bc_sel=bc_sel,
+            gauge_sys=gauge_sys_3_down,
+            cbd_km1=full_ops.cbd(2),
+            cbd_k=full_ops.cbd(1),
+            mass_km1=full_ops.mass(2),
+            mass_k=full_ops.mass(3),
+            mass_kp1=full_ops.mass(2),
+        )
+
+    affine_mixed_down_only = AffineMixedGaugeFixedSystem(
+        k=3,
+        bc_sel=bc_sel,
+        gauge_sys=gauge_sys_3_down,
+        cbd_km1=full_ops.cbd(2),
+        cbd_k=None,
+        mass_km1=full_ops.mass(2),
+        mass_k=full_ops.mass(3),
+        mass_kp1=None,
+    )
+    with pytest.raises(
+        ValueError, match="primary natural boundary load is incompatible"
+    ):
+        affine_mixed_down_only.build_rhs(
+            bc_data=HodgeBoundaryData(
+                primary_natural_bd_load=torch.ones(
+                    (full_ops.n_splx(3),), dtype=mesh.dtype, device=device
+                )
+            )
+        )
+
+
+def test_affine_shifted_load_incompatibility_policies(
+    simple_sc_mesh: SimplicialMesh,
+    simple_sc_disjoint_tris_bc: BoundarySelection,
+    two_disjoint_tris_mesh: SimplicialMesh,
+    device,
+):
+    """Test incompatibility policies ('raise', 'warn', 'project') when incompatibility comes solely from boundary data."""
+    # 1. AffineUp (k = 0, b_0 = 1) via primary_natural_bd_load with volume_load=None.
+    mesh_up = two_disjoint_tris_mesh.to(dtype=torch.float64, device=device)
+    bd_mask = torch.zeros_like(mesh_up.bd_edge_mask, dtype=torch.bool)
+    bd_mask[0] = True
+    bc_sel_up = BoundarySelection.from_tangential_bd_mask(mesh_up, bd_mask)
+    bc_cache_up = BoundaryRestrictionCache.from_mesh(mesh_up, bc_sel_up)
+
+    full_ops_up = HodgeOperators(mesh_up, metric="consistent")
+    ret_ops_up = full_ops_up.restrict(bc_cache_up)
+    s_0_ret_up = ret_ops_up.weak_laplacian(0, laplacian_method="up")
+    kernel_0_up = ret_ops_up.harmonic_basis(0, 1, op=s_0_ret_up)
+
+    affine_up_b1 = AffineUpGaugeFixedSystem(
+        0,
+        bc_sel_up,
+        GaugeFixedSystem(s_0_ret_up, ret_ops_up.mass(0), kernel_0_up),
+        full_ops_up.weak_laplacian(0, laplacian_method="up"),
+        full_ops_up.mass(0),
+    )
+    incompat_nat_0 = full_ops_up.mass(0) @ bc_sel_up.embed_retained(0, kernel_0_up)
+    bc_incompat_up = HodgeBoundaryData(primary_natural_bd_load=incompat_nat_0)
+
+    with pytest.raises(ValueError, match="inconsistent"):
+        affine_up_b1.build_rhs(None, bc_incompat_up, incompatibility="raise")
+    with pytest.warns(UserWarning, match="inconsistent"):
+        load_warn = affine_up_b1.build_rhs(None, bc_incompat_up, incompatibility="warn")
+    assert not load_warn.compatibility.all_compatible.item()
+
+    load_proj = affine_up_b1.build_rhs(None, bc_incompat_up, incompatibility="project")
+    _, lam_up = affine_up_b1.reconstruct_sol(
+        SuperLU(affine_up_b1.lhs, backend="scipy")(load_proj.rhs), load_proj
+    )
+    torch.testing.assert_close(lam_up, load_proj.compatibility.kernel_proj)
+
+    # 2. AffineSchur and AffineMixed (k = 1, b_1 = 1) via aux_essential_bd_coef
+    # (1 on one boundary patch, 0 on the other) with volume_load=None.
+    mesh = simple_sc_mesh.to(dtype=torch.float64, device=device)
+    bc_sel = simple_sc_disjoint_tris_bc.to(device)
+    bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+    full_ops = HodgeOperators(mesh, metric="consistent")
+    retained_ops = full_ops.restrict(bc_cache)
+
+    s_1_ret_schur = retained_ops.weak_laplacian(1, laplacian_method="inv_star")
+    kernel_1_schur = retained_ops.harmonic_basis(1, 1, op=s_1_ret_schur)
+    affine_schur = AffineSchurGaugeFixedSystem(
+        k=1,
+        bc_sel=bc_sel,
+        gauge_sys=GaugeFixedSystem(s_1_ret_schur, retained_ops.mass(1), kernel_1_schur),
+        cbd_km1=full_ops.cbd(0),
+        cbd_km1_retained=retained_ops.cbd(0),
+        cbd_k=full_ops.cbd(1),
+        mass_km1=full_ops.star(0),
+        mass_km1_retained=retained_ops.star(0),
+        mass_k=full_ops.mass(1),
+        mass_kp1=full_ops.mass(2),
+    )
+
+    s_1_ret_mixed = retained_ops.weak_laplacian(1, laplacian_method="mixed")
+    kernel_1_mixed = retained_ops.harmonic_basis(1, 1, harmonic_method="dense")
+    affine_mixed = AffineMixedGaugeFixedSystem(
+        k=1,
+        bc_sel=bc_sel,
+        gauge_sys=MixedGaugeFixedSystem(s_1_ret_mixed, kernel_1_mixed),
+        cbd_km1=full_ops.cbd(0),
+        cbd_k=full_ops.cbd(1),
+        mass_km1=full_ops.mass(0),
+        mass_k=full_ops.mass(1),
+        mass_kp1=full_ops.mass(2),
+    )
+
+    patch_1_verts = set(mesh.tris[1].tolist())
+    aux_bd_incompat = torch.tensor(
+        [
+            [1.0] if int(v) in patch_1_verts else [0.0]
+            for v in bc_sel.constrained_idx[0].tolist()
+        ],
+        dtype=mesh.dtype,
+        device=device,
+    )
+    bc_aux_incompat = HodgeBoundaryData(aux_essential_bd_coef=aux_bd_incompat)
+
+    for affine_sys in (affine_schur, affine_mixed):
+        with pytest.raises(ValueError, match="inconsistent"):
+            affine_sys.build_rhs(None, bc_aux_incompat, incompatibility="raise")
+        with pytest.warns(UserWarning, match="inconsistent"):
+            load_warn = affine_sys.build_rhs(
+                None, bc_aux_incompat, incompatibility="warn"
+            )
+        assert not load_warn.compatibility.all_compatible.item()
+
+        load_proj = affine_sys.build_rhs(
+            None, bc_aux_incompat, incompatibility="project"
+        )
+        sol = SuperLU(affine_sys.lhs, backend="scipy")(load_proj.rhs)
+        lagrange_mult = affine_sys.reconstruct_sol(sol, load_proj)[-1]
+        torch.testing.assert_close(lagrange_mult, load_proj.compatibility.kernel_proj)
 
 
 def _shift_volume_load_for_strict_incompatibility(
