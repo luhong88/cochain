@@ -771,6 +771,11 @@ class AffineMixedGaugeFixedSystem:
                 "the underlying mixed Hodge Laplacian block system."
             )
 
+        if isinstance(self.mass_km1, DiagDecoupledTensor):
+            raise ValueError(
+                "If 'mass_km1' is a diagonal tensor, form the `AffineSchurGaugeFixedSystem` instead.",
+            )
+
     @property
     def dtype(self) -> torch.dtype:
         return self.gauge_sys.dtype

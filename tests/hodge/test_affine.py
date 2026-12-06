@@ -38,7 +38,7 @@ def test_affine_up_zero_boundary_data(flat_annulus_mesh, device):
         retained_ops = full_ops.restrict(bc_cache)
 
         full_s_k = full_ops.weak_laplacian(k, laplacian_method="inv_star")
-        full_m_k = full_ops.weak_laplacian(k, laplacian_method="inv_star")
+        full_m_k = full_ops.mass(k)
 
         retained_s_k = retained_ops.weak_laplacian(k, laplacian_method="inv_star")
         retained_m_k = retained_ops.mass(k)
@@ -103,14 +103,14 @@ def test_affine_schur_zero_boundary_data(solid_spherical_shell_mesh, device):
         full_ops = HodgeOperators(mesh, metric="consistent")
         retained_ops = full_ops.restrict(bc_cache)
 
-        full_s_km1 = full_ops.star(k - 1)
+        full_m_km1 = full_ops.star(k - 1)
         full_m_k = full_ops.mass(k)
         full_m_kp1 = full_ops.mass(k + 1)
 
         retained_s_k = retained_ops.weak_laplacian(
             k, laplacian_method="inv_star", down_scale=down_scale, up_scale=up_scale
         )
-        retained_s_km1 = retained_ops.star(k - 1)
+        retained_m_km1 = retained_ops.star(k - 1)
         retained_m_k = retained_ops.mass(k)
         kernel = retained_ops.harmonic_basis(
             k, betti, op=retained_s_k, down_scale=down_scale, up_scale=up_scale
@@ -141,8 +141,8 @@ def test_affine_schur_zero_boundary_data(solid_spherical_shell_mesh, device):
             cbd_km1=full_ops.cbd(k - 1),
             cbd_km1_retained=retained_ops.cbd(k - 1),
             cbd_k=full_ops.cbd(k),
-            mass_km1=full_s_km1,
-            mass_km1_retained=retained_s_km1,
+            mass_km1=full_m_km1,
+            mass_km1_retained=retained_m_km1,
             mass_k=full_m_k,
             mass_kp1=full_m_kp1,
             down_scale=down_scale,
@@ -185,7 +185,7 @@ def test_affine_mixed_zero_boundary_data(solid_spherical_shell_mesh, device):
         full_ops = HodgeOperators(mesh, metric="consistent")
         retained_ops = full_ops.restrict(bc_cache)
 
-        full_s_km1 = full_ops.star(k - 1)
+        full_m_km1 = full_ops.mass(k - 1)
         full_m_k = full_ops.mass(k)
         full_m_kp1 = full_ops.mass(k + 1)
 
@@ -223,7 +223,7 @@ def test_affine_mixed_zero_boundary_data(solid_spherical_shell_mesh, device):
             gauge_sys,
             cbd_km1=full_ops.cbd(k - 1),
             cbd_k=full_ops.cbd(k),
-            mass_km1=full_s_km1,
+            mass_km1=full_m_km1,
             mass_k=full_m_k,
             mass_kp1=full_m_kp1,
         )
@@ -242,3 +242,292 @@ def test_affine_mixed_zero_boundary_data(solid_spherical_shell_mesh, device):
         torch.testing.assert_close(retained_affine_primary_sol, gauge_primary_sol)
         torch.testing.assert_close(retained_affine_aux_sol, gauge_aux_sol)
         torch.testing.assert_close(affine_lagrange_mult, gauge_lagrange_mult)
+
+
+def test_affine_up_lift_independence(flat_annulus_mesh, device):
+    mesh = flat_annulus_mesh.to(dtype=torch.float64, device=device)
+
+    k = 0
+    ch_dims = (3,)
+
+    for bc_sel, betti in zip(
+        (
+            BoundarySelection.from_absolute_bc(mesh),
+            BoundarySelection.from_relative_bc(mesh),
+        ),
+        (1, 0),
+    ):
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="barycentric")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_s_k = full_ops.weak_laplacian(k, laplacian_method="inv_star")
+        full_m_k = full_ops.mass(k)
+
+        retained_s_k = retained_ops.weak_laplacian(k, laplacian_method="inv_star")
+        retained_m_k = retained_ops.mass(k)
+        kernel = retained_ops.harmonic_basis(k, betti, op=retained_s_k)
+
+        full_volume_load = torch.randn(
+            (full_ops.n_splx(k), *ch_dims),
+            dtype=retained_m_k.dtype,
+            device=retained_m_k.device,
+        )
+        gauge_constraint = torch.randn(
+            (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+        )
+
+        gauge_sys = GaugeFixedSystem(retained_s_k, retained_m_k, kernel)
+        affine_sys = AffineUpGaugeFixedSystem(k, bc_sel, gauge_sys, full_s_k, full_m_k)
+        affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+        primary_lift = torch.randn(
+            (full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=mesh.device
+        )
+        primary_essential_bd_coeff = bc_sel.extract_constrained(k, primary_lift)
+
+        # Zero-interior lift
+        bc_data_1 = HodgeBoundaryData(
+            primary_essential_bd_coef=primary_essential_bd_coeff
+        )
+        affine_load_1 = affine_sys.build_rhs(
+            full_volume_load, bc_data_1, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_1 = affine_solver(affine_load_1.rhs)
+        affine_primary_sol_1, affine_lagrange_mult_1 = affine_sys.reconstruct_sol(
+            affine_sol_1, affine_load_1
+        )
+
+        # Arbitrary nonsmooth lift
+        bc_data_2 = HodgeBoundaryData(primary_lift=primary_lift)
+        affine_load_2 = affine_sys.build_rhs(
+            full_volume_load, bc_data_2, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_2 = affine_solver(affine_load_2.rhs)
+        affine_primary_sol_2, affine_lagrange_mult_2 = affine_sys.reconstruct_sol(
+            affine_sol_2, affine_load_2
+        )
+
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_1),
+            primary_essential_bd_coeff,
+        )
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_2),
+            primary_essential_bd_coeff,
+        )
+
+        torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
+        torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
+
+
+def test_affine_schur_lift_independence(solid_spherical_shell_mesh, device):
+    mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
+
+    k = 1
+    ch_dims = (3,)
+
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    for bc_sel, betti in zip(
+        (
+            BoundarySelection.from_absolute_bc(mesh),
+            BoundarySelection.from_relative_bc(mesh),
+        ),
+        (0, 1),
+    ):
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_m_km1 = full_ops.star(k - 1)
+        full_m_k = full_ops.mass(k)
+        full_m_kp1 = full_ops.mass(k + 1)
+
+        retained_s_k = retained_ops.weak_laplacian(
+            k, laplacian_method="inv_star", down_scale=down_scale, up_scale=up_scale
+        )
+        retained_m_km1 = retained_ops.star(k - 1)
+        retained_m_k = retained_ops.mass(k)
+        kernel = retained_ops.harmonic_basis(
+            k, betti, op=retained_s_k, down_scale=down_scale, up_scale=up_scale
+        )
+
+        full_volume_load = torch.randn(
+            (full_ops.n_splx(k), *ch_dims),
+            dtype=retained_m_k.dtype,
+            device=retained_m_k.device,
+        )
+        gauge_constraint = torch.randn(
+            (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+        )
+
+        gauge_sys = GaugeFixedSystem(retained_s_k, retained_m_k, kernel)
+        affine_sys = AffineSchurGaugeFixedSystem(
+            k,
+            bc_sel,
+            gauge_sys,
+            cbd_km1=full_ops.cbd(k - 1),
+            cbd_km1_retained=retained_ops.cbd(k - 1),
+            cbd_k=full_ops.cbd(k),
+            mass_km1=full_m_km1,
+            mass_km1_retained=retained_m_km1,
+            mass_k=full_m_k,
+            mass_kp1=full_m_kp1,
+            down_scale=down_scale,
+            up_scale=up_scale,
+        )
+        affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+        primary_lift = torch.randn(
+            (full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=mesh.device
+        )
+        primary_essential_bd_coeff = bc_sel.extract_constrained(k, primary_lift)
+        aux_lift = torch.randn(
+            (full_ops.n_splx(k - 1), *ch_dims), dtype=mesh.dtype, device=mesh.device
+        )
+        aux_essential_bd_coeff = bc_sel.extract_constrained(k - 1, aux_lift)
+
+        bc_data_1 = HodgeBoundaryData(
+            primary_essential_bd_coef=primary_essential_bd_coeff,
+            aux_essential_bd_coef=aux_essential_bd_coeff,
+        )
+        affine_load_1 = affine_sys.build_rhs(
+            full_volume_load, bc_data_1, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_1 = affine_solver(affine_load_1.rhs)
+        affine_primary_sol_1, affine_lagrange_mult_1 = affine_sys.reconstruct_sol(
+            affine_sol_1, affine_load_1
+        )
+
+        bc_data_2 = HodgeBoundaryData(primary_lift=primary_lift, aux_lift=aux_lift)
+        affine_load_2 = affine_sys.build_rhs(
+            full_volume_load, bc_data_2, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_2 = affine_solver(affine_load_2.rhs)
+        affine_primary_sol_2, affine_lagrange_mult_2 = affine_sys.reconstruct_sol(
+            affine_sol_2, affine_load_2
+        )
+
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_1),
+            primary_essential_bd_coeff,
+        )
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_2),
+            primary_essential_bd_coeff,
+        )
+
+        torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
+        torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
+
+
+def test_affine_mixed_lift_independence(solid_spherical_shell_mesh, device):
+    mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
+
+    k = 2
+    ch_dims = (3,)
+
+    down_scale = 0.5 + random.random()
+    up_scale = 0.5 + random.random()
+
+    for bc_sel, betti in zip(
+        (
+            BoundarySelection.from_absolute_bc(mesh),
+            BoundarySelection.from_relative_bc(mesh),
+        ),
+        (1, 0),
+    ):
+        bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
+
+        full_ops = HodgeOperators(mesh, metric="consistent")
+        retained_ops = full_ops.restrict(bc_cache)
+
+        full_m_km1 = full_ops.mass(k - 1)
+        full_m_k = full_ops.mass(k)
+        full_m_kp1 = full_ops.mass(k + 1)
+
+        retained_s_k = retained_ops.weak_laplacian(
+            k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+        )
+        retained_m_k = retained_ops.mass(k)
+        kernel = retained_ops.harmonic_basis(
+            k, betti, harmonic_method="solver", down_scale=down_scale, up_scale=up_scale
+        )
+
+        full_volume_load = torch.randn(
+            (full_ops.n_splx(k), *ch_dims),
+            dtype=retained_m_k.dtype,
+            device=retained_m_k.device,
+        )
+        gauge_constraint = torch.randn(
+            (betti, *ch_dims), dtype=kernel.dtype, device=kernel.device
+        )
+
+        gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
+        affine_sys = AffineMixedGaugeFixedSystem(
+            k,
+            bc_sel,
+            gauge_sys,
+            cbd_km1=full_ops.cbd(k - 1),
+            cbd_k=full_ops.cbd(k),
+            mass_km1=full_m_km1,
+            mass_k=full_m_k,
+            mass_kp1=full_m_kp1,
+        )
+        affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
+
+        primary_lift = torch.randn(
+            (full_ops.n_splx(k), *ch_dims), dtype=mesh.dtype, device=mesh.device
+        )
+        primary_essential_bd_coeff = bc_sel.extract_constrained(k, primary_lift)
+        aux_lift = torch.randn(
+            (full_ops.n_splx(k - 1), *ch_dims), dtype=mesh.dtype, device=mesh.device
+        )
+        aux_essential_bd_coeff = bc_sel.extract_constrained(k - 1, aux_lift)
+
+        bc_data_1 = HodgeBoundaryData(
+            primary_essential_bd_coef=primary_essential_bd_coeff,
+            aux_essential_bd_coef=aux_essential_bd_coeff,
+        )
+        affine_load_1 = affine_sys.build_rhs(
+            full_volume_load, bc_data_1, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_1 = affine_solver(affine_load_1.rhs)
+        affine_primary_sol_1, affine_aux_sol_1, affine_lagrange_mult_1 = (
+            affine_sys.reconstruct_sol(affine_sol_1, affine_load_1)
+        )
+
+        bc_data_2 = HodgeBoundaryData(primary_lift=primary_lift, aux_lift=aux_lift)
+        affine_load_2 = affine_sys.build_rhs(
+            full_volume_load, bc_data_2, gauge_constraint, incompatibility="project"
+        )
+        affine_sol_2 = affine_solver(affine_load_2.rhs)
+        affine_primary_sol_2, affine_aux_sol_2, affine_lagrange_mult_2 = (
+            affine_sys.reconstruct_sol(affine_sol_2, affine_load_2)
+        )
+
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_1),
+            primary_essential_bd_coeff,
+        )
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k, affine_primary_sol_2),
+            primary_essential_bd_coeff,
+        )
+
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k - 1, affine_aux_sol_1),
+            aux_essential_bd_coeff,
+        )
+        torch.testing.assert_close(
+            bc_sel.extract_constrained(k - 1, affine_aux_sol_2),
+            aux_essential_bd_coeff,
+        )
+
+        torch.testing.assert_close(affine_primary_sol_1, affine_primary_sol_2)
+        torch.testing.assert_close(affine_aux_sol_1, affine_aux_sol_2)
+        torch.testing.assert_close(affine_lagrange_mult_1, affine_lagrange_mult_2)
