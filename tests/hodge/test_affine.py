@@ -14,7 +14,6 @@ from cochain.hodge.affine import (
     HodgeBoundaryData,
 )
 from cochain.hodge.gauge import GaugeFixedSystem, MixedGaugeFixedSystem
-from cochain.sparse.decoupled_tensor import SparseDecoupledTensor
 from cochain.sparse.linalg.solvers import SuperLU
 
 from ._hodge_utils import HodgeOperators
@@ -68,10 +67,9 @@ def test_affine_up_zero_boundary_data(flat_annulus_mesh, device):
         # The affine system returns solutions on the full complex, which we compare
         # against the gauge fixed system solutions after restriction.
         affine_sys = AffineUpGaugeFixedSystem(k, bc_sel, gauge_sys, full_s_k, full_m_k)
-        bc_data = HodgeBoundaryData()
         affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
         affine_load = affine_sys.build_rhs(
-            full_volume_load, bc_data, gauge_constraint, incompatibility="project"
+            full_volume_load, None, gauge_constraint, incompatibility="project"
         )
         affine_sol = affine_solver(affine_load.rhs)
         affine_primary_sol, affine_lagrange_mult = affine_sys.reconstruct_sol(
@@ -150,10 +148,9 @@ def test_affine_schur_zero_boundary_data(solid_spherical_shell_mesh, device):
             down_scale=down_scale,
             up_scale=up_scale,
         )
-        bc_data = HodgeBoundaryData()
         affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
         affine_load = affine_sys.build_rhs(
-            full_volume_load, bc_data, gauge_constraint, incompatibility="project"
+            full_volume_load, None, gauge_constraint, incompatibility="project"
         )
         affine_sol = affine_solver(affine_load.rhs)
         affine_primary_sol, affine_lagrange_mult = affine_sys.reconstruct_sol(
@@ -229,10 +226,9 @@ def test_affine_mixed_zero_boundary_data(solid_spherical_shell_mesh, device):
             mass_k=full_m_k,
             mass_kp1=full_m_kp1,
         )
-        bc_data = HodgeBoundaryData()
         affine_solver = SuperLU(affine_sys.lhs, backend="scipy")
         affine_load = affine_sys.build_rhs(
-            full_volume_load, bc_data, gauge_constraint, incompatibility="project"
+            full_volume_load, None, gauge_constraint, incompatibility="project"
         )
         affine_sol = affine_solver(affine_load.rhs)
         affine_primary_sol, affine_aux_sol, affine_lagrange_mult = (
@@ -563,7 +559,12 @@ def test_affine_mixed_lift_independence(solid_spherical_shell_mesh, device):
 @pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible"])
 @pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
 def test_affine_up_arbitrary_boundary_data(
-    flat_annulus_mesh, primary_load_type, gauge_constraint_is_zero, device
+    flat_annulus_mesh,
+    flat_annulus_inner_bc,
+    flat_annulus_outer_bc,
+    primary_load_type,
+    gauge_constraint_is_zero,
+    device,
 ):
     mesh = flat_annulus_mesh.to(dtype=torch.float64, device=device)
 
@@ -574,8 +575,10 @@ def test_affine_up_arbitrary_boundary_data(
         (
             BoundarySelection.from_absolute_bc(mesh),
             BoundarySelection.from_relative_bc(mesh),
+            flat_annulus_inner_bc.to(device),
+            flat_annulus_outer_bc.to(device),
         ),
-        (1, 0),
+        (1, 0, 0, 0),
     ):
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
 
@@ -667,7 +670,12 @@ def test_affine_up_arbitrary_boundary_data(
 @pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible"])
 @pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
 def test_affine_schur_arbitrary_boundary_data(
-    solid_spherical_shell_mesh, primary_load_type, gauge_constraint_is_zero, device
+    solid_spherical_shell_mesh,
+    solid_spherical_shell_inner_bc,
+    solid_spherical_shell_outer_bc,
+    primary_load_type,
+    gauge_constraint_is_zero,
+    device,
 ):
     mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
 
@@ -681,8 +689,10 @@ def test_affine_schur_arbitrary_boundary_data(
         (
             BoundarySelection.from_absolute_bc(mesh),
             BoundarySelection.from_relative_bc(mesh),
+            solid_spherical_shell_inner_bc.to(device),
+            solid_spherical_shell_outer_bc.to(device),
         ),
-        (0, 1),
+        (0, 1, 0, 0),
     ):
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
 
@@ -762,7 +772,7 @@ def test_affine_schur_arbitrary_boundary_data(
             )
 
         gauge_sys = GaugeFixedSystem(retained_s_k, retained_m_k, kernel)
-        affine_sys = affine_sys = AffineSchurGaugeFixedSystem(
+        affine_sys = AffineSchurGaugeFixedSystem(
             k,
             bc_sel,
             gauge_sys,
@@ -803,9 +813,13 @@ def test_affine_schur_arbitrary_boundary_data(
 @pytest.mark.parametrize("primary_load_type", ["compatible", "incompatible"])
 @pytest.mark.parametrize("gauge_constraint_is_zero", [True, False])
 def test_affine_mixed_arbitrary_boundary_data(
-    solid_spherical_shell_mesh, primary_load_type, gauge_constraint_is_zero, device
+    solid_spherical_shell_mesh,
+    solid_spherical_shell_inner_bc,
+    solid_spherical_shell_outer_bc,
+    primary_load_type,
+    gauge_constraint_is_zero,
+    device,
 ):
-    """Test that the AffineMixedGaugeFixedSystem with zero HodgeBoundaryData reproduces the MixedGaugeFixedSystem."""
     mesh = solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
 
     k = 2
@@ -818,6 +832,8 @@ def test_affine_mixed_arbitrary_boundary_data(
         (
             BoundarySelection.from_absolute_bc(mesh),
             BoundarySelection.from_relative_bc(mesh),
+            solid_spherical_shell_inner_bc.to(device),
+            solid_spherical_shell_outer_bc.to(device),
         ),
         (1, 0),
     ):
@@ -895,7 +911,7 @@ def test_affine_mixed_arbitrary_boundary_data(
             )
 
         gauge_sys = MixedGaugeFixedSystem(retained_s_k, kernel)
-        affine_sys = affine_sys = AffineMixedGaugeFixedSystem(
+        affine_sys = AffineMixedGaugeFixedSystem(
             k,
             bc_sel,
             gauge_sys,
