@@ -1,10 +1,5 @@
 from __future__ import annotations
 
-try:
-    from typing import TypeAlias
-except ImportError:
-    from typing_extensions import TypeAlias
-
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -30,14 +25,6 @@ from cochain.sparse.decoupled_tensor import (
 )
 from cochain.sparse.linalg.eigen import solve_dense_gep
 from cochain.sparse.linalg.solvers import SuperLU
-
-Metric: TypeAlias = Literal["consistent", "barycentric", "circumcentric"]
-CodiffMethod: TypeAlias = Literal["dense", "inv_star", "solver"]
-DownMethod: TypeAlias = Literal["dense", "inv_star", "solver", "mixed"]
-LaplacianMethod: TypeAlias = Literal[
-    "dense", "inv_star", "solver", "mixed", "up", "cotan"
-]
-HarmonicMethod: TypeAlias = Literal["dense", "inv_star", "solver", "up", "cotan"]
 
 _TRI_MASSES = (
     tri_masses.mass_0,
@@ -92,7 +79,7 @@ class HodgeOperators:
     """
 
     mesh: SimplicialMesh
-    metric: Metric = "consistent"
+    metric: Literal["consistent", "barycentric", "circumcentric"]
     bc_cache: BoundaryRestrictionCache | None = None
     _base: HodgeOperators | None = field(default=None, repr=False, kw_only=True)
     _masses: dict[int, BaseDecoupledTensor] = field(
@@ -249,7 +236,7 @@ class HodgeOperators:
     def codifferential(
         self,
         k: int,
-        method: CodiffMethod,
+        codiff_method: Literal["dense", "inv_star", "solver"],
         *,
         solver_kwargs: dict[str, Any] | None = None,
     ) -> Float[SparseDecoupledTensor | Tensor, "km1_splx k_splx"]:
@@ -259,7 +246,7 @@ class HodgeOperators:
         d_km1 = self.cbd(k - 1)
         m_k = self.mass(k)
 
-        match method:
+        match codiff_method:
             case "dense":
                 return codifferential(d_km1, m_k, mass_km1=self.mass(k - 1))
             case "inv_star":
@@ -272,12 +259,12 @@ class HodgeOperators:
                     solver_kwargs=solver_kwargs,
                 )
             case _:
-                raise ValueError(f"Unknown codifferential method '{method}'.")
+                raise ValueError(f"Unknown codifferential method '{codiff_method}'.")
 
     def weak_down_laplacian(
         self,
         k: int,
-        method: DownMethod,
+        down_method: Literal["dense", "inv_star", "solver", "mixed"],
         *,
         down_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -290,7 +277,7 @@ class HodgeOperators:
         d_km1 = self.cbd(k - 1)
         m_k = self.mass(k)
 
-        match method:
+        match down_method:
             case "dense":
                 return down_scale * weak_down_laplacian(
                     d_km1, m_k, mass_km1=self.mass(k - 1)
@@ -316,7 +303,7 @@ class HodgeOperators:
                     down_scale=down_scale,
                 )
             case _:
-                raise ValueError(f"Unknown down Laplacian method '{method}'.")
+                raise ValueError(f"Unknown down Laplacian method '{down_method}'.")
 
     def weak_up_laplacian(
         self,
@@ -338,7 +325,9 @@ class HodgeOperators:
     def weak_laplacian(
         self,
         k: int,
-        method: LaplacianMethod,
+        laplacian_method: Literal[
+            "dense", "inv_star", "solver", "mixed", "up", "cotan"
+        ],
         *,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
@@ -350,7 +339,7 @@ class HodgeOperators:
         self._validate_deg(k)
 
         if k == 0:
-            match method:
+            match laplacian_method:
                 case "cotan":
                     return self.weak_up_laplacian(0, up_scale=up_scale, cotan=True)
                 case "up" | "dense" | "inv_star" | "solver":
@@ -358,11 +347,11 @@ class HodgeOperators:
                 case "mixed":
                     raise ValueError("Mixed formulation is only defined for k >= 1.")
                 case _:
-                    raise ValueError(f"Unknown Laplacian method '{method}'.")
+                    raise ValueError(f"Unknown Laplacian method '{laplacian_method}'.")
 
-        if method == "cotan":
+        if laplacian_method == "cotan":
             raise ValueError("Cotan stiffness is only defined for k = 0.")
-        if method == "up":
+        if laplacian_method == "up":
             raise ValueError(
                 "Method 'up' is only valid for k = 0; call weak_up_laplacian() "
                 "for the up component alone."
@@ -371,12 +360,12 @@ class HodgeOperators:
         if k == self.dim:
             return self.weak_down_laplacian(
                 k,
-                method=method,
+                down_method=laplacian_method,
                 down_scale=down_scale,
                 solver_kwargs=solver_kwargs,
             )
 
-        match method:
+        match laplacian_method:
             case "dense":
                 down = self.weak_down_laplacian(k, "dense", down_scale=down_scale)
                 up = self.weak_up_laplacian(k, up_scale=up_scale).to_dense()
@@ -405,12 +394,12 @@ class HodgeOperators:
                     up_scale=up_scale,
                 )
             case _:
-                raise ValueError(f"Unknown Laplacian method '{method}'.")
+                raise ValueError(f"Unknown Laplacian method '{laplacian_method}'.")
 
     def hodge_down_laplacian(
         self,
         k: int,
-        method: CodiffMethod,
+        codiff_method: Literal["dense", "inv_star", "solver"],
         *,
         down_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -419,13 +408,15 @@ class HodgeOperators:
         self._validate_deg(k, min_k=1)
         return down_scale * (
             self.cbd(k - 1)
-            @ self.codifferential(k, method=method, solver_kwargs=solver_kwargs)
+            @ self.codifferential(
+                k, codiff_method=codiff_method, solver_kwargs=solver_kwargs
+            )
         )
 
     def hodge_up_laplacian(
         self,
         k: int,
-        method: CodiffMethod,
+        codiff_method: Literal["dense", "inv_star", "solver"],
         *,
         up_scale: float = 1.0,
         solver_kwargs: dict[str, Any] | None = None,
@@ -433,14 +424,16 @@ class HodgeOperators:
         """Return the up component of the classical (strong) Hodge k-Laplacian."""
         self._validate_deg(k, max_k=self.dim - 1)
         return up_scale * (
-            self.codifferential(k + 1, method=method, solver_kwargs=solver_kwargs)
+            self.codifferential(
+                k + 1, codiff_method=codiff_method, solver_kwargs=solver_kwargs
+            )
             @ self.cbd(k)
         )
 
     def hodge_laplacian(
         self,
         k: int,
-        method: CodiffMethod,
+        codiff_method: Literal["dense", "inv_star", "solver"],
         *,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
@@ -450,18 +443,30 @@ class HodgeOperators:
         self._validate_deg(k)
         if k == 0:
             return self.hodge_up_laplacian(
-                0, method=method, up_scale=up_scale, solver_kwargs=solver_kwargs
+                0,
+                codiff_method=codiff_method,
+                up_scale=up_scale,
+                solver_kwargs=solver_kwargs,
             )
         if k == self.dim:
             return self.hodge_down_laplacian(
-                k, method=method, down_scale=down_scale, solver_kwargs=solver_kwargs
+                k,
+                codiff_method=codiff_method,
+                down_scale=down_scale,
+                solver_kwargs=solver_kwargs,
             )
 
         down = self.hodge_down_laplacian(
-            k, method=method, down_scale=down_scale, solver_kwargs=solver_kwargs
+            k,
+            codiff_method=codiff_method,
+            down_scale=down_scale,
+            solver_kwargs=solver_kwargs,
         )
         up = self.hodge_up_laplacian(
-            k, method=method, up_scale=up_scale, solver_kwargs=solver_kwargs
+            k,
+            codiff_method=codiff_method,
+            up_scale=up_scale,
+            solver_kwargs=solver_kwargs,
         )
         if isinstance(down, SparseDecoupledTensor) and isinstance(
             up, SparseDecoupledTensor
@@ -475,7 +480,8 @@ class HodgeOperators:
         betti: int,
         *,
         op: Float[Tensor | SparseDecoupledTensor, "k_splx k_splx"] | None = None,
-        method: HarmonicMethod | None = None,
+        harmonic_method: Literal["dense", "inv_star", "solver", "up", "cotan"]
+        | None = None,
         down_scale: float = 1.0,
         up_scale: float = 1.0,
         verify: bool = True,
@@ -496,7 +502,7 @@ class HodgeOperators:
                 (self.n_splx(k), 0), dtype=self.mesh.dtype, device=self.mesh.device
             )
 
-        if (op is None) == (method is None):
+        if (op is None) == (harmonic_method is None):
             raise ValueError(
                 "When betti > 0, exactly one of 'op' and 'method' must be provided."
             )
@@ -505,7 +511,7 @@ class HodgeOperators:
             if op is None:
                 op = self.weak_laplacian(
                     k,
-                    method=method,
+                    laplacian_method=harmonic_method,
                     down_scale=down_scale,
                     up_scale=up_scale,
                 )

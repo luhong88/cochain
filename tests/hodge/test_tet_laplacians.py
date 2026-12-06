@@ -156,8 +156,8 @@ def test_laplacian_0_equivalence(two_tets_mesh: SimplicialMesh, device):
     """
     ops = HodgeOperators(two_tets_mesh.to(device))
 
-    l0_cotan = ops.weak_laplacian(0, method="cotan").to_dense()
-    l0_consistent = ops.weak_laplacian(0, method="up").to_dense()
+    l0_cotan = ops.weak_laplacian(0, laplacian_method="cotan").to_dense()
+    l0_consistent = ops.weak_laplacian(0, laplacian_method="up").to_dense()
 
     torch.testing.assert_close(l0_cotan, l0_consistent)
 
@@ -249,10 +249,10 @@ def test_mixed_formulation_linear_solve(k, mesh_name, request, device):
     ops = HodgeOperators(mesh)
 
     l_dense = ops.weak_laplacian(
-        k, method="dense", down_scale=down_scale, up_scale=up_scale
+        k, laplacian_method="dense", down_scale=down_scale, up_scale=up_scale
     )
     l_block: MixedWeakLaplacianBlocks = ops.weak_laplacian(
-        k, method="mixed", down_scale=down_scale, up_scale=up_scale
+        k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
     )
 
     b = torch.randn(l_dense.size(0), dtype=mesh.dtype, device=device)
@@ -264,7 +264,7 @@ def test_mixed_formulation_linear_solve(k, mesh_name, request, device):
 
     torch.testing.assert_close(x_mix, x_dense)
 
-    y_dense = ops.codifferential(k, method="dense") @ x_dense
+    y_dense = ops.codifferential(k, codiff_method="dense") @ x_dense
     torch.testing.assert_close(y_mix, y_dense)
 
 
@@ -280,7 +280,7 @@ def test_laplacian_orthogonality(k, down_method, two_tets_mesh: SimplicialMesh, 
     """Test that composing the up and down k-Laplacian gives zero."""
     ops = HodgeOperators(two_tets_mesh.to(dtype=torch.float64, device=device))
 
-    l_down = ops.weak_down_laplacian(k, method=down_method).to_dense()
+    l_down = ops.weak_down_laplacian(k, down_method=down_method).to_dense()
     l_up = ops.weak_up_laplacian(k).to_dense()
     m = ops.mass(k).to_dense()
 
@@ -311,7 +311,7 @@ def test_laplacian_1_div_free(method, two_tets_mesh: SimplicialMesh, device):
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
     ops = HodgeOperators(mesh)
 
-    l1_grad_div = ops.weak_down_laplacian(1, method=method)
+    l1_grad_div = ops.weak_down_laplacian(1, down_method=method)
     d1_T = ops.cbd(1).T.to_dense()
     m1 = ops.mass(1).to_dense()
 
@@ -331,7 +331,7 @@ def test_laplacian_2_curl_free(two_tets_mesh: SimplicialMesh, device):
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
     ops = HodgeOperators(mesh)
 
-    l2_curl_curl = ops.weak_down_laplacian(2, method="dense")
+    l2_curl_curl = ops.weak_down_laplacian(2, down_method="dense")
     d2_T = ops.cbd(2).T.to_dense()
     m2 = ops.mass(2).to_dense()
 
@@ -376,7 +376,7 @@ def test_codiff_adjoint_relation(k, method, two_tets_mesh: SimplicialMesh, devic
     d_km1 = ops.cbd(k - 1)
     m_km1 = ops.star(k - 1) if method == "inv_star" else ops.mass(k - 1)
     m_k = ops.mass(k)
-    codiff_k = ops.codifferential(k, method=method)
+    codiff_k = ops.codifferential(k, codiff_method=method)
 
     x_km1 = torch.randn(mesh.n_splx[k - 1], dtype=mesh.dtype, device=mesh.device)
     x_k = torch.randn(mesh.n_splx[k], dtype=mesh.dtype, device=mesh.device)
@@ -400,9 +400,9 @@ def test_laplacian_1_boundary_restriction_routes(
     # The restricted down component must be assembled from restricted coboundaries
     # and mass matrices directly.
     l1_down_restricted = bc_cache.restrict_op(
-        1, full_ops.weak_down_laplacian(1, method="inv_star")
+        1, full_ops.weak_down_laplacian(1, down_method="inv_star")
     )
-    l1_down_restricted_true = ret_ops.weak_down_laplacian(1, method="inv_star")
+    l1_down_restricted_true = ret_ops.weak_down_laplacian(1, down_method="inv_star")
     assert not torch.allclose(
         l1_down_restricted.to_dense(), l1_down_restricted_true.to_dense()
     )

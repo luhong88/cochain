@@ -90,7 +90,7 @@ def test_gauge_fixed_system(
         if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        s_k = ops.weak_laplacian(k, method="inv_star")
+        s_k = ops.weak_laplacian(k, laplacian_method="inv_star")
         m_k = ops.mass(k)
 
         s_k_dense = s_k.to_dense()
@@ -192,7 +192,7 @@ def test_gauge_fixed_system_with_rel_bcs(
         if (primary_load_type == "incompatible") and (betti == 0):
             continue
 
-        s_k = ops.weak_laplacian(k, method="inv_star")
+        s_k = ops.weak_laplacian(k, laplacian_method="inv_star")
         m_k = ops.mass(k)
 
         s_k_dense = s_k.to_dense()
@@ -290,10 +290,10 @@ def test_gauge_fixed_sublaplacian_system(mesh, b_1, sublaplacian_type, request, 
 
     match sublaplacian_type:
         case "down":
-            s_1 = ops.weak_laplacian(1, method="inv_star", up_scale=scale)
-            s_1_sub = ops.weak_down_laplacian(1, method="inv_star")
+            s_1 = ops.weak_laplacian(1, laplacian_method="inv_star", up_scale=scale)
+            s_1_sub = ops.weak_down_laplacian(1, down_method="inv_star")
         case "up":
-            s_1 = ops.weak_laplacian(1, method="inv_star", down_scale=scale)
+            s_1 = ops.weak_laplacian(1, laplacian_method="inv_star", down_scale=scale)
             s_1_sub = ops.weak_up_laplacian(1)
         case _:
             raise ValueError()
@@ -365,14 +365,14 @@ def test_mixed_gauge_fixed_system(
             continue
 
         s_k_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
-            k, method="mixed", down_scale=down_scale, up_scale=up_scale
+            k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
         )
         mass_km1_solver = SuperLU(s_k_blocks.mass_km1, backend="scipy")
 
         # Form the dense primal Schur-complement weak k-Laplacian S_k for GEP
         # and minimum-M_k-norm reference solves.
         s_k_dense = ops.weak_laplacian(
-            k, method="solver", down_scale=down_scale, up_scale=up_scale
+            k, laplacian_method="solver", down_scale=down_scale, up_scale=up_scale
         )
         m_k_dense = s_k_blocks.mass_k.to_dense()
 
@@ -521,14 +521,14 @@ def test_mixed_gauge_fixed_system_with_rel_bc(
             continue
 
         s_k_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
-            k, method="mixed", down_scale=down_scale, up_scale=up_scale
+            k, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
         )
         mass_km1_solver = SuperLU(s_k_blocks.mass_km1, backend="scipy")
 
         # Form the dense primal Schur-complement weak k-Laplacian S_k for GEP
         # and minimum-M_k-norm reference solves.
         s_k_dense = ops.weak_laplacian(
-            k, method="dense", down_scale=down_scale, up_scale=up_scale
+            k, laplacian_method="dense", down_scale=down_scale, up_scale=up_scale
         )
         m_k_dense = s_k_blocks.mass_k.to_dense()
 
@@ -647,11 +647,11 @@ def test_mixed_gauge_fixed_sublaplacian_system(
     ch_dims = (3,)
 
     ops = HodgeOperators(mesh)
-    s_2_blocks = ops.weak_laplacian(2, method="mixed", up_scale=scale)
-    s_2_dense = ops.weak_laplacian(2, method="solver", up_scale=scale)
+    s_2_blocks = ops.weak_laplacian(2, laplacian_method="mixed", up_scale=scale)
+    s_2_dense = ops.weak_laplacian(2, laplacian_method="solver", up_scale=scale)
 
-    s_2_down_blocks = ops.weak_down_laplacian(2, method="mixed")
-    s_2_down_dense = ops.weak_down_laplacian(2, method="solver")
+    s_2_down_blocks = ops.weak_down_laplacian(2, down_method="mixed")
+    s_2_down_dense = ops.weak_down_laplacian(2, down_method="solver")
 
     mass_1_solver = SuperLU(s_2_blocks.mass_km1, backend="scipy")
     m_2_dense = s_2_blocks.mass_k.to_dense()
@@ -702,9 +702,9 @@ def test_gauge_incompatibility_policies_and_validation(
         solid_spherical_shell_mesh.to(dtype=torch.float64, device=device)
     )
 
-    s_2_sparse = ops.weak_laplacian(2, method="inv_star")
-    s_2_blocks = ops.weak_laplacian(2, method="mixed")
-    s_2_dense = ops.weak_laplacian(2, method="dense")
+    s_2_sparse = ops.weak_laplacian(2, laplacian_method="inv_star")
+    s_2_blocks = ops.weak_laplacian(2, laplacian_method="mixed")
+    s_2_dense = ops.weak_laplacian(2, laplacian_method="dense")
 
     m_2_sparse = ops.mass(2)
     kernel = ops.harmonic_basis(2, 1, op=s_2_dense)
@@ -753,7 +753,7 @@ def test_gauge_fixed_system_rhs_gradcheck(mesh, k, b_k, request, device):
     ch_dims = (2,)
 
     ops = HodgeOperators(mesh, metric="barycentric")
-    s_k = ops.weak_laplacian(k, method="inv_star")
+    s_k = ops.weak_laplacian(k, laplacian_method="inv_star")
     m_k = ops.mass(k)
     n_k_splx = ops.n_splx(k)
     kernel = ops.harmonic_basis(k, b_k, op=s_k)
@@ -825,7 +825,7 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_two_tets_mesh(
     mesh = two_tets_mesh.to(dtype=torch.float64, device=device)
     ops = HodgeOperators(mesh)
     s_2_blocks: MixedWeakLaplacianBlocks = ops.weak_laplacian(
-        2, method="mixed", down_scale=down_scale, up_scale=up_scale
+        2, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
     )
     # b_2 is zero for this mesh.
     kernel = ops.harmonic_basis(2, 0)
@@ -871,12 +871,12 @@ def test_mixed_gauge_fixed_system_rhs_gradcheck_with_simple_sc_mesh(
     ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
     s_1_blocks = ops.weak_laplacian(
-        1, method="mixed", down_scale=down_scale, up_scale=up_scale
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
     )
     m_1 = ops.mass(1)
     # b_1 is 1 for this mesh.
     kernel = ops.harmonic_basis(
-        1, 1, method="dense", down_scale=down_scale, up_scale=up_scale
+        1, 1, harmonic_method="dense", down_scale=down_scale, up_scale=up_scale
     )
 
     gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
@@ -953,7 +953,7 @@ def test_gauge_fixed_system_load_and_vert_coords_gradcheck(mesh, request, device
         ops = HodgeOperators(
             mesh, metric="barycentric" if mesh.dim == 2 else "consistent"
         )
-        s_1 = ops.weak_laplacian(1, method="inv_star")
+        s_1 = ops.weak_laplacian(1, laplacian_method="inv_star")
         gauge_sys = GaugeFixedSystem(s_1, ops.mass(1), ops.harmonic_basis(1, 0))
 
         rhs, _ = gauge_sys.build_rhs(test_primary_load)
@@ -1006,7 +1006,7 @@ def test_mixed_gauge_fixed_system_load_and_vert_coords_gradcheck(
         ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
         s_2_blocks = ops.weak_laplacian(
-            2, method="mixed", down_scale=down_scale, up_scale=up_scale
+            2, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
         )
         gauge_sys = MixedGaugeFixedSystem(s_2_blocks, ops.harmonic_basis(2, 0))
 
@@ -1051,7 +1051,7 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         mesh.vert_coords = test_vert_coords
 
         ops = HodgeOperators(mesh, metric="barycentric")
-        s_1 = ops.weak_laplacian(1, method="inv_star")
+        s_1 = ops.weak_laplacian(1, laplacian_method="inv_star")
         kernel = ops.harmonic_basis(1, 1, op=s_1, verify=False)
 
         gauge_sys = GaugeFixedSystem(s_1, ops.mass(1), kernel)
@@ -1068,7 +1068,7 @@ def test_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         primary_sol, _ = gauge_sys.unpack_sol(sol)
 
         d_sol = ops.cbd(1) @ primary_sol
-        codiff_sol = ops.codifferential(1, method="inv_star") @ primary_sol
+        codiff_sol = ops.codifferential(1, codiff_method="inv_star") @ primary_sol
 
         coexact_energy = 0.5 * torch.sum(d_sol * (ops.mass(2) @ d_sol), dim=0)
         exact_energy = 0.5 * torch.sum(codiff_sol * (ops.mass(0) @ codiff_sol), dim=0)
@@ -1118,10 +1118,15 @@ def test_mixed_gauge_fixed_system_gauge_invariant_vert_coords_gradcheck(
         ops = HodgeOperators(mesh, bc_cache=bc_cache)
 
         s_1_blocks = ops.weak_laplacian(
-            1, method="mixed", down_scale=down_scale, up_scale=up_scale
+            1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
         )
         kernel = ops.harmonic_basis(
-            1, 1, method="dense", down_scale=down_scale, up_scale=up_scale, verify=False
+            1,
+            1,
+            harmonic_method="dense",
+            down_scale=down_scale,
+            up_scale=up_scale,
+            verify=False,
         )
 
         gauge_sys = MixedGaugeFixedSystem(s_1_blocks, kernel)
