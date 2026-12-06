@@ -166,7 +166,12 @@ def test_mass_matrix_positive_definite(
     ],
 )
 def test_mass_matrix_spd_with_boundary_conditions(
-    deg, mass_matrix, solid_spherical_shell_mesh: SimplicialMesh, device
+    deg,
+    mass_matrix,
+    solid_spherical_shell_mesh: SimplicialMesh,
+    solid_spherical_shell_inner_bc: BoundarySelection,
+    solid_spherical_shell_outer_bc: BoundarySelection,
+    device,
 ):
     mesh = solid_spherical_shell_mesh.to(device)
     mass = mass_matrix(mesh)
@@ -174,14 +179,9 @@ def test_mass_matrix_spd_with_boundary_conditions(
     bc_sels = [
         BoundarySelection.from_relative_bc(mesh),
         BoundarySelection.from_absolute_bc(mesh),
+        solid_spherical_shell_inner_bc.to(device),
+        solid_spherical_shell_outer_bc.to(device),
     ]
-
-    for comp in [torch.le, torch.ge]:
-        inner_surface_mask = mesh.bd_tri_mask & comp(
-            torch.linalg.vector_norm(mesh.vert_coords[mesh.tris], dim=-1), 1.5
-        ).all(dim=-1)
-        bc_sel = BoundarySelection.from_tangential_bd_mask(mesh, inner_surface_mask)
-        bc_sels.append(bc_sel)
 
     for bc_sel in bc_sels:
         mass_restricted = mass.submatrix(bc_sel.retained_mask[deg]).tensor.to_dense()
