@@ -189,6 +189,13 @@ class AffineUpGaugeFixedSystem:
         The full-complex weak up-Laplacian operator.
     mass_k : [k_splx, k_splx]
         The full-complex $k$-mass matrix.
+
+    Notes
+    -----
+    This class is only intended for the linear systems of the weak scalar Laplacian
+    $S_0$ or the up component $S_k^\text{up}$ ($k \ge 1$). For solving a linear
+    system of the up component via complementary completion, use the `AffineSchurGaugeFixedSystem`
+    or `AffineMixedGaugeFixedSystem` instead.
     """
 
     k: int
@@ -519,7 +526,7 @@ class AffineSchurGaugeFixedSystem:
     bc_sel
         Specification of the tangential boundary subcomplex.
     gauge_sys : [retained_k_splx+b_k, retained_k_splx+b_k]
-        The restricted Schur-complement KKT gauge-fixed Schur-complement Hodge system.
+        The restricted KKT gauge-fixed Schur-complement Hodge system.
     cbd_km1 : [k_splx, km1_splx]
         The full-complex $(k-1)$-coboundary operator.
     cbd_km1_retained : [retained_k_splx, retained_km1_splx]

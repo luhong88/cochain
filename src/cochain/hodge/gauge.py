@@ -178,7 +178,23 @@ class GaugeFixedSystem:
             return self.op
         else:
             m_h = self.mass @ self.kernel
-            return SparseDecoupledTensor.bmat([[self.op, m_h], [m_h.T, None]])
+            # Note that m_h, a dense tensor, will be converted to a sparse coo
+            # tensor in bmat(). As a sparse tensor, m_h has no structural zero
+            # elements, but may have numerical zero elements; this is a problem
+            # for to_sparse_coo() because it automatically prunes numerically
+            # identically zero elements. This behavior can cause instability in
+            # the lhs sparsity pattern and potentially wrong autograd behavior
+            # where gradient through numerical zeros are silently dropped. Therefore,
+            # we need to convert m_h to a sparse coo manually here.
+            m_h_coo = torch.sparse_coo_tensor(
+                indices=torch.ones_like(m_h).nonzero().T,
+                values=m_h.flatten(),
+                size=m_h.shape,
+                is_coalesced=True,
+            )
+            m_h_sdt = SparseDecoupledTensor.from_tensor(m_h_coo)
+
+            return SparseDecoupledTensor.bmat([[self.op, m_h_sdt], [m_h_sdt.T, None]])
 
     def build_rhs(
         self,

@@ -504,7 +504,7 @@ class HodgeOperators:
 
         if (op is None) == (harmonic_method is None):
             raise ValueError(
-                "When betti > 0, exactly one of 'op' and 'method' must be provided."
+                "When betti > 0, exactly one of 'op' and 'harmonic_method' must be provided."
             )
 
         with torch.no_grad():

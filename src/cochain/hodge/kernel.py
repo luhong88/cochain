@@ -109,7 +109,7 @@ def check_harmonic_basis(
     * $d_k H = 0$, because $H$ is closed,
     * $d_{k-1}^T M_k H = 0$, because $H$ is co-closed,
     * $H^T M_k H = I_{b_k}$, because $H$ is $M_k$-orthonormal, and
-    * $ 0 = \lambda_{b_k} < \lambda_{b_k + 1}$, because $S_k$ is SPSD.
+    * $0 = \lambda_{b_k} < \lambda_{b_k + 1}$, because $S_k$ is SPSD.
 
     This function checks these four properties as follows:
 
@@ -117,7 +117,7 @@ def check_harmonic_basis(
     * Co-closedness: $\max_i \|d_{k-1}^T M_k h_i\|_\infty / \|d_{k-1}^T\|_\infty \|M_k h_i\|_\infty \le \text{res\_tol}$,
     * Orthonormality: $\| H^T M_k H - I_{b_k}\|_\infty \le \text{ortho\_tol}$, and
     * Spectral gap: $\lambda_{b_k + 1} > \text{gap\_atol}$ and, if $b_k > 0$,
-      $\max_{i <= b_k}\lambda_i \le \text{gap\_rtol} \cdot \lambda_{b_k + 1}$
+      $\max_{i \le b_k}\lambda_i \le \text{gap\_rtol} \cdot \lambda_{b_k + 1}$
 
     In general, it is recommended to first determine $b_k$ topologically (via
     tree-cotree decomposition or Morse complex reduction) before determining the
