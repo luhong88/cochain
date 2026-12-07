@@ -1,7 +1,7 @@
 from typing import Literal
 
 import torch
-from jaxtyping import Integer
+from jaxtyping import Int64, Integer
 from torch import Tensor
 
 
@@ -13,7 +13,7 @@ def _polynomial_hash_splx_search(
     sort_key_vert: bool,
     sort_query_vert: bool,
     subset: Literal["assume", "check", "assert"],
-) -> Integer[Tensor, " query_splx"]:
+) -> Int64[Tensor, " query_splx"]:
     dtype = torch.int64
     device = key_splx.device
 
@@ -79,9 +79,7 @@ def _polynomial_hash_splx_search(
             query_splx_is_found = (
                 key_splx_packed[query_splx_idx_clamped] == query_splx_packed
             )
-            sentinel = torch.tensor(
-                -1, dtype=query_splx.dtype, device=query_splx.device
-            )
+            sentinel = torch.tensor(-1, dtype=dtype, device=query_splx.device)
             return torch.where(
                 query_splx_is_found,
                 query_splx_idx,
@@ -110,7 +108,7 @@ def _lex_splx_search(
     sort_key_vert: bool,
     sort_query_vert: bool,
     subset: Literal["assume", "check", "assert"],
-) -> Integer[Tensor, " query_splx"]:
+) -> Int64[Tensor, " query_splx"]:
     if key_splx.size(1) != query_splx.size(1):
         raise ValueError(
             "The 'key_splx' and 'query_splx' must have the same dimension."
@@ -150,9 +148,7 @@ def _lex_splx_search(
         case "check":
             query_splx_idx_clamped = torch.clamp_max(query_splx_idx, n_key_splx - 1)
             query_splx_is_found = key_splx_ids[query_splx_idx_clamped] == query_splx_ids
-            sentinel = torch.tensor(
-                -1, dtype=query_splx.dtype, device=query_splx.device
-            )
+            sentinel = torch.tensor(-1, dtype=torch.int64, device=query_splx.device)
             return torch.where(
                 query_splx_is_found,
                 query_splx_idx,
@@ -180,7 +176,7 @@ def splx_search(
     sort_query_vert: bool,
     method: Literal["lex_sort", "polynomial_hash", "auto"] = "auto",
     subset: Literal["assume", "check", "assert"] = "assume",
-) -> Integer[Tensor, "*b query_splx"]:
+) -> Int64[Tensor, "*b query_splx"]:
     """
     Find the indices of a set of query simplices on a list of key simplices.
 
@@ -226,10 +222,14 @@ def splx_search(
     Returns
     -------
     splx_idx : [*b, query_splx]
-        The indices of the query simplices in the key simplex set.
+        The indices of the query simplices in the key simplex set. Note that
+        `splx_idx` is always of `int64` dtype, regardless of the dtypes of the
+        `key_splx` and `query_splx`.
     """
     if query_splx.size(-2) == 0:
-        return query_splx[..., 0]
+        return torch.empty(
+            query_splx.shape[:-1], dtype=torch.int64, device=query_splx.device
+        )
 
     if method == "auto":
         splx_dim = key_splx.size(-1) - 1
