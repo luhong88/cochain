@@ -151,6 +151,12 @@ class GaugeFixedSystem:
         if (self.kernel.ndim != 2) or (self.kernel.size(0) != self.op.size(0)):
             raise ValueError("Inconsistent 'kernel' shape.")
 
+        if (self.mass.size(0) == 0) or (self.mass._nnz() == 0):
+            raise ValueError("'mass' cannot be an empty tensor.")
+
+        if self.op.shape != self.mass.shape:
+            raise ValueError("The shapes of 'op' and 'mass' are inconsistent.")
+
     @property
     def dtype(self) -> torch.dtype:
         return self.op.dtype
@@ -344,11 +350,19 @@ class MixedGaugeFixedSystem:
             return self.mixed_blocks.lhs
         else:
             m_h = self.mixed_blocks.mass_k @ self.kernel
+            m_h_coo = torch.sparse_coo_tensor(
+                indices=torch.ones_like(m_h).nonzero().T,
+                values=m_h.flatten(),
+                size=m_h.shape,
+                is_coalesced=True,
+            )
+            m_h_sdt = SparseDecoupledTensor.from_tensor(m_h_coo)
+
             return SparseDecoupledTensor.bmat(
                 [
                     [self.mixed_blocks.block_00, self.mixed_blocks.block_01, None],
-                    [self.mixed_blocks.block_10, self.mixed_blocks.block_11, m_h],
-                    [None, m_h.T, None],
+                    [self.mixed_blocks.block_10, self.mixed_blocks.block_11, m_h_sdt],
+                    [None, m_h_sdt.T, None],
                 ]
             )
 

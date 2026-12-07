@@ -420,6 +420,13 @@ def mixed_weak_laplacian_lobpcg(
     # the operator and preconditioner constructors, rather than performing a
     # top-level check.
 
+    if mixed_weak_laplacian.cbd_km1._nnz() == 0:
+        raise ValueError(
+            "A `mixed_weak_laplacian` with empty `cbd_km1` is not allowed; "
+            "consider solving the eigenvalue problem of the weak up component "
+            "directly with standard `lobpcg()` if it is not empty."
+        )
+
     if lobpcg_config is None:
         lobpcg_config = LOBPCGConfig()
     if precond_config is None:

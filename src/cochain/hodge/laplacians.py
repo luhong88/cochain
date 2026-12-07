@@ -4,8 +4,8 @@ __all__ = [
     "weak_up_laplacian",
     "weak_down_laplacian",
 ]
-
 import math
+import warnings
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any, Collection
@@ -182,12 +182,16 @@ class MixedWeakLaplacianBlocks:
 
     def __post_init__(self):
         if self.cbd_km1._nnz() == 0:
-            raise ValueError(
-                "MixedWeakLaplacianBlocks is not the appropriate representation "
+            warnings.warn(
+                "MixedWeakLaplacianBlocks may not be the appropriate representation "
                 "for the Hodge Laplacian when 'cbd_km1' is an empty tensor; consider "
                 "forming the weak up component directly using weak_up_laplacian() "
-                "if it is not empty."
+                "if it is not empty.",
+                UserWarning,
             )
+
+        if (self.mass_k.size(0) == 0) or (self.mass_k._nnz() == 0):
+            raise ValueError("'mass_k' cannot be an empty tensor.")
 
         if (self.down_scale <= 0) or (self.up_scale <= 0):
             raise ValueError("'down_scale' and 'up_scale' must be positive floats.")
