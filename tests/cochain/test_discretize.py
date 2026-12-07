@@ -666,7 +666,7 @@ def test_discretize_gradcheck(k, degree, two_tets_mesh, device):
     vert_coords.requires_grad_()
 
     def discretize_fxn(test_vert_coords):
-        mesh = two_tets_mesh.to(device)
+        mesh = two_tets_mesh.to(device=device, dtype=torch.float64)
         mesh.vert_coords = test_vert_coords
 
         de_rham = DeRhamMap(k=k, quad_degree=degree, mesh=mesh)

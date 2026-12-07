@@ -11,6 +11,14 @@ def parse_to(*args, **kwargs):
     # Parse the other arguments using torch's internal module parser
     device, dtype, non_blocking, memory_format = torch._C._nn._parse_to(*args, **kwargs)
 
+    # Resolve an implicit accelerator index (e.g., torch.device("cuda") ->
+    # torch.device("cuda:0")) so direct device equality checks match tensor.device.
+    if device is not None and device.index is None:
+        if device.type == "cuda" and torch.cuda.is_available():
+            device = torch.device("cuda", torch.cuda.current_device())
+        elif device.type == "mps" and torch.backends.mps.is_available():
+            device = torch.device("mps", 0)
+
     return device, dtype, copy_flag, non_blocking, memory_format
 
 

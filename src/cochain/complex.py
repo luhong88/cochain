@@ -127,9 +127,15 @@ class SimplicialMesh:
 
     # TODO: add a check for empty input mesh.
     def __post_init__(self):
+        int_dtype = self.splx[0].dtype
+
         # The list of vertices contains only redundant information, but we
         # materialize it anyways so that simplices[0] gives the list of 0-simplices.
-        verts = torch.arange(self.n_verts, device=self.edges.device).view(-1, 1)
+        verts = torch.arange(
+            self.n_verts,
+            dtype=int_dtype,
+            device=self.edges.device,
+        ).view(-1, 1)
         self.splx = (verts,) + self.splx
 
         # Check for dim consistency in coboundary operators.
@@ -150,7 +156,6 @@ class SimplicialMesh:
         for tensor in self.cbd:
             assert tensor.dtype == self.dtype
 
-        int_dtype = self.splx[0].dtype
         for tensor in self.splx:
             assert tensor.dtype == int_dtype
 
@@ -182,20 +187,18 @@ class SimplicialMesh:
     # TODO: also implement .cuda() and .cpu()
     def to(self, *args, **kwargs) -> "SimplicialMesh":
         """
-        Move and/or casts the tensor-like attributes of the mesh.
+        Move and/or cast the tensor-like attributes of the mesh.
 
         This function accepts the same arguments as `torch.Tensor.to()`.
 
         Notes
         -----
-        Note that device casts apply to all tensors, but dtype casts follows a more
+        Device casts apply to all tensors, whereas dtype casts follow a more
         specific set of rules:
-        * If casting to `int` dtypes, only integer tensors get typecasted. In particular,
-          it is not possible to modify the sparsity pattern indices of a
-          `SparseDecoupledTensor` this way.
-        * If casting to `float` dtypes, only float tensors and the value of the
-          `SparseDecoupledTensor` get typecasted.
-        * Casting to `bool` dtype has no effect.
+
+        * If casting to `float` dtypes, only float tensors and the values of
+          `BaseDecoupledTensor` attributes get typecasted.
+        * Casting to `int` or `bool` dtypes has no effect.
         * Casting to `complex` dtypes is not permitted.
         """
         # Parse input arguments.
@@ -203,12 +206,30 @@ class SimplicialMesh:
             *args, **kwargs
         )
 
-        # Reject complex dtypes.
-        if (input_dtype is not None) and input_dtype.is_complex:
-            raise TypeError(
-                f"Complex dtype '{input_dtype}' is not permitted for float "
-                "tensors in SimplicialMesh."
-            )
+        # Reject complex dtypes; ignore non-float (int, bool, etc.) dtypes.
+        if input_dtype is not None:
+            if input_dtype.is_complex:
+                raise TypeError(
+                    f"Complex dtype '{input_dtype}' is not permitted for float "
+                    "tensors in SimplicialMesh."
+                )
+            if not input_dtype.is_floating_point:
+                input_dtype = None
+
+        # Return self early if no device, dtype, or memory format conversion is
+        # needed and copy=False.
+        device_unchanged = (input_device is None) or (input_device == self.device)
+        dtype_unchanged = (input_dtype is None) or (input_dtype == self.dtype)
+        memory_format_unchanged = (memory_format is None) or (
+            memory_format == torch.preserve_format
+        )
+        if (
+            device_unchanged
+            and dtype_unchanged
+            and memory_format_unchanged
+            and not copy_flag
+        ):
+            return self
 
         # Extract remaining kwargs.
         other_kwargs = {
@@ -219,28 +240,7 @@ class SimplicialMesh:
 
         # Define the type-safe casting function.
         def custom_cast(t: Tensor | BaseDecoupledTensor):
-            # Target the core .values dtype for BaseDecoupledTensors, and standard
-            # .dtype for native tensors.
-            target_dtype = input_dtype
-            if hasattr(t, "values") and not callable(getattr(t, "values")):
-                current_dtype = t.values.dtype
-            else:
-                current_dtype = getattr(t, "dtype", None)
-
-            if (target_dtype is not None) and (current_dtype is not None):
-                is_target_float = target_dtype.is_floating_point
-                is_target_int = (not is_target_float) and (target_dtype != torch.bool)
-
-                is_curent_float = current_dtype.is_floating_point
-                is_current_int = (not is_curent_float) and (current_dtype != torch.bool)
-
-                # Prevent int/bool from being cast to float, and float from being cast to int
-                if is_target_float and not is_curent_float:
-                    target_dtype = None
-                elif is_target_int and not is_current_int:
-                    target_dtype = None
-                elif target_dtype == torch.bool and current_dtype != torch.bool:
-                    target_dtype = None
+            target_dtype = input_dtype if t.dtype.is_floating_point else None
 
             # Build the kwarg dictionary for this specific tensor/operator.
             cast_kwargs = dict(other_kwargs)
@@ -255,14 +255,15 @@ class SimplicialMesh:
         # instance intact.
         new_mesh = copy.copy(self)
 
-        # 2. Apply the custom cast recursively.
-        # This will update the references on new_mesh via setattr, leaving `self` intact.
+        # Apply the custom cast to all tensor-like attributes, updating
+        # references on new_mesh via setattr while leaving `self` intact.
         new_mesh._apply(custom_cast)
 
-        # 3. Handle the coalesced_patterns cache dict.
-        new_mesh._coalesced_patterns = {}
-        for k, v in self._coalesced_patterns.items():
-            new_mesh._coalesced_patterns[k] = v.to(*args, **kwargs)
+        # Handle the coalesced_patterns cache dict.
+        new_mesh._coalesced_patterns = {
+            k: v.to(device=input_device, copy=copy_flag, non_blocking=non_blocking)
+            for k, v in self._coalesced_patterns.items()
+        }
 
         return new_mesh
 
