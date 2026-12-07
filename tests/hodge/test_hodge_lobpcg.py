@@ -2,8 +2,6 @@ import random
 
 import pytest
 import torch
-from jaxtyping import Float
-from torch import Tensor
 
 from cochain.boundary import BoundaryRestrictionCache, BoundarySelection
 from cochain.complex import SimplicialMesh
@@ -13,15 +11,10 @@ from cochain.hodge.eigen import (
     LOBPCGConfig,
     mixed_weak_laplacian_lobpcg,
 )
-from cochain.hodge.laplacians import (
-    MixedWeakLaplacianBlocks,
-    codifferential,
-    weak_down_laplacian,
-    weak_up_laplacian,
-)
-from cochain.metric.tet import tet_hodge_stars, tet_masses
-from cochain.sparse.linalg.eigen import canonicalize_eig_vec_signs
-from cochain.sparse.linalg.solvers import SuperLU
+from cochain.hodge.kernel import check_harmonic_basis
+from cochain.sparse.linalg.eigen import canonicalize_eig_vec_signs, solve_dense_gep
+
+from ._hodge_utils import HodgeOperators
 
 # Since the eigensolver for mixed weak Hodge Laplacians always involve a sparse
 # linear solve, we generally relax the assert_close() tolerance thresholds in
@@ -61,70 +54,9 @@ def asym_sc_mesh() -> SimplicialMesh:
     return mesh
 
 
-def _get_mixed_weak_down_2_laplacian(
-    tet_mesh: SimplicialMesh, down_scale: float = 1.0
-) -> Float[MixedWeakLaplacianBlocks, "tri tri"]:
-    return MixedWeakLaplacianBlocks(
-        cbd_km1=tet_mesh.cbd[1],
-        cbd_k=None,
-        mass_km1=tet_masses.mass_1(tet_mesh),
-        mass_k=tet_masses.mass_2(tet_mesh),
-        mass_kp1=None,
-        down_scale=down_scale,
-    )
-
-
-def _get_mixed_weak_1_laplacian(
-    tet_mesh: SimplicialMesh, down_scale: float = 1.0, up_scale: float = 1.0
-) -> Float[MixedWeakLaplacianBlocks, "edge edge"]:
-    return MixedWeakLaplacianBlocks(
-        cbd_km1=tet_mesh.cbd[0],
-        cbd_k=tet_mesh.cbd[1],
-        mass_km1=tet_masses.mass_0(tet_mesh),
-        mass_k=tet_masses.mass_1(tet_mesh),
-        mass_kp1=tet_masses.mass_2(tet_mesh),
-        down_scale=down_scale,
-        up_scale=up_scale,
-    )
-
-
-def _get_schur_complement_weak_1_laplacian(
-    tet_mesh: SimplicialMesh, down_scale: float = 1.0, up_scale: float = 1.0
-) -> Float[Tensor, "edge edge"]:
-    up_laplacian = weak_up_laplacian(
-        cbd_k=tet_mesh.cbd[1], mass_kp1=tet_masses.mass_2(tet_mesh)
-    ).to_dense()
-
-    mass_km1 = SuperLU(tet_masses.mass_0(tet_mesh), backend="scipy")
-    down_laplacian = weak_down_laplacian(
-        cbd_km1=tet_mesh.cbd[0],
-        mass_k=tet_masses.mass_1(tet_mesh),
-        mass_km1=mass_km1,
-    )
-
-    laplacian = up_scale * up_laplacian + down_scale * down_laplacian
-
-    return laplacian
-
-
-def _dense_gep(
-    a: Float[Tensor, "m m"], m: Float[Tensor, "m m"]
-) -> tuple[Float[Tensor, " k"], Float[Tensor, "m k"]]:
-    # Since torch.linalg.eigh() does not support GEP, need to perform Cholesky
-    # whitening on A.
-    m_cho_inv = torch.linalg.inv(torch.linalg.cholesky(m))
-    a_whitened = m_cho_inv @ a @ m_cho_inv.T
-
-    eig_vals_true, eig_vecs_whitened = torch.linalg.eigh(a_whitened)
-    eig_vecs_true = m_cho_inv.T @ eig_vecs_whitened
-
-    return eig_vals_true, eig_vecs_true
-
-
 def test_v0_shape_validation(asym_sc_mesh, device):
-    mesh = asym_sc_mesh.to(device)
-
-    laplacian = _get_mixed_weak_down_2_laplacian(mesh)
+    ops = HodgeOperators(asym_sc_mesh.to(device))
+    laplacian = ops.weak_down_laplacian(2, down_method="mixed")
     v0 = torch.randn(
         (laplacian.size(-1), 3), dtype=laplacian.dtype, device=laplacian.device
     )
@@ -148,17 +80,19 @@ def test_v0_shape_validation(asym_sc_mesh, device):
 
 @itemize_backends
 def test_full_laplacian_forward(asym_sc_mesh, backend, device):
-    mesh = asym_sc_mesh.to(device, torch.float64)
+    ops = HodgeOperators(asym_sc_mesh.to(device, torch.float64))
 
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    mixed_laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
-    schur_complement = _get_schur_complement_weak_1_laplacian(
-        mesh, down_scale, up_scale
+    mixed_laplacian = ops.weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
+    schur_complement = ops.weak_laplacian(
+        1, laplacian_method="solver", down_scale=down_scale, up_scale=up_scale
     )
 
-    eig_vals_true, eig_vecs_true = _dense_gep(
+    eig_vals_true, eig_vecs_true = solve_dense_gep(
         schur_complement, mixed_laplacian.mass_k.to_dense()
     )
 
@@ -202,20 +136,17 @@ def test_full_laplacian_forward(asym_sc_mesh, backend, device):
 
 
 def test_down_laplacian_forward(asym_sc_mesh, device):
-    mesh = asym_sc_mesh.to(device, torch.float64)
-
+    ops = HodgeOperators(asym_sc_mesh.to(device, torch.float64))
     down_scale = 0.5 + random.random()
 
-    mixed_laplacian = _get_mixed_weak_down_2_laplacian(mesh, down_scale)
-
-    mass_km1 = SuperLU(tet_masses.mass_1(mesh), backend="scipy")
-    schur_complement = down_scale * weak_down_laplacian(
-        cbd_km1=mesh.cbd[1],
-        mass_k=tet_masses.mass_2(mesh),
-        mass_km1=mass_km1,
+    mixed_laplacian = ops.weak_down_laplacian(
+        2, down_method="mixed", down_scale=down_scale
+    )
+    schur_complement = ops.weak_down_laplacian(
+        2, down_method="solver", down_scale=down_scale
     )
 
-    eig_vals_true, eig_vecs_true = _dense_gep(
+    eig_vals_true, eig_vecs_true = solve_dense_gep(
         schur_complement, mixed_laplacian.mass_k.to_dense()
     )
 
@@ -244,17 +175,19 @@ def test_down_laplacian_forward(asym_sc_mesh, device):
 @pytest.mark.gpu_only
 @pytest.mark.requires_nvmath
 def test_full_laplacian_forward_shifted_up_precond(asym_sc_mesh, device):
-    mesh = asym_sc_mesh.to(device, torch.float64)
+    ops = HodgeOperators(asym_sc_mesh.to(device, torch.float64))
 
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    mixed_laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
-    schur_complement = _get_schur_complement_weak_1_laplacian(
-        mesh, down_scale, up_scale
+    mixed_laplacian = ops.weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
+    schur_complement = ops.weak_laplacian(
+        1, laplacian_method="solver", down_scale=down_scale, up_scale=up_scale
     )
 
-    eig_vals_true, eig_vecs_true = _dense_gep(
+    eig_vals_true, eig_vecs_true = solve_dense_gep(
         schur_complement, mixed_laplacian.mass_k.to_dense()
     )
 
@@ -267,7 +200,7 @@ def test_full_laplacian_forward_shifted_up_precond(asym_sc_mesh, device):
         l=l,
         lobpcg_config=LOBPCGConfig(largest=False),
         precond_config=LaplacianLOBPCGPrecondConfig(
-            method="shifted_up", star_k=tet_hodge_stars.star_1(mesh)
+            method="shifted_up", star_k=ops.star(1)
         ),
     )
 
@@ -283,17 +216,19 @@ def test_full_laplacian_forward_shifted_up_precond(asym_sc_mesh, device):
 @pytest.mark.gpu_only
 @pytest.mark.requires_nvmath
 def test_full_laplacian_forward_shifted_lumped_precond(asym_sc_mesh, device):
-    mesh = asym_sc_mesh.to(device, torch.float64)
+    ops = HodgeOperators(asym_sc_mesh.to(device, torch.float64))
 
     down_scale = 0.5 + random.random()
     up_scale = 0.5 + random.random()
 
-    mixed_laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
-    schur_complement = _get_schur_complement_weak_1_laplacian(
-        mesh, down_scale, up_scale
+    mixed_laplacian = ops.weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
+    schur_complement = ops.weak_laplacian(
+        1, laplacian_method="solver", down_scale=down_scale, up_scale=up_scale
     )
 
-    eig_vals_true, eig_vecs_true = _dense_gep(
+    eig_vals_true, eig_vecs_true = solve_dense_gep(
         schur_complement, mixed_laplacian.mass_k.to_dense()
     )
 
@@ -307,8 +242,8 @@ def test_full_laplacian_forward_shifted_lumped_precond(asym_sc_mesh, device):
         lobpcg_config=LOBPCGConfig(largest=False),
         precond_config=LaplacianLOBPCGPrecondConfig(
             method="shifted_lumped",
-            star_km1=tet_hodge_stars.star_0(mesh),
-            star_k=tet_hodge_stars.star_1(mesh),
+            star_km1=ops.star(0),
+            star_k=ops.star(1),
         ),
     )
 
@@ -331,19 +266,13 @@ def test_full_laplacian_eig_vals_backward(asym_sc_mesh, device):
     l = 3
 
     # dense path
-    d_km1 = mesh.cbd[0]
-    d_k = mesh.cbd[1]
-
-    mass_km1 = tet_masses.mass_0(mesh).to_dense()
-    mass_k = tet_masses.mass_1(mesh).to_dense()
-    mass_kp1 = tet_masses.mass_2(mesh).to_dense()
-
-    schur_complement = (
-        down_scale * mass_k @ d_km1 @ torch.linalg.solve(mass_km1, d_km1.T @ mass_k)
-        + up_scale * d_k.T @ mass_kp1 @ d_k
+    ops_dense = HodgeOperators(mesh)
+    schur_complement = ops_dense.weak_laplacian(
+        1, laplacian_method="dense", down_scale=down_scale, up_scale=up_scale
     )
-
-    eig_vals_true_all, eig_vecs_true_all = _dense_gep(schur_complement, mass_k)
+    eig_vals_true_all, eig_vecs_true_all = solve_dense_gep(
+        schur_complement, ops_dense.mass(1).to_dense()
+    )
     eig_vals_true = eig_vals_true_all[:l]
 
     eig_vals_rand = torch.randn_like(eig_vals_true)
@@ -353,12 +282,14 @@ def test_full_laplacian_eig_vals_backward(asym_sc_mesh, device):
 
     # sparse path
     mesh.grad = None
-    mixed_laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
+    mixed_laplacian = HodgeOperators(mesh).weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
 
     # Help the forward pass by using the dense path eigenvectors as initial guess.
     v0 = eig_vecs_true_all[:, : 2 * l].detach().clone()
 
-    eig_vals, eig_vecs = mixed_weak_laplacian_lobpcg(
+    eig_vals, _ = mixed_weak_laplacian_lobpcg(
         mixed_laplacian,
         n=2 * l,
         l=l,
@@ -382,28 +313,23 @@ def test_full_laplacian_eig_vecs_backward(asym_sc_mesh, device):
     l = 3
 
     # dense path
-    d_km1 = mesh.cbd[0]
-    d_k = mesh.cbd[1]
+    ops = HodgeOperators(mesh)
+    d_km1 = ops.cbd(0)
+    d_k = ops.cbd(1)
+    mass_km1_sp = ops.mass(0)
+    mass_k_sp = ops.mass(1)
+    mass_kp1_sp = ops.mass(2)
 
-    mass_km1_sp = tet_masses.mass_0(mesh)
-    mass_km1 = mass_km1_sp.to_dense()
-
-    mass_k_sp = tet_masses.mass_1(mesh)
-    mass_k = mass_k_sp.to_dense()
-
-    mass_kp1_sp = tet_masses.mass_2(mesh)
-    mass_kp1 = mass_kp1_sp.to_dense()
-
-    schur_complement = (
-        down_scale * mass_k @ d_km1 @ torch.linalg.solve(mass_km1, d_km1.T @ mass_k)
-        + up_scale * d_k.T @ mass_kp1 @ d_k
+    schur_complement = ops.weak_laplacian(
+        1, laplacian_method="dense", down_scale=down_scale, up_scale=up_scale
     )
+    mass_k = mass_k_sp.to_dense()
 
     # Treat M_k and S_k as independent leaf tensors.
     schur_complement.requires_grad_()
     mass_k.requires_grad_()
 
-    eig_vals_true_all, eig_vecs_true_all = _dense_gep(schur_complement, mass_k)
+    _, eig_vecs_true_all = solve_dense_gep(schur_complement, mass_k)
     eig_vecs_true = eig_vecs_true_all[:, :l]
 
     eig_vecs_rand = torch.randn_like(eig_vecs_true)
@@ -417,11 +343,7 @@ def test_full_laplacian_eig_vecs_backward(asym_sc_mesh, device):
         proj = eig_vecs_true @ eig_vecs_true.T @ mass_k
         dLdS_trunc = proj @ dLdS @ proj.T
 
-        codiff_k = codifferential(
-            cbd_km1=d_km1,
-            mass_k=mass_k_sp,
-            mass_km1=SuperLU(mass_km1_sp, backend="scipy"),
-        )
+        codiff_k = ops.codifferential(1, codiff_method="solver")
         d_km1_delta_k = d_km1 @ codiff_k
 
         dLdM_kp1_trunc = up_scale * d_k @ dLdS_trunc @ d_k.T
@@ -436,7 +358,9 @@ def test_full_laplacian_eig_vecs_backward(asym_sc_mesh, device):
         dLdM_km1_sp = dLdM_km1_trunc[torch.unbind(mass_km1_sp.pattern.idx_coo, dim=0)]
 
     # sparse path
-    laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
+    laplacian = HodgeOperators(mesh).weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
 
     # Set the mass matrices as the leaf tensors for accumulating grad
     laplacian.mass_km1.requires_grad_()
@@ -445,7 +369,7 @@ def test_full_laplacian_eig_vecs_backward(asym_sc_mesh, device):
 
     # Help the forward pass by using the dense path eigenvectors as initial guess.
     v0 = eig_vecs_true_all[:, : 2 * l].detach().clone()
-    eig_vals, eig_vecs = mixed_weak_laplacian_lobpcg(
+    _, eig_vecs = mixed_weak_laplacian_lobpcg(
         laplacian,
         n=2 * l,
         l=l,
@@ -473,28 +397,23 @@ def test_full_laplacian_combined_backward(asym_sc_mesh, device):
     l = 3
 
     # dense path
-    d_km1 = mesh.cbd[0]
-    d_k = mesh.cbd[1]
+    ops = HodgeOperators(mesh)
+    d_km1 = ops.cbd(0)
+    d_k = ops.cbd(1)
+    mass_km1_sp = ops.mass(0)
+    mass_k_sp = ops.mass(1)
+    mass_kp1_sp = ops.mass(2)
 
-    mass_km1_sp = tet_masses.mass_0(mesh)
-    mass_km1 = mass_km1_sp.to_dense()
-
-    mass_k_sp = tet_masses.mass_1(mesh)
-    mass_k = mass_k_sp.to_dense()
-
-    mass_kp1_sp = tet_masses.mass_2(mesh)
-    mass_kp1 = mass_kp1_sp.to_dense()
-
-    schur_complement = (
-        down_scale * mass_k @ d_km1 @ torch.linalg.solve(mass_km1, d_km1.T @ mass_k)
-        + up_scale * d_k.T @ mass_kp1 @ d_k
+    schur_complement = ops.weak_laplacian(
+        1, laplacian_method="dense", down_scale=down_scale, up_scale=up_scale
     )
+    mass_k = mass_k_sp.to_dense()
 
     # Treat M_k and S_k as independent leaf tensors.
     schur_complement.requires_grad_()
     mass_k.requires_grad_()
 
-    eig_vals_true_all, eig_vecs_true_all = _dense_gep(schur_complement, mass_k)
+    eig_vals_true_all, eig_vecs_true_all = solve_dense_gep(schur_complement, mass_k)
     eig_vals_true = eig_vals_true_all[:l]
     eig_vecs_true = eig_vecs_true_all[:, :l]
 
@@ -513,11 +432,7 @@ def test_full_laplacian_combined_backward(asym_sc_mesh, device):
         proj = eig_vecs_true @ eig_vecs_true.T @ mass_k
         dLdS_trunc = proj @ dLdS @ proj.T
 
-        codiff_k = codifferential(
-            cbd_km1=d_km1,
-            mass_k=mass_k_sp,
-            mass_km1=SuperLU(mass_km1_sp, backend="scipy"),
-        )
+        codiff_k = ops.codifferential(1, codiff_method="solver")
         d_km1_delta_k = d_km1 @ codiff_k
 
         dLdM_kp1_trunc = up_scale * d_k @ dLdS_trunc @ d_k.T
@@ -532,7 +447,9 @@ def test_full_laplacian_combined_backward(asym_sc_mesh, device):
         dLdM_km1_sp = dLdM_km1_trunc[torch.unbind(mass_km1_sp.pattern.idx_coo, dim=0)]
 
     # sparse path
-    laplacian = _get_mixed_weak_1_laplacian(mesh, down_scale, up_scale)
+    laplacian = HodgeOperators(mesh).weak_laplacian(
+        1, laplacian_method="mixed", down_scale=down_scale, up_scale=up_scale
+    )
 
     # Set the mass matrices as the leaf tensors for accumulating grad
     laplacian.mass_km1.requires_grad_()
@@ -568,7 +485,7 @@ def test_lorentzian_regularization_smoke(asym_sc_mesh, device):
     mesh = asym_sc_mesh.to(device, torch.float64)
     mesh.requires_grad_()
 
-    mixed_laplacian = _get_mixed_weak_down_2_laplacian(mesh)
+    mixed_laplacian = HodgeOperators(mesh).weak_down_laplacian(2, down_method="mixed")
 
     l = 3
 
@@ -588,32 +505,22 @@ def test_lorentzian_regularization_smoke(asym_sc_mesh, device):
 
 
 @itemize_backends
-def test_asym_sc_mesh_abs_and_rel_homology_group(asym_sc_mesh, backend, device):
+def test_asym_sc_mesh_abs_and_rel_homology_group(
+    asym_sc_mesh, simple_sc_disjoint_tris_bc: BoundarySelection, backend, device
+):
     mesh = asym_sc_mesh.to(device, torch.float64)
+    full_ops = HodgeOperators(mesh)
 
-    disjoint_tris_mask = torch.zeros_like(mesh.bd_tri_mask, dtype=torch.bool)
-    disjoint_tris_mask[1] = True
-    disjoint_tris_mask[27] = True
-
-    bc_sels = [
-        BoundarySelection.from_absolute_bc(mesh),
-        BoundarySelection.from_relative_bc(mesh),
-        BoundarySelection.from_tangential_bd_mask(mesh, disjoint_tris_mask),
+    bc_cases = [
+        (BoundarySelection.from_absolute_bc(mesh), 0),
+        (BoundarySelection.from_relative_bc(mesh), 0),
+        (simple_sc_disjoint_tris_bc.to(device), 1),
     ]
-    expected_bettis = [0, 0, 1]
 
-    for bc_sel, expected_betti in zip(bc_sels, expected_bettis):
+    for bc_sel, expected_betti in bc_cases:
         bc_cache = BoundaryRestrictionCache.from_mesh(mesh, bc_sel)
-
-        m1 = bc_cache.restrict_op(1, tet_masses.mass_1(mesh))
-
-        mixed_l1 = MixedWeakLaplacianBlocks(
-            cbd_km1=bc_cache.restricted_cbd[0],
-            cbd_k=bc_cache.restricted_cbd[1],
-            mass_km1=bc_cache.restrict_op(0, tet_masses.mass_0(mesh)),
-            mass_k=m1,
-            mass_kp1=bc_cache.restrict_op(2, tet_masses.mass_2(mesh)),
-        )
+        ret_ops = full_ops.restrict(bc_cache)
+        mixed_l1 = ret_ops.weak_laplacian(1, laplacian_method="mixed")
 
         l = 3
         eig_vals, eig_vecs = mixed_weak_laplacian_lobpcg(
@@ -624,36 +531,15 @@ def test_asym_sc_mesh_abs_and_rel_homology_group(asym_sc_mesh, backend, device):
             lobpcg_config=LOBPCGConfig(largest=False),
         )
 
-        # Check that the multiplicity of the zero eigenvalue is correct.
-        zero_mask = torch.isclose(
-            eig_vals,
-            torch.zeros_like(eig_vals),
-            atol=1e-5,
-            rtol=0.0,
+        # Validate the harmonic basis, its orthogonality, and the spectral gap.
+        diagnostics = check_harmonic_basis(
+            betti=expected_betti,
+            eig_vals=eig_vals,
+            eig_vecs=eig_vecs,
+            cbd_km1=ret_ops.cbd(0),
+            cbd_k=ret_ops.cbd(1),
+            mass_k=ret_ops.mass(1),
+            gap_atol=1e-5,
+            on_failure="raise",
         )
-        betti = zero_mask.sum()
-        torch.testing.assert_close(betti, torch.tensor(expected_betti, device=device))
-
-        # Check that the zero eigenvectors are in the correct null spaces.
-        if betti > 0:
-            harmonic_basis = eig_vecs[:, zero_mask]
-
-            d_H = torch.linalg.vector_norm(
-                bc_cache.restricted_cbd[1] @ harmonic_basis, dim=0
-            )
-            torch.testing.assert_close(
-                d_H,
-                torch.zeros_like(d_H),
-                atol=1e-5,
-                rtol=0.0,
-            )
-
-            d_M_H = torch.linalg.vector_norm(
-                bc_cache.restricted_cbd[0].T @ m1 @ harmonic_basis, dim=0
-            )
-            torch.testing.assert_close(
-                d_M_H,
-                torch.zeros_like(d_M_H),
-                atol=1e-5,
-                rtol=0.0,
-            )
+        assert diagnostics.basis.shape == (ret_ops.n_splx(1), expected_betti)

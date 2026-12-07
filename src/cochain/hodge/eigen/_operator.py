@@ -125,7 +125,9 @@ class MixedWeakLaplacianOp(LinearOp):
     def __matmul__(
         self, other: Float[Tensor, " k_splx *ch"]
     ) -> Float[Tensor, " k_splx *ch"]:
-        _, rhs = self.laplacian.get_codiff_system(other)
+        rhs = self.laplacian.build_codiff_rhs(other)
         codiff = self.mass_km1_solver.solve(rhs)
-        prod = self.laplacian.get_forward_pass(x=other, y=codiff)
+        prod = self.laplacian.matvec_with_codiff(
+            primary_cochain=other, aux_cochain=codiff
+        )
         return prod

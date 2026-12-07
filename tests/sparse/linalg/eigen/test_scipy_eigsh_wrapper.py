@@ -9,21 +9,8 @@ from cochain.sparse.linalg.eigen import (
     SciPyEigshConfig,
     canonicalize_eig_vec_signs,
     scipy_eigsh,
+    solve_dense_gep,
 )
-
-
-def dense_gep(
-    a: Float[Tensor, "m m"], m: Float[Tensor, "m m"]
-) -> tuple[Float[Tensor, " k"], Float[Tensor, "m k"]]:
-    # Since torch.linalg.eigh() does not support GEP, need to perform Cholesky
-    # whitening on A.
-    m_cho_inv = torch.linalg.inv(torch.linalg.cholesky(m))
-    a_whitened = m_cho_inv @ a @ m_cho_inv.T
-
-    eig_vals_true, eig_vecs_whitened = torch.linalg.eigh(a_whitened)
-    eig_vecs_true = m_cho_inv.T @ eig_vecs_whitened
-
-    return eig_vals_true, eig_vecs_true
 
 
 def test_lorentzian_regularization_smoke(
@@ -380,7 +367,7 @@ def test_gep_forward(
     a_dense = a.to_dense().to(device)
     m_dense = m.to_dense().to(device)
 
-    eig_vals_true, eig_vecs_true = dense_gep(a_dense, m_dense)
+    eig_vals_true, eig_vecs_true = solve_dense_gep(a_dense, m_dense)
 
     a_sdt = SparseDecoupledTensor.from_tensor(a).to(device)
     m_sdt = SparseDecoupledTensor.from_tensor(m).to(device)
@@ -424,7 +411,7 @@ def test_gep_eig_vals_backward(
     m_dense = m.to_dense().to(device)
     m_dense.requires_grad_()
 
-    eig_vals_true_all, eig_vecs_true_all = dense_gep(a_dense, m_dense)
+    eig_vals_true_all, eig_vecs_true_all = solve_dense_gep(a_dense, m_dense)
     eig_vals_true = eig_vals_true_all[-k:]
 
     a_sdt = SparseDecoupledTensor.from_tensor(a).to(device)
@@ -469,7 +456,7 @@ def test_gep_eig_vecs_backward(
     m_dense = m.to_dense().to(device)
     m_dense.requires_grad_()
 
-    eig_vals_true_all, eig_vecs_true_all = dense_gep(a_dense, m_dense)
+    eig_vals_true_all, eig_vecs_true_all = solve_dense_gep(a_dense, m_dense)
     eig_vecs_true = eig_vecs_true_all[:, -k:]
     subspace_projector = eig_vecs_true @ eig_vecs_true.T @ m_dense
 
@@ -580,7 +567,7 @@ def test_gep_shift_invert_forward(rand_sp_gep_6x6, device):
     a_dense = a.to_dense().to(device)
     m_dense = m.to_dense().to(device)
 
-    eig_vals_true, eig_vecs_true = dense_gep(a_dense, m_dense)
+    eig_vals_true, eig_vecs_true = solve_dense_gep(a_dense, m_dense)
 
     k = 1
     target_eig_val = 18.5
