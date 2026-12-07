@@ -26,6 +26,10 @@ try:
 except ImportError:
     _HAS_NVMATH = False
 
+# Disable implicit FMA fusion in the test environment. This is Triton 3.10's upcoming
+# default and is preferable for gradcheck.
+os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "0")
+
 
 def pytest_addoption(parser):
     """Add a commandline option to specify a global RNG seed."""

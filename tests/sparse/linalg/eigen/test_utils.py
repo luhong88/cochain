@@ -7,6 +7,7 @@ from cochain.sparse.linalg.eigen import (
     grassmann_proj_dists,
     m_orthonormalize,
 )
+from cochain.utils.parsing import check_invariants
 
 
 @pytest.fixture
@@ -32,7 +33,9 @@ def spd_matrix_m(m):
     )
     val = torch.hstack((torch.randn(nnz), m * torch.ones(m))).to(dtype=torch.float64)
 
-    a_coo = torch.sparse_coo_tensor(idx, val, (m, m)).coalesce()
+    a_coo = torch.sparse_coo_tensor(
+        idx, val, (m, m), check_invariants=check_invariants()
+    ).coalesce()
 
     # A @ A^T + eps * I ensures strict positive definiteness.
     m_coo = a_coo @ a_coo.T + 1e-3 * torch.eye(m, dtype=a_coo.dtype).to_sparse_coo()

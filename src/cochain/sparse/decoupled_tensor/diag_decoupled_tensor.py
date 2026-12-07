@@ -10,6 +10,7 @@ from einops import repeat
 from jaxtyping import Bool, Float, Int64
 from torch import Tensor
 
+from ...utils.parsing import check_invariants
 from ._matmul import (
     dense_diag_mm,
     diag_dense_mm,
@@ -498,6 +499,7 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
             self.shape,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         ).coalesce()
 
     def _to_compressed_sparse_tensor(
@@ -543,6 +545,7 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
             self.shape,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         )
 
     def to_sparse_csr(self) -> Float[Tensor, "*b diag diag"]:

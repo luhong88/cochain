@@ -15,7 +15,7 @@ from .sparse.decoupled_tensor import (
 )
 from .topology import coboundaries
 from .utils.faces import GlobalFaces, enumerate_global_faces
-from .utils.parsing import parse_to
+from .utils.parsing import check_invariants, parse_to
 from .utils.search import splx_search
 
 
@@ -593,6 +593,7 @@ class SimplicialMesh:
                 values=torch.empty((0,), dtype=vert_coords.dtype),
                 size=(0, tris.shape[0]),
                 device=cbd_0.device,
+                check_invariants=check_invariants(),
             )
         )
 
@@ -678,7 +679,12 @@ class SimplicialMesh:
 
             # from_tensor() handles the colesce() call.
             sdt = SparseDecoupledTensor.from_tensor(
-                torch.sparse_coo_tensor(indices=indices, values=values, size=size)
+                torch.sparse_coo_tensor(
+                    indices=indices,
+                    values=values,
+                    size=size,
+                    check_invariants=check_invariants(),
+                )
             )
 
             # Co-opt the simplex search function to match the uncoalesced (row, col)

@@ -2,6 +2,7 @@ import torch
 from jaxtyping import Float, Integer
 from torch import Tensor
 
+from ...utils.parsing import check_invariants
 from ._spgemm_plan import SpSpMMPlan
 from .pattern import SparsityPattern
 
@@ -20,6 +21,7 @@ class FixedTopoSpDenseMMAutogradFunction(torch.autograd.Function):
             a_val,
             size=a_pattern.shape,
             device=a_val.device,
+            check_invariants=check_invariants(),
         )
         c_dense = torch.sparse.mm(a_sp, b_dense)
 
@@ -65,6 +67,7 @@ class FixedTopoSpDenseMMAutogradFunction(torch.autograd.Function):
                 a_val[a_pattern.csc_to_coo_map],
                 size=a_pattern.shape[::-1],
                 device=a_val.device,
+                check_invariants=check_invariants(),
             )
             dLdB = torch.sparse.mm(a_sp_T, dLdC)
 
@@ -85,6 +88,7 @@ class FixedTopoDenseSpMMAutogradFunction(torch.autograd.Function):
             a_val[a_pattern.csc_to_coo_map],
             size=a_pattern.shape[::-1],
             device=a_val.device,
+            check_invariants=check_invariants(),
         )
         c_dense = torch.sparse.mm(a_sp_T, b_dense.T).T
 
@@ -132,6 +136,7 @@ class FixedTopoDenseSpMMAutogradFunction(torch.autograd.Function):
                 a_val,
                 size=a_pattern.shape,
                 device=a_val.device,
+                check_invariants=check_invariants(),
             )
             dLdB = torch.sparse.mm(a_sp, dLdC.T).T
 
@@ -225,6 +230,7 @@ class FixedTopoSpMVAutogradFunction(torch.autograd.Function):
             a_val,
             size=a_pattern.shape,
             device=a_val.device,
+            check_invariants=check_invariants(),
         )
         c_dense = torch.mv(a_sp, b_dense)
 
@@ -285,6 +291,7 @@ class FixedTopoSpVMAutogradFunction(torch.autograd.Function):
             a_val[a_pattern.csc_to_coo_map],
             size=a_pattern.shape[::-1],
             device=a_val.device,
+            check_invariants=check_invariants(),
         )
         c_dense = torch.mv(a_sp_T, b_dense)
 

@@ -14,7 +14,7 @@ from torch import Tensor
 from ..boundary.selection import BoundarySelection
 from ..complex import SimplicialMesh
 from ..sparse.decoupled_tensor import SparseDecoupledTensor
-from ..utils.parsing import to_np
+from ..utils.parsing import check_invariants, to_np
 
 # Define negative sentinel values for the pairing map.
 CRITICAL = -1
@@ -795,7 +795,10 @@ def _construct_sdt(
         val_torch = torch.from_numpy(val).to(dtype=float_dtype, device=device)
 
         cbd_coo = torch.sparse_coo_tensor(
-            indices=idx_coo_torch, values=val_torch, size=shape
+            indices=idx_coo_torch,
+            values=val_torch,
+            size=shape,
+            check_invariants=check_invariants(),
         ).coalesce()
 
         # Remove entries that are close to zero due to cancellation of gradient
@@ -805,6 +808,7 @@ def _construct_sdt(
             indices=cbd_coo.indices()[:, nz_mask],
             values=cbd_coo.values()[nz_mask],
             size=shape,
+            check_invariants=check_invariants(),
         ).coalesce()
 
         cbd_sdt = SparseDecoupledTensor.from_tensor(cbd_coo)

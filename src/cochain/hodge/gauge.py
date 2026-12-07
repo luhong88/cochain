@@ -12,6 +12,7 @@ from jaxtyping import Bool, Float
 from torch import Tensor
 
 from ..sparse.decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
+from ..utils.parsing import check_invariants
 from .kernel import HarmonicBasisDiagnostics
 from .laplacians import MixedWeakLaplacianBlocks, _infer_ch_dims
 
@@ -196,6 +197,7 @@ class GaugeFixedSystem:
                 indices=torch.ones_like(m_h).nonzero().T,
                 values=m_h.flatten(),
                 size=m_h.shape,
+                check_invariants=check_invariants(),
                 is_coalesced=True,
             )
             m_h_sdt = SparseDecoupledTensor.from_tensor(m_h_coo)
@@ -354,6 +356,7 @@ class MixedGaugeFixedSystem:
                 indices=torch.ones_like(m_h).nonzero().T,
                 values=m_h.flatten(),
                 size=m_h.shape,
+                check_invariants=check_invariants(),
                 is_coalesced=True,
             )
             m_h_sdt = SparseDecoupledTensor.from_tensor(m_h_coo)

@@ -7,6 +7,7 @@ from torch import Tensor
 
 from ..sparse.decoupled_tensor import SparseDecoupledTensor
 from ..utils.faces import enumerate_local_faces
+from ..utils.parsing import check_invariants
 from ..utils.perm_parity import compute_lex_rel_orient
 
 
@@ -87,6 +88,7 @@ def cbd_from_tri_mesh(
         indices=d0_idx,
         values=d0_val,
         size=(n_edges, n_verts),
+        check_invariants=check_invariants(),
     ).coalesce()
 
     # Generate the 1-coboundary operator.
@@ -119,6 +121,7 @@ def cbd_from_tri_mesh(
         indices=d1_idx,
         values=d1_val,
         size=(n_tris, n_edges),
+        check_invariants=check_invariants(),
     ).coalesce()
 
     return (
@@ -215,7 +218,10 @@ def cbd_from_tet_mesh(
     ).flatten()
 
     cbd_2 = torch.sparse_coo_tensor(
-        indices=d2_idx, values=d2_val, size=(n_tets, n_tris)
+        indices=d2_idx,
+        values=d2_val,
+        size=(n_tets, n_tris),
+        check_invariants=check_invariants(),
     ).coalesce()
 
     # Generate the 1- and 0-coboundary operators. This can be done via

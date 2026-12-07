@@ -9,6 +9,7 @@ from cochain.sparse.decoupled_tensor import (
     SparseDecoupledTensor,
     SparsityPattern,
 )
+from cochain.utils.parsing import check_invariants
 
 
 @pytest.fixture(
@@ -885,6 +886,7 @@ def test_pack_block_diag_with_dense_dim(device):
             indices=torch.randint(0, 4, (2, 5)),
             values=torch.randn(5, 2),
             size=(4, 4, 2),
+            check_invariants=check_invariants(),
         ).coalesce()
     ).to(device)
 
@@ -893,6 +895,7 @@ def test_pack_block_diag_with_dense_dim(device):
             indices=torch.randint(0, 3, (2, 3)),
             values=torch.randn(3, 2),
             size=(3, 3, 2),
+            check_invariants=check_invariants(),
         ).coalesce()
     ).to(device)
 
@@ -957,6 +960,7 @@ def test_bmat_with_dense_dim(device):
             indices=torch.randint(0, 4, (2, 5)),
             values=torch.randn(5, 2),
             size=(4, 4, 2),
+            check_invariants=check_invariants(),
         ).coalesce()
     ).to(device)
 
@@ -965,6 +969,7 @@ def test_bmat_with_dense_dim(device):
             indices=torch.randint(0, 3, (2, 3)),
             values=torch.randn(3, 2),
             size=(3, 3, 2),
+            check_invariants=check_invariants(),
         ).coalesce()
     ).to(device)
 
@@ -1165,6 +1170,7 @@ def test_constrain_exceptions(device):
             indices=torch.tensor([[0, 1, 2, 3], [0, 1, 2, 2]], device=device),
             values=torch.randn(4, device=device),
             size=torch.Size([4, 4]),
+            check_invariants=check_invariants(),
         )
 
         a_sdt = SparseDecoupledTensor.from_tensor(a_dense)
