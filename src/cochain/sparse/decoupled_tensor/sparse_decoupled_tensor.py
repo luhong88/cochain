@@ -9,7 +9,7 @@ import torch
 from jaxtyping import Bool, Float, Integer
 from torch import Tensor
 
-from ...utils.parsing import dtype_allclose
+from ...utils.parsing import check_invariants, dtype_allclose
 from ._matmul import dense_sp_mm, sp_dense_mm, sp_mv, sp_sp_mm, sp_vm
 from ._spgemm_plan import (
     SpSpMMPlan,
@@ -656,6 +656,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
                 size=out_shape,
                 dtype=self.dtype,
                 device=self.device,
+                check_invariants=check_invariants(),
                 is_coalesced=True,
             )
 
@@ -785,7 +786,12 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
 
         # from_tensor() handles coalesce.
         return SparseDecoupledTensor.from_tensor(
-            torch.sparse_coo_tensor(all_idx, all_val, size=coo_tensors[0].size())
+            torch.sparse_coo_tensor(
+                all_idx,
+                all_val,
+                size=coo_tensors[0].size(),
+                check_invariants=check_invariants(),
+            )
         )
 
     def __mul__(self, other) -> SparseDecoupledTensor:
@@ -996,6 +1002,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             self.shape,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         ).coalesce()
 
     def to_sparse_csr(self) -> Float[Tensor, "r c *d"] | Float[Tensor, "b r c *d"]:
@@ -1023,6 +1030,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             self.shape,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         )
 
     def _prepare_sparse_csc_components(self):
@@ -1073,6 +1081,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             shape_trans,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         )
 
     def to_sparse_csc(self) -> Float[Tensor, "r c *d"] | Float[Tensor, "b r c *d"]:
@@ -1091,4 +1100,5 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             self.shape,
             dtype=self.dtype,
             device=self.device,
+            check_invariants=check_invariants(),
         )

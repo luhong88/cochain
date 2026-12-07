@@ -6,6 +6,8 @@ import torch
 from jaxtyping import Float
 from torch import Tensor
 
+from cochain.utils.parsing import check_invariants
+
 
 def givens_rotation_matrix(
     i: int, j: int, theta: float, n: int
@@ -35,6 +37,7 @@ def givens_rotation_matrix(
         indices=torch.hstack((idx_coo_diag, idx_coo_off_diag)),
         values=torch.hstack((val_diag, val_off_diag)),
         size=(n, n),
+        check_invariants=check_invariants(),
     ).coalesce()
 
     return mat
@@ -56,6 +59,7 @@ def rand_sp_sym_matrix(lambdas: Float[Tensor, " n"], k: int) -> Float[Tensor, "n
         indices=torch.tile(torch.arange(n), (2, 1)),
         values=lambdas.to(dtype=torch.float64),
         size=(n, n),
+        check_invariants=check_invariants(),
     )
 
     for _ in range(k):
@@ -97,6 +101,7 @@ def rand_sym_gep_matrices(
         indices=torch.tile(torch.arange(n), (2, 1)),
         values=lambdas.to(dtype=torch.float64),
         size=(n, n),
+        check_invariants=check_invariants(),
     ).coalesce()
 
     # Construct the stencil matrix.
@@ -113,7 +118,9 @@ def rand_sym_gep_matrices(
         )
     )
 
-    stencil = torch.sparse_coo_tensor(idx, val, (n, n)).coalesce()
+    stencil = torch.sparse_coo_tensor(
+        idx, val, (n, n), check_invariants=check_invariants()
+    ).coalesce()
 
     # Construct A, B, such that they satisfy the GEP with the given eigenvalues.
     b = stencil.T @ stencil

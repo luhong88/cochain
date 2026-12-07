@@ -10,7 +10,7 @@ import torch
 from jaxtyping import Float, Int64, Integer
 from torch import Tensor
 
-from ...utils.parsing import to_np
+from ...utils.parsing import check_invariants, to_np
 from ...utils.stream import cupy_in_torch_stream
 from .pattern import SparsityPattern
 
@@ -716,8 +716,20 @@ def discover_matmul_pattern(
             a_val_dummy = torch.ones_like(a_idx_col, dtype=torch.float32)
             b_val_dummy = torch.ones_like(b_idx_col, dtype=torch.float32)
 
-            a_csr = torch.sparse_csr_tensor(a_idx_crow, a_idx_col, a_val_dummy, a_shape)
-            b_csr = torch.sparse_csr_tensor(b_idx_crow, b_idx_col, b_val_dummy, b_shape)
+            a_csr = torch.sparse_csr_tensor(
+                a_idx_crow,
+                a_idx_col,
+                a_val_dummy,
+                a_shape,
+                check_invariants=check_invariants(),
+            )
+            b_csr = torch.sparse_csr_tensor(
+                b_idx_crow,
+                b_idx_col,
+                b_val_dummy,
+                b_shape,
+                check_invariants=check_invariants(),
+            )
 
             # _coalesced_(False) forces the is_coalesced flag to False so that
             # calling coalesce() actually triggers an index sorting.

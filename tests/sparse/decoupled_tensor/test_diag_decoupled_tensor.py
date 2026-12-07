@@ -6,6 +6,7 @@ from cochain.sparse.decoupled_tensor import (
     SparseDecoupledTensor,
     SparsityPattern,
 )
+from cochain.utils.parsing import check_invariants
 
 
 @pytest.fixture
@@ -28,6 +29,7 @@ def test_post_init_exceptions(device):
             indices=torch.tensor([[0, 1], [0, 1]]),
             values=torch.tensor([1.0, 2.0]),
             size=(2, 2),
+            check_invariants=check_invariants(),
         )
         DiagDecoupledTensor(sp_tensor)
 

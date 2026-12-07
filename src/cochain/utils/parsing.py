@@ -137,3 +137,13 @@ def dtype_allclose(actual, expected, **kwargs) -> bool:
         return True
     except AssertionError:
         return False
+
+
+def check_invariants() -> bool:
+    """
+    Return whether PyTorch sparse tensor invariant checks are currently enabled.
+
+    Passing this value explicitly to PyTorch sparse tensor constructors avoids
+    the "implicitly disabled" UserWarning introduced in PyTorch 2.15.
+    """
+    return torch.sparse.check_sparse_tensor_invariants.is_enabled()

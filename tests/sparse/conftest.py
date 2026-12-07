@@ -3,6 +3,8 @@ import torch
 from jaxtyping import Float
 from torch import Tensor
 
+from cochain.utils.parsing import check_invariants
+
 
 @pytest.fixture
 def a() -> Float[Tensor, "4 4"]:
@@ -17,7 +19,9 @@ def a() -> Float[Tensor, "4 4"]:
         dtype=torch.float32
     )
 
-    tensor = torch.sparse_coo_tensor(idx, val, (n_row, n_row)).coalesce()
+    tensor = torch.sparse_coo_tensor(
+        idx, val, (n_row, n_row), check_invariants=check_invariants()
+    ).coalesce()
 
     return tensor
 
@@ -55,7 +59,9 @@ def b() -> Float[Tensor, "4 5"]:
         dtype=torch.float32
     )
 
-    tensor = torch.sparse_coo_tensor(idx, val, (n_row, n_col)).coalesce()
+    tensor = torch.sparse_coo_tensor(
+        idx, val, (n_row, n_col), check_invariants=check_invariants()
+    ).coalesce()
 
     return tensor
 
@@ -97,7 +103,11 @@ def a_with_batch() -> Float[Tensor, "2 4 4"]:
             dtype=torch.float32
         )
 
-        tensor_list.append(torch.sparse_coo_tensor(idx, val, (n_row, n_row)))
+        tensor_list.append(
+            torch.sparse_coo_tensor(
+                idx, val, (n_row, n_row), check_invariants=check_invariants()
+            )
+        )
 
     tensor = torch.stack(tensor_list).to_sparse_coo().coalesce()
 
@@ -154,7 +164,11 @@ def a_sym_with_batch() -> Float[Tensor, "2 4 4"]:
             dtype=torch.float32
         )
 
-        tensor_list.append(torch.sparse_coo_tensor(idx, val, (n_row, n_row)))
+        tensor_list.append(
+            torch.sparse_coo_tensor(
+                idx, val, (n_row, n_row), check_invariants=check_invariants()
+            )
+        )
 
     tensor = torch.stack(tensor_list).to_sparse_coo().coalesce()
 
@@ -197,7 +211,9 @@ def a_with_dense() -> Float[Tensor, "4 4 3"]:
         (torch.randn(nnz, n_dense), n_row * torch.ones(n_row, n_dense))
     ).to(dtype=torch.float32)
 
-    tensor = torch.sparse_coo_tensor(idx, val, (n_row, n_row, n_dense)).coalesce()
+    tensor = torch.sparse_coo_tensor(
+        idx, val, (n_row, n_row, n_dense), check_invariants=check_invariants()
+    ).coalesce()
 
     return tensor
 
@@ -240,7 +256,11 @@ def a_with_batch_dense() -> Float[Tensor, "2 4 4 3"]:
             (torch.randn(nnz, n_dense), n_row * torch.ones(n_row, n_dense))
         ).to(dtype=torch.float32)
 
-        tensor_list.append(torch.sparse_coo_tensor(idx, val, (n_row, n_row, n_dense)))
+        tensor_list.append(
+            torch.sparse_coo_tensor(
+                idx, val, (n_row, n_row, n_dense), check_invariants=check_invariants()
+            )
+        )
 
     tensor = torch.stack(tensor_list).to_sparse_coo().coalesce()
 
