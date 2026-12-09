@@ -38,7 +38,7 @@ class FixedTopoSpDenseMMAutogradFunction(torch.autograd.Function):
         ctx.a_pattern = a_pattern
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdC: Float[Tensor, "i k"]
     ) -> tuple[Float[Tensor, " nz"] | None, None, Float[Tensor, "j k"] | None]:
         a_val, b_dense = ctx.saved_tensors
@@ -105,7 +105,7 @@ class FixedTopoDenseSpMMAutogradFunction(torch.autograd.Function):
         ctx.a_pattern = a_pattern
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdC: Float[Tensor, "i k"]
     ) -> tuple[Float[Tensor, " nz"] | None, None, Float[Tensor, "i j"] | None]:
         a_val, b_dense = ctx.saved_tensors
@@ -169,7 +169,7 @@ class FixedTopoSpSpMMAutogradFunction(torch.autograd.Function):
         ctx.plan = plan
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx,
         dLdC_val: Float[Tensor, " c_nz"],
     ) -> tuple[Float[Tensor, " a_nz"] | None, Float[Tensor, " b_nz"] | None, None]:
@@ -198,6 +198,7 @@ class FixedTopoSpSpMMAutogradFunction(torch.autograd.Function):
         # A, will need to be discarded).
 
         if needs_dLdA:
+            assert plan.bwd_plan_A is not None
             dLdA_val = a_val.new_zeros(plan.bwd_plan_A.a_nnz)
             dLdA_val.scatter_add_(
                 dim=0,
@@ -206,6 +207,7 @@ class FixedTopoSpSpMMAutogradFunction(torch.autograd.Function):
             )
 
         if needs_dLdB:
+            assert plan.bwd_plan_B is not None
             dLdB_val = b_val.new_zeros(plan.bwd_plan_B.b_nnz)
             dLdB_val.scatter_add_(
                 dim=0,
@@ -247,7 +249,7 @@ class FixedTopoSpMVAutogradFunction(torch.autograd.Function):
         ctx.a_pattern = a_pattern
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdc: Float[Tensor, " i"]
     ) -> tuple[Float[Tensor, " nz"] | None, None, Float[Tensor, " j"] | None]:
         a_val, b_dense = ctx.saved_tensors
@@ -308,7 +310,7 @@ class FixedTopoSpVMAutogradFunction(torch.autograd.Function):
         ctx.a_pattern = a_pattern
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdc: Float[Tensor, " j"]
     ) -> tuple[Float[Tensor, " nz"] | None, None, Float[Tensor, " i"] | None]:
         a_val, b_dense = ctx.saved_tensors

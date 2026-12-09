@@ -70,12 +70,14 @@ def detect_mesh_boundaries(
 
     is_top_level = True
     # Go through the coboundary operators in reverse order.
-    for cbd in cbd_ops:
+    for cbd_k in cbd_ops:
         # This branch is only active for the 2-coboundary operator of a tri mesh.
-        if cbd._nnz() == 0:
+        if cbd_k._nnz() == 0:
             # On a tri mesh, the tris are top-level and cannot be boundaries.
-            n_faces = cbd.size(-1)
-            face_is_boundary = torch.zeros(n_faces, dtype=torch.bool, device=cbd.device)
+            n_faces = cbd_k.size(-1)
+            face_is_boundary = torch.zeros(
+                n_faces, dtype=torch.bool, device=cbd_k.device
+            )
             bd_masks.append(face_is_boundary)
 
         else:
@@ -88,14 +90,16 @@ def detect_mesh_boundaries(
                     # summing over the rows of the absolute values of the coboundary
                     # operator, which counts the number of cofaces.
                     face_relation_count = (
-                        cbd.to_sparse_coo().abs().sum(dim=0).to_dense()
+                        cbd_k.to_sparse_coo().abs().sum(dim=0).to_dense()
                     )
                     face_is_boundary = torch.isclose(
                         face_relation_count, torch.ones_like(face_relation_count)
                     )
                     bd_masks.append(face_is_boundary)
                 else:
-                    bd_masks.append(bd_mask_km1.to(dtype=torch.bool, device=cbd.device))
+                    bd_masks.append(
+                        bd_mask_km1.to(dtype=torch.bool, device=cbd_k.device)
+                    )
 
                 is_top_level = False
 
@@ -105,7 +109,7 @@ def detect_mesh_boundaries(
                 # counts, for each k-simplex, how many boundary (k+1)-simplices
                 # it shares a face relation with.
                 boundary_face_relation_count = (
-                    bd_masks[-1].to(dtype=cbd.dtype) @ cbd.abs()
+                    bd_masks[-1].to(dtype=cbd_k.dtype) @ cbd_k.abs()
                 )
                 face_is_boundary = ~torch.isclose(
                     boundary_face_relation_count,
@@ -115,4 +119,4 @@ def detect_mesh_boundaries(
 
     bd_masks.reverse()
 
-    return tuple(bd_masks)
+    return tuple(bd_masks)  # ty: ignore[invalid-explicit-return]

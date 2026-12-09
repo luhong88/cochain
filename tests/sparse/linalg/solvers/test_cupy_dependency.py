@@ -17,7 +17,7 @@ def test_cupy_import_error(a, device, monkeypatch):
         x_true = torch.randn(n_dim).to(device)
         b = a_dense @ x_true
 
-        x = splu_wrapper.splu(a_sdt, b, backend="cupy")
+        splu_wrapper.splu(a_sdt, b, backend="cupy")
 
     with pytest.raises(ImportError):
         a_sdt = SparseDecoupledTensor.from_tensor(a).to(device)
@@ -30,4 +30,4 @@ def test_cupy_import_error(a, device, monkeypatch):
 
         solver = splu_wrapper.SuperLU(a_sdt, backend="cupy")
 
-        x = solver(b, trans="N")
+        solver(b, trans="N")

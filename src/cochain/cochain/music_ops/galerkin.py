@@ -11,6 +11,7 @@ from ...metric.tet import _tet_geometry, tet_hodge_stars, tet_masses
 from ...metric.tri import _tri_geometry, tri_hodge_stars, tri_masses
 from ...sparse.decoupled_tensor import (
     BaseDecoupledTensor,
+    DiagDecoupledTensor,
     SparseDecoupledTensor,
 )
 from ...sparse.linalg.solvers import InvSparseOperator
@@ -468,6 +469,10 @@ def galerkin_sharp(
     """
     match mode:
         case "element":
+            if not isinstance(mass_vec, DiagDecoupledTensor):
+                raise TypeError(
+                    "'mass_vec' must be a DiagDecoupledTensor when mode='element'."
+                )
             return _galerkin_element.element_based_galerkin_sharp(
                 cochain_1, mass_vec, mass_mixed
             )

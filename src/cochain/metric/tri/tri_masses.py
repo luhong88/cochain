@@ -6,7 +6,7 @@ from jaxtyping import Float
 from torch import Tensor
 
 from ...complex import SimplicialMesh
-from ...sparse.decoupled_tensor import SparseDecoupledTensor
+from ...sparse.decoupled_tensor import DiagDecoupledTensor, SparseDecoupledTensor
 from ...utils.faces import enumerate_local_faces
 from ._tri_geometry import (
     compute_bc_grad_dots,
@@ -196,7 +196,7 @@ def mass_1(tri_mesh: SimplicialMesh) -> Float[SparseDecoupledTensor, "edge edge"
     return mass
 
 
-def mass_2(tri_mesh: SimplicialMesh) -> Float[SparseDecoupledTensor, "tri tri"]:
+def mass_2(tri_mesh: SimplicialMesh) -> Float[DiagDecoupledTensor, "tri tri"]:
     r"""
     Compute the consistent mass matrix for discrete 2-forms.
 

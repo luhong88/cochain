@@ -188,7 +188,8 @@ def compute_triple_prod_tensor(
 
     einsum_str = _get_triple_prod_einsum_str(k, l)
 
-    return einsum(
+    # einops.einsum stubs only define overloads up to 4 tensors.
+    return einsum(  # ty: ignore[no-matching-overload]
         k_form_router,
         l_form_router,
         m_form_router,

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 __all__ = ["DiagDecoupledTensor"]
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
+from typing import overload
 
 import torch
 from einops import repeat
@@ -182,8 +183,8 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
                 submat_idx_coo = torch.vstack((idx_coo_row_submat, idx_coo_col_submat))
 
             # Determine the size of the submatrix.
-            r_submat_size = row_mask.sum().item()
-            c_submat_size = col_mask.sum().item()
+            r_submat_size = int(row_mask.sum().item())
+            c_submat_size = int(col_mask.sum().item())
 
             if self.n_batch_dim > 0:
                 submat_shape = torch.Size([self.size(0), r_submat_size, c_submat_size])
@@ -197,13 +198,31 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
 
             return SubmatResult(sdt, plan)
 
+    @overload
+    def submatrix(
+        self,
+        row_mask: Bool[Tensor, " diag"],
+        col_mask: None = None,
+        *,
+        submat_plan: None = None,
+    ) -> SubmatResult[DiagDecoupledTensor]: ...
+
+    @overload
     def submatrix(
         self,
         row_mask: Bool[Tensor, " diag"] | None = None,
         col_mask: Bool[Tensor, " diag"] | None = None,
         *,
         submat_plan: SubmatPlan | None = None,
-    ) -> SubmatResult:
+    ) -> SubmatResult[BaseDecoupledTensor]: ...
+
+    def submatrix(
+        self,
+        row_mask: Bool[Tensor, " diag"] | None = None,
+        col_mask: Bool[Tensor, " diag"] | None = None,
+        *,
+        submat_plan: SubmatPlan | None = None,
+    ) -> SubmatResult[BaseDecoupledTensor]:
         """
         Extract a submatrix using row and col masks or a SubMatPlan.
 
@@ -330,6 +349,18 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
         else:
             return NotImplemented
 
+    @overload
+    def __matmul__(self, other: DiagDecoupledTensor) -> DiagDecoupledTensor: ...
+
+    @overload
+    def __matmul__(self, other: SparseDecoupledTensor) -> SparseDecoupledTensor: ...
+
+    @overload
+    def __matmul__(self, other: BaseDecoupledTensor) -> BaseDecoupledTensor: ...
+
+    @overload
+    def __matmul__(self, other: Tensor) -> Tensor: ...
+
     def __matmul__(self, other):
         """Implement self @ other."""
         validate_matmul_args(self, other)
@@ -352,6 +383,12 @@ class DiagDecoupledTensor(BaseDecoupledTensor):
 
             case _:
                 return NotImplemented
+
+    @overload
+    def __rmatmul__(self, other: SparseDecoupledTensor) -> SparseDecoupledTensor: ...
+
+    @overload
+    def __rmatmul__(self, other: Tensor) -> Tensor: ...
 
     def __rmatmul__(self, other):
         """Implement other @ self."""

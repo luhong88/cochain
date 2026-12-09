@@ -62,7 +62,7 @@ def cbd_from_tri_mesh(
         dim=0, return_inverse=True
     )
 
-    n_verts = torch.max(tris).item() + 1
+    n_verts = int(torch.max(tris).item()) + 1
     n_edges = unique_canon_edges.size(0)
     n_tris = tris.size(0)
 

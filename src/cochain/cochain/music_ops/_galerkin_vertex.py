@@ -204,7 +204,7 @@ def vertex_based_consistent_vector_mass_matrix(
         operator="vertex_based_consistent_vector_mass_matrix",
         indices=m_v_idx,
         values=m_v_val,
-        size=[n_coords * s for s in mass_0.shape],
+        size=[n_coords * s for s in mass_0.shape],  # ty: ignore[invalid-argument-type]
     )
 
     return m_v

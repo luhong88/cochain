@@ -85,7 +85,9 @@ def compute_whitney_router(
     # W_ij = λ_i dλ_j - λ_j dλ_i.
 
     # Enumerate all the 1-faces: 01, 02, 12.
-    faces = enumerate_local_faces(splx_dim, form_deg, device="cpu").tolist()
+    faces = enumerate_local_faces(
+        splx_dim, form_deg, device=torch.device("cpu")
+    ).tolist()
 
     # The router has shape (3, 3, 3), because there are three 1-faces, 3 vertices/
     # barycentric weights (λ), and three barycentric differentials (dλ).

@@ -6,9 +6,10 @@ __all__ = [
 ]
 import math
 import warnings
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any, Collection
+from typing import Any, overload
 
 import torch
 from jaxtyping import Float
@@ -33,12 +34,12 @@ def _infer_ch_dims(tensors: Collection[Tensor | None]) -> tuple[int, ...]:
 
 
 def _inv_mass_matmul(
-    rhs: Tensor | BaseDecoupledTensor,
+    rhs: SparseDecoupledTensor,
     *,
     mass: Tensor | BaseDecoupledTensor | InvSparseOperator | None = None,
     inv_mass: Tensor | BaseDecoupledTensor | None = None,
     solver_kwargs: dict[str, Any] | None = None,
-) -> Tensor | BaseDecoupledTensor:
+) -> Tensor | SparseDecoupledTensor:
     """
     Compute a matmul with an inverse mass matrix as the left operand.
 
@@ -67,6 +68,7 @@ def _inv_mass_matmul(
         return mass(rhs.to_dense(), **solver_kwargs)
 
     else:
+        assert mass is not None
         if solver_kwargs:
             raise ValueError(
                 "'solver_kwargs' is only valid when 'mass' is an InvSparseOperator."
@@ -230,6 +232,12 @@ class MixedWeakLaplacianBlocks:
         """
         return self.mass_k.shape
 
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
+
     def size(self, dim: int | None = None) -> int | torch.Size:
         """
         Get the size of the weak k-Laplacian.
@@ -263,7 +271,7 @@ class MixedWeakLaplacianBlocks:
 
     @cached_property
     def block_11(self) -> Float[SparseDecoupledTensor, " k_splx k_splx"] | None:
-        if self.down_only:
+        if (self.cbd_k is None) or (self.mass_kp1 is None):
             return None
         else:
             return self.up_scale * (self.cbd_k.T @ self.mass_kp1 @ self.cbd_k)
@@ -402,7 +410,7 @@ class MixedWeakLaplacianBlocks:
         b : [k_splx, *ch]
             The vector $b$ in $S_k x = b$.
         """
-        if self.down_only:
+        if self.block_11 is None:
             return self.down_scale * (
                 self._unscaled_block_10 @ aux_cochain
             )  # mass_k @ cbd_km1 @ y
@@ -413,6 +421,46 @@ class MixedWeakLaplacianBlocks:
                 * (self._unscaled_block_10 @ aux_cochain)  # mass_k @ cbd_km1 @ y
                 + self.block_11 @ primary_cochain  # cbd_k.T @ mass_kp1 @ cbd_k @ x
             )
+
+
+@overload
+def codifferential(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: None = None,
+    inv_mass_km1: Float[BaseDecoupledTensor, "km1_splx km1_splx"],
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[SparseDecoupledTensor, "km1_splx k_splx"]: ...
+
+
+@overload
+def codifferential(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: Float[
+        Tensor | BaseDecoupledTensor | InvSparseOperator, "km1_splx km1_splx"
+    ]
+    | None = None,
+    inv_mass_km1: Float[Tensor, "km1_splx km1_splx"] | None = None,
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[Tensor, "km1_splx k_splx"]: ...
+
+
+@overload
+def codifferential(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: Float[
+        Tensor | BaseDecoupledTensor | InvSparseOperator, "km1_splx km1_splx"
+    ]
+    | None = None,
+    inv_mass_km1: Float[BaseDecoupledTensor | Tensor, "km1_splx km1_splx"]
+    | None = None,
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[SparseDecoupledTensor | Tensor, "km1_splx k_splx"]: ...
 
 
 def codifferential(
@@ -526,6 +574,46 @@ def weak_up_laplacian(
     use the `SparseDecoupledTensor.assemble()` method if both components are sparse.
     """
     return cbd_k.T @ mass_kp1 @ cbd_k
+
+
+@overload
+def weak_down_laplacian(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: None = None,
+    inv_mass_km1: Float[BaseDecoupledTensor, "km1_splx km1_splx"],
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[SparseDecoupledTensor, "k_splx k_splx"]: ...
+
+
+@overload
+def weak_down_laplacian(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: Float[
+        Tensor | BaseDecoupledTensor | InvSparseOperator, "km1_splx km1_splx"
+    ]
+    | None = None,
+    inv_mass_km1: Float[Tensor, "km1_splx km1_splx"] | None = None,
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[Tensor, "k_splx k_splx"]: ...
+
+
+@overload
+def weak_down_laplacian(
+    cbd_km1: Float[SparseDecoupledTensor, "k_splx km1_splx"],
+    mass_k: Float[BaseDecoupledTensor, "k_splx k_splx"],
+    *,
+    mass_km1: Float[
+        Tensor | BaseDecoupledTensor | InvSparseOperator, "km1_splx km1_splx"
+    ]
+    | None = None,
+    inv_mass_km1: Float[BaseDecoupledTensor | Tensor, "km1_splx km1_splx"]
+    | None = None,
+    solver_kwargs: dict[str, Any] | None = None,
+) -> Float[SparseDecoupledTensor | Tensor, "k_splx k_splx"]: ...
 
 
 def weak_down_laplacian(

@@ -199,7 +199,8 @@ def compute_3_form_triple_prod_tensor(
     # into two products: one that depends only on the tet dimension, and one that
     # does not depend on the tet dimension, and piece them together afterwards.
     tet_prod = splx_size * form3_norm2
-    face_prod = einsum(
+    # einops.einsum stubs only define overloads up to 4 tensors.
+    face_prod = einsum(  # ty: ignore[no-matching-overload]
         k_form_router,
         l_form_router,
         m_form_router,

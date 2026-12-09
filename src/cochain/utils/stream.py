@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-from typing import Iterator
+from collections.abc import Generator
 
 import torch
 
@@ -27,7 +27,7 @@ if _HAS_CUPY:
             return (0, self.stream.cuda_stream)
 
     @contextlib.contextmanager
-    def cupy_in_torch_stream() -> Iterator[None]:
+    def cupy_in_torch_stream() -> Generator[None]:
         """Synchronize CuPy operations with the current PyTorch CUDA stream."""
         torch_stream = torch.cuda.current_stream()
 
@@ -50,5 +50,5 @@ if _HAS_CUPY:
 else:
 
     @contextlib.contextmanager
-    def cupy_in_torch_stream() -> Iterator[None]:
+    def cupy_in_torch_stream() -> Generator[None]:
         yield

@@ -49,9 +49,9 @@ class SpSpMMFwdPlan:
 
     @property
     def c_shape(self) -> torch.Size:
-        return self.c_pattern.shape
+        return torch.Size(self.c_pattern.shape)
 
-    def to(self, *args, **kwargs) -> "SpSpMMFwdPlan":
+    def to(self, *args, **kwargs) -> SpSpMMFwdPlan:
         return SpSpMMFwdPlan(
             self.c_pattern.to(*args, **kwargs),
             self.c_idx.to(*args, **kwargs),
@@ -67,7 +67,7 @@ class SpSpMMBwdPlanA:
     dLdC_idx: Int64[Tensor, " c_idx"]
     b_idx: Int64[Tensor, " b_idx"]
 
-    def to(self, *args, **kwargs) -> "SpSpMMBwdPlanA":
+    def to(self, *args, **kwargs) -> SpSpMMBwdPlanA:
         return SpSpMMBwdPlanA(
             self.a_nnz,
             self.dLdA_idx.to(*args, **kwargs),
@@ -83,7 +83,7 @@ class SpSpMMBwdPlanB:
     dLdC_idx: Int64[Tensor, " c_idx"]
     a_idx: Int64[Tensor, " a_idx"]
 
-    def to(self, *args, **kwargs) -> "SpSpMMBwdPlanB":
+    def to(self, *args, **kwargs) -> SpSpMMBwdPlanB:
         return SpSpMMBwdPlanB(
             self.b_nnz,
             self.dLdB_idx.to(*args, **kwargs),
@@ -98,7 +98,7 @@ class SpSpMMPlan:
     bwd_plan_A: SpSpMMBwdPlanA | None
     bwd_plan_B: SpSpMMBwdPlanB | None
 
-    def to(self, *args, **kwargs) -> "SpSpMMPlan":
+    def to(self, *args, **kwargs) -> SpSpMMPlan:
         return SpSpMMPlan(
             self.fwd_plan.to(*args, **kwargs),
             self.bwd_plan_A.to(*args, **kwargs) if self.bwd_plan_A else None,

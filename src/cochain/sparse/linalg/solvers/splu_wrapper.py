@@ -119,6 +119,9 @@ class _SuperLUSparseSolver(BaseSparseSolver):
         trans: Literal["N", "T"] = "N",
     ) -> Float[Tensor, " c *ch_flat"]:
         """Solve a sparse linear system with the given RHS vector using `SuperLU`."""
+        if self.solver is None:
+            raise RuntimeError("Solver has been freed.")
+
         match self.backend:
             case "cupy":
                 # Force CuPy to use the current Pytorch stream.

@@ -60,8 +60,8 @@ class PolyscopeViewer:
         self.mesh = mesh
         self._tri_edge_perm_map = to_np(self._compute_ps_edge_map(dim=2))
 
-        default_kwargs = {"edge_width": 1.0}
-        updated_mesh_kwargs = ChainMap(kwargs, default_kwargs)
+        default_kwargs: dict[str, Any] = {"edge_width": 1.0}
+        updated_mesh_kwargs: dict[str, Any] = dict(ChainMap(kwargs, default_kwargs))
 
         match self.mesh.dim:
             case 2:
@@ -160,7 +160,7 @@ class PolyscopeViewer:
         )
 
     @torch.no_grad()
-    def _compute_ps_edge_map(self, dim: int) -> Integer[np.ndarray, " edge"]:
+    def _compute_ps_edge_map(self, dim: int) -> Integer[Tensor, " edge"]:
         """
         Compute the Polyscope edge permutation map.
 
@@ -226,7 +226,7 @@ class PolyscopeViewer:
 
         return ps_perm
 
-    def _register_1_skeleton(self):
+    def _register_1_skeleton(self) -> ps.CurveNetwork:
         if self.ps_skel_1 is None:
             self.ps_skel_1 = ps.register_curve_network(
                 name=f"{self.name}_skel_1",
@@ -234,8 +234,9 @@ class PolyscopeViewer:
                 edges=to_np(self.mesh.edges),
                 radius=0.0,
             )
+        return self.ps_skel_1
 
-    def _register_2_skeleton(self):
+    def _register_2_skeleton(self) -> ps.SurfaceMesh:
         # Note that the 2-skeleton is disabled by default to avoid obscuring
         # the visualization of the tet mesh.
         if self.ps_skel_2 is None:
@@ -247,6 +248,7 @@ class PolyscopeViewer:
                 edge_width=0.0,
             )
             self.ps_skel_2.set_edge_permutation(perm=self._tri_edge_perm_map)
+        return self.ps_skel_2
 
     def _add_scalar_quantity(
         self,
@@ -262,8 +264,8 @@ class PolyscopeViewer:
                 )
 
             case (1, 3):
-                self._register_2_skeleton()
-                self.ps_skel_2.add_scalar_quantity(
+                ps_skel_2 = self._register_2_skeleton()
+                ps_skel_2.add_scalar_quantity(
                     name, values, defined_on="edges", **scalar_kwargs
                 )
             case (1, 2):
@@ -272,8 +274,8 @@ class PolyscopeViewer:
                 )
 
             case (2, 3):
-                self._register_2_skeleton()
-                self.ps_skel_2.add_scalar_quantity(
+                ps_skel_2 = self._register_2_skeleton()
+                ps_skel_2.add_scalar_quantity(
                     name, values, defined_on="faces", **scalar_kwargs
                 )
             case (2, 2):
@@ -304,14 +306,14 @@ class PolyscopeViewer:
                 )
 
             case (1, _):
-                self._register_1_skeleton()
-                self.ps_skel_1.add_vector_quantity(
+                ps_skel_1 = self._register_1_skeleton()
+                ps_skel_1.add_vector_quantity(
                     name, values, defined_on="edges", **vector_kwargs
                 )
 
             case (2, 3):
-                self._register_2_skeleton()
-                self.ps_skel_2.add_vector_quantity(
+                ps_skel_2 = self._register_2_skeleton()
+                ps_skel_2.add_vector_quantity(
                     name, values, defined_on="faces", **vector_kwargs
                 )
             case (2, 2):

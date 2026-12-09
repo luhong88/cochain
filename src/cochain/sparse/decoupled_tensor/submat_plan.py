@@ -56,6 +56,6 @@ class SubmatPlan:
         )
 
 
-class SubmatResult(NamedTuple):
-    tensor: BaseDecoupledTensor
+class SubmatResult[T: BaseDecoupledTensor](NamedTuple):
+    tensor: T
     plan: SubmatPlan

@@ -10,7 +10,7 @@ from cochain.complex import SimplicialMesh
 from cochain.datasets import synthetic_tet_meshes, synthetic_tri_meshes
 
 try:
-    import cupy
+    import cupy  # noqa: F401
 
     _HAS_CUPY = True
 
@@ -19,7 +19,7 @@ except ImportError:
 
 
 try:
-    import nvmath.sparse.advanced
+    import nvmath.sparse.advanced  # noqa: F401
 
     _HAS_NVMATH = True
 

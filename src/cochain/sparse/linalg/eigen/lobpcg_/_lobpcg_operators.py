@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import overload
 
 import torch
 from jaxtyping import Float
@@ -34,9 +35,23 @@ class LinearOp(ABC):
         The shape of the linear operator.
     """
 
-    dtype: torch.dtype
-    device: torch.device
-    shape: torch.Size
+    @property
+    @abstractmethod
+    def dtype(self) -> torch.dtype: ...
+
+    @property
+    @abstractmethod
+    def device(self) -> torch.device: ...
+
+    @property
+    @abstractmethod
+    def shape(self) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
 
     def size(self, dim: int | None = None) -> int | torch.Size:
         """Return the shape of the sparse matrix."""

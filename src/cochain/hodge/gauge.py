@@ -120,7 +120,7 @@ def _check_primary_load_compatibility(
     return compatibility
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class GaugeFixedSystem:
     r"""
     Construct a KKT gauge-fixed linear system for a symmetric positive semidefinite operator.
@@ -141,13 +141,22 @@ class GaugeFixedSystem:
 
     op: Float[SparseDecoupledTensor, "k_splx k_splx"]
     mass: Float[BaseDecoupledTensor, "k_splx k_splx"]
-    kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics
+    kernel: Float[Tensor, "k_splx b_k"]
 
-    def __post_init__(self):
-        if isinstance(self.kernel, HarmonicBasisDiagnostics):
-            object.__setattr__(self, "kernel", self.kernel.basis.detach())
-        else:
-            object.__setattr__(self, "kernel", self.kernel.detach())
+    def __init__(
+        self,
+        op: Float[SparseDecoupledTensor, "k_splx k_splx"],
+        mass: Float[BaseDecoupledTensor, "k_splx k_splx"],
+        kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics,
+    ):
+        kernel_tensor = (
+            kernel.basis.detach()
+            if isinstance(kernel, HarmonicBasisDiagnostics)
+            else kernel.detach()
+        )
+        object.__setattr__(self, "op", op)
+        object.__setattr__(self, "mass", mass)
+        object.__setattr__(self, "kernel", kernel_tensor)
 
         if (self.kernel.ndim != 2) or (self.kernel.size(0) != self.op.size(0)):
             raise ValueError("Inconsistent 'kernel' shape.")
@@ -294,7 +303,7 @@ class GaugeFixedSystem:
         return sol[:n_k_splx], sol[n_k_splx:]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class MixedGaugeFixedSystem:
     r"""
     Construct a KKT gauge-fixed mixed system for a `MixedWeakLaplacianBlocks` object.
@@ -310,13 +319,20 @@ class MixedGaugeFixedSystem:
     """
 
     mixed_blocks: Float[MixedWeakLaplacianBlocks, "k_splx k_splx"]
-    kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics
+    kernel: Float[Tensor, "k_splx b_k"]
 
-    def __post_init__(self):
-        if isinstance(self.kernel, HarmonicBasisDiagnostics):
-            object.__setattr__(self, "kernel", self.kernel.basis.detach())
-        else:
-            object.__setattr__(self, "kernel", self.kernel.detach())
+    def __init__(
+        self,
+        mixed_blocks: Float[MixedWeakLaplacianBlocks, "k_splx k_splx"],
+        kernel: Float[Tensor, "k_splx b_k"] | HarmonicBasisDiagnostics,
+    ):
+        kernel_tensor = (
+            kernel.basis.detach()
+            if isinstance(kernel, HarmonicBasisDiagnostics)
+            else kernel.detach()
+        )
+        object.__setattr__(self, "mixed_blocks", mixed_blocks)
+        object.__setattr__(self, "kernel", kernel_tensor)
 
         if (self.kernel.ndim != 2) or (
             self.kernel.size(0) != self.mixed_blocks.size(0)

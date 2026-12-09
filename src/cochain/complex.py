@@ -1,8 +1,8 @@
 import copy
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Any
+from typing import Any, Self
 
 import torch
 from jaxtyping import Bool, Float, Int64, Integer
@@ -118,12 +118,13 @@ class SimplicialMesh:
         Float[SparseDecoupledTensor, "tri edge"],
         Float[SparseDecoupledTensor, "tet tri"],
     ]
-    splx: tuple[
-        Integer[Tensor, "edge 2"],
-        Integer[Tensor, "tri 3"],
-        Integer[Tensor, "tet 4"],
-    ]
-    vert_coords: Float[Tensor, "vert coord=3"] | None
+    splx: tuple[Integer[Tensor, "splx vert"], ...]
+    vert_coords: Float[Tensor, "vert coord=3"]
+    # A cache of sparsity patterns for computing/coalescing sparse operators
+    # whose sparsity pattern is dictated by mesh topology.
+    _coalesced_patterns: dict[str, SparsityPattern] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     # TODO: add a check for empty input mesh.
     def __post_init__(self):
@@ -159,10 +160,6 @@ class SimplicialMesh:
         for tensor in self.splx:
             assert tensor.dtype == int_dtype
 
-        # A cache of sparsity patterns for computing/coalescing sparse operators
-        # whose sparsity pattern is dictated by mesh topology.
-        self._coalesced_patterns: dict[str, SparsityPattern] = {}
-
     def _apply(self, func):
         """Apply a function (recursively) to all tensor-like attributes."""
         for key, value in self.__dict__.items():
@@ -185,7 +182,7 @@ class SimplicialMesh:
         return self
 
     # TODO: also implement .cuda() and .cpu()
-    def to(self, *args, **kwargs) -> "SimplicialMesh":
+    def to(self, *args, **kwargs) -> Self:
         """
         Move and/or cast the tensor-like attributes of the mesh.
 
@@ -267,7 +264,7 @@ class SimplicialMesh:
 
         return new_mesh
 
-    def clone(self) -> "SimplicialMesh":
+    def clone(self) -> Self:
         """Return a copy of the mesh, cloning only float dtype tensors."""
         new_mesh = copy.copy(self)
 
@@ -285,7 +282,7 @@ class SimplicialMesh:
         new_mesh._apply(_clone_floats)
         return new_mesh
 
-    def detach(self) -> "SimplicialMesh":
+    def detach(self) -> Self:
         """Return a copy of the mesh with detached float dtype tensors."""
         new_mesh = copy.copy(self)
 
@@ -518,7 +515,11 @@ class SimplicialMesh:
         """A tuple of the first three dual coboundary operators for the mesh."""
         # the k-th coboundary operator d_k* on the dual complex is given by
         # (-1)^k * d_{n-k-1}.T, where n is the dimension of the simplicial complex.
-        return tuple(self.cbd[self.dim - k - 1].T * ((-1.0) ** k) for k in range(3))
+        return (
+            self.cbd[self.dim - 1].T * 1.0,
+            self.cbd[self.dim - 2].T * (-1.0),
+            self.cbd[self.dim - 3].T * 1.0,
+        )
 
     @cached_property
     def bd_mask(
@@ -706,6 +707,7 @@ class SimplicialMesh:
             return sdt
 
         else:
+            assert pattern._coalesce_idx_map is not None
             coalesced_values = values.new_zeros(pattern._nnz())
             coalesced_values.scatter_add_(
                 dim=0, index=pattern._coalesce_idx_map, src=values
@@ -810,9 +812,9 @@ def collate_fn(mesh_batch: Sequence[SimplicialMesh]) -> MeshBatch:
     vert_coords_batch = torch.vstack([sc.vert_coords for sc in mesh_batch])
 
     return MeshBatch(
-        cbd=tuple(cbd_batch),
+        cbd=tuple(cbd_batch),  # ty: ignore[invalid-argument-type]
         splx=tuple(splx_batch),
         vert_coords=vert_coords_batch,
         n_meshs=len(mesh_batch),
-        ptrs=tuple(ptrs),
+        ptrs=tuple(ptrs),  # ty: ignore[invalid-argument-type]
     )

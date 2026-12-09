@@ -18,7 +18,7 @@ def test_nvmath_import_error(a, device, monkeypatch):
         x_true = torch.randn(n_dim).to(device)
         b = a_dense @ x_true
 
-        x = nvmath_wrapper.nvmath_direct_solver(a_sdt, b, sparse_system_type="general")
+        nvmath_wrapper.nvmath_direct_solver(a_sdt, b, sparse_system_type="general")
 
     with pytest.raises(ImportError):
         a_sdt = SparseDecoupledTensor.from_tensor(a).to(device)
@@ -30,4 +30,4 @@ def test_nvmath_import_error(a, device, monkeypatch):
         solver = nvmath_wrapper.NVMathDirectSolver(
             a_sdt, b, sparse_system_type="general"
         )
-        x = solver(b, trans="N")
+        solver(b, trans="N")
