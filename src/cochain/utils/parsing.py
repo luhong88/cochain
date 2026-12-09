@@ -1,4 +1,3 @@
-import numpy as np
 import numpy.typing as npt
 import torch
 from torch import Tensor
@@ -25,18 +24,16 @@ def parse_to(*args, **kwargs):
 def to_np(
     tensor: Tensor,
     *,
-    dtype: np.dtype | None = None,
+    dtype: npt.DTypeLike | None = None,
     contiguous: bool = False,
 ) -> npt.NDArray:
-    match (dtype, contiguous):
-        case (None, False):
-            return tensor.detach().cpu().numpy()
-        case (None, True):
-            return tensor.detach().contiguous().cpu().numpy()
-        case (dtype, False):
-            return tensor.detach().cpu().numpy().astype(dtype)
-        case (dtype, True):
-            return tensor.detach().contiguous().cpu().numpy().astype(dtype)
+    arr = tensor.detach()
+    if contiguous:
+        arr = arr.contiguous()
+    arr_np = arr.cpu().numpy()
+    if dtype is not None:
+        arr_np = arr_np.astype(dtype)
+    return arr_np
 
 
 def to_col_major(tensor: Tensor, *, batch_first: bool = False) -> Tensor:

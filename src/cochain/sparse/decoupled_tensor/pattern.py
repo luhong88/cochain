@@ -3,13 +3,16 @@ from __future__ import annotations
 __all__ = ["BlockDiagConfig", "SparsityPattern"]
 
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence, overload
 
 import torch
 from jaxtyping import Bool, Int64, Integer
 from torch import Tensor
+
+if TYPE_CHECKING:
+    from ._spgemm_plan import SpSpMMPlan
 
 from ...utils.parsing import parse_to
 from ._index import (
@@ -50,7 +53,7 @@ def _lexsort(keys: Sequence[Tensor]) -> Tensor:
     return idx
 
 
-def _validate_coo_idx_shape(coo_idx: Int64[Tensor, "sp nz"], shape: torch.Size):
+def _validate_coo_idx_shape(coo_idx: Int64[Tensor, "sp nz"], shape: tuple[int, ...]):
     """
     Validate the shape of a COO index.
 
@@ -284,7 +287,21 @@ class SparsityPattern:
     # See SimplicialMesh._sparse_coalesced_matrix() for an explanation of the
     # _coalesce_idx_map attribute. Among all methods of `SparsityPattern` that
     # returns a `SparsityPattern`, only to() will preserve this attribute.
-    _coalesce_idx_map: Integer[Tensor, " nz"] | None = None
+    _coalesce_idx_map: Integer[Tensor, " nz"] | None = field(
+        default=None, repr=False, compare=False
+    )
+    _spsp_matmul_plans: weakref.WeakKeyDictionary[SparsityPattern, SpSpMMPlan] = field(
+        default_factory=weakref.WeakKeyDictionary,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    _ref_to_canon_pattern: weakref.ReferenceType[SparsityPattern] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    _ref_to_trans_pattern: SparsityPattern | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     @property
     def idx_coo(self) -> Int64[Tensor, "sp nz"]:
@@ -320,13 +337,6 @@ class SparsityPattern:
 
         # Coerse shape dtype.
         object.__setattr__(self, "shape", torch.Size(self.shape))
-
-        # Weakref cache for masked sparse-sparse matmul planning.
-        object.__setattr__(self, "_spsp_matmul_plans", weakref.WeakKeyDictionary())
-
-        # References for transposed patterns.
-        object.__setattr__(self, "_ref_to_canon_pattern", None)
-        object.__setattr__(self, "_ref_to_trans_pattern", None)
 
     @cached_property
     def _is_int32_safe(self) -> bool:
@@ -411,14 +421,20 @@ class SparsityPattern:
         # Determine the concatenated SparsityPattern shape.
         if rep_pattern.n_batch_dim > 0:
             pattern_shape_concat = torch.Size(
-                [rep_pattern.size(0), r_sizes_cum[-1], c_sizes_cum[-1]]
+                [
+                    rep_pattern.size(0),
+                    int(r_sizes_cum[-1].item()),
+                    int(c_sizes_cum[-1].item()),
+                ]
             )
         else:
-            pattern_shape_concat = torch.Size([r_sizes_cum[-1], c_sizes_cum[-1]])
+            pattern_shape_concat = torch.Size(
+                [int(r_sizes_cum[-1].item()), int(c_sizes_cum[-1].item())]
+            )
 
         # Record block diag construction information for disassembly
         # block_ptr = torch.repeat_interleave(torch.arange(len(sp_ops)), nnz_concat)
-        pattern_shapes = [pattern.shape for pattern in block_patterns]
+        pattern_shapes = [torch.Size(pattern.shape) for pattern in block_patterns]
         config = BlockDiagConfig(batch_perm, nnzs, pattern_shapes)
 
         # Construct concatenated SparsityPattern.
@@ -590,8 +606,8 @@ class SparsityPattern:
         coalesce_perm = _lexsort(keys)
 
         # Determine the concatenated SparsityPattern shape.
-        n_row = r_sizes_clamped.sum().item()
-        n_col = c_sizes_clamped.sum().item()
+        n_row = int(r_sizes_clamped.sum().item())
+        n_col = int(c_sizes_clamped.sum().item())
         if rep_pattern.n_batch_dim > 0:
             pattern_shape_concat = torch.Size([rep_pattern.size(0), n_row, n_col])
         else:
@@ -627,8 +643,8 @@ class SparsityPattern:
         idx_coo_submat_mask = r_idx_submat_mask & c_idx_submat_mask
 
         # Determine the size of the submatrix.
-        r_submat_size = row_mask.sum().item()
-        c_submat_size = col_mask.sum().item()
+        r_submat_size = int(row_mask.sum().item())
+        c_submat_size = int(col_mask.sum().item())
 
         if self.n_batch_dim > 0:
             submat_shape = torch.Size([self.size(0), r_submat_size, c_submat_size])
@@ -680,8 +696,8 @@ class SparsityPattern:
                         torch.Size(
                             [
                                 block_shape_original[0],
-                                block_r_idx_mask.sum().item(),
-                                block_c_idx_mask.sum().item(),
+                                int(block_r_idx_mask.sum().item()),
+                                int(block_c_idx_mask.sum().item()),
                             ]
                         )
                     )
@@ -689,8 +705,8 @@ class SparsityPattern:
                     submat_pattern_sizes.append(
                         torch.Size(
                             [
-                                block_r_idx_mask.sum().item(),
-                                block_c_idx_mask.sum().item(),
+                                int(block_r_idx_mask.sum().item()),
+                                int(block_c_idx_mask.sum().item()),
                             ]
                         )
                     )
@@ -707,7 +723,7 @@ class SparsityPattern:
             )
             # Sum the per-block idx_coo_submat_mask to get per-block nnzs.
             submat_block_nnzs = [
-                mask.sum().item() for mask in idx_coo_submat_block_masks
+                int(mask.sum().item()) for mask in idx_coo_submat_block_masks
             ]
 
             # Update batch_perm.
@@ -754,10 +770,16 @@ class SparsityPattern:
 
         return idx_coo_submat_mask, submat_pattern
 
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
+
     def size(self, dim: int | None = None) -> int | torch.Size:
         """Return the shape of the sparse tensor."""
         if dim is None:
-            return self.shape
+            return torch.Size(self.shape)
         else:
             return self.shape[dim]
 
@@ -871,7 +893,7 @@ class SparsityPattern:
                 object.__setattr__(canon_pattern, "_ref_to_trans_pattern", self)
                 return canon_pattern
             else:
-                return self._ref_to_canon_pattern()
+                return canon_pattern
 
     @property
     def dtype(self) -> torch.dtype:

@@ -4,7 +4,7 @@ __all__ = ["CuPyEigshConfig", "cupy_eigsh"]
 
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Literal
+from typing import Literal, Self
 
 import torch
 from jaxtyping import Float, Integer
@@ -28,7 +28,7 @@ except ImportError:
     _HAS_CUPY = False
 
 try:
-    import nvmath.sparse.advanced
+    import nvmath.sparse.advanced  # noqa: F401
 
     _HAS_NVMATH = True
 
@@ -86,7 +86,7 @@ class CuPyEigshConfig:
                             v0_list.append(v0)
                 self.v0 = v0_list
 
-    def expand(self, n: int) -> list[CuPyEigshConfig]:
+    def expand(self, n: int) -> list[Self]:
         """
         Duplicate self for batched processing.
 
@@ -103,7 +103,7 @@ class CuPyEigshConfig:
             of arrays, then each duplicate is assigned one element from `v0`.
         """
         if isinstance(self.v0, list):
-            config_list = [replace(self, v0=v0) for v0 in self.v0]
+            config_list: list[Self] = [replace(self, v0=v0) for v0 in self.v0]
             if len(config_list) != n:
                 raise ValueError("Inconsistent v0 specification.")
         else:
@@ -172,7 +172,7 @@ class CuPyEigshAutogradFunction(torch.autograd.Function):
         ctx.eps = eps
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdl: Float[Tensor, " k"], dLdv: Float[Tensor, "c k"] | None
     ) -> tuple[
         Float[Tensor, " nz"] | None,

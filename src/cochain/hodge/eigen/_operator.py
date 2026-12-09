@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any, Literal
+from typing import Any, Literal, overload
 
 import torch
 from jaxtyping import Float
@@ -118,6 +118,12 @@ class MixedWeakLaplacianOp(LinearOp):
     @property
     def shape(self) -> torch.Size:
         return self.laplacian.shape
+
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
 
     def size(self, dim: int | None = None) -> int | torch.Size:
         return self.laplacian.size(dim)

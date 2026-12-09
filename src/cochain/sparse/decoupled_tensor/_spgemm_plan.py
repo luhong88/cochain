@@ -49,7 +49,7 @@ class SpSpMMFwdPlan:
 
     @property
     def c_shape(self) -> torch.Size:
-        return self.c_pattern.shape
+        return torch.Size(self.c_pattern.shape)
 
     def to(self, *args, **kwargs) -> "SpSpMMFwdPlan":
         return SpSpMMFwdPlan(

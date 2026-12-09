@@ -4,7 +4,7 @@ __all__ = ["SciPyEigshConfig", "scipy_eigsh"]
 
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Literal
+from typing import Literal, Self
 
 import numpy as np
 import scipy.sparse
@@ -79,7 +79,7 @@ class SciPyEigshConfig:
                             v0_list.append(v0)
                 self.v0 = v0_list
 
-    def expand(self, n: int) -> list[SciPyEigshConfig]:
+    def expand(self, n: int) -> list[Self]:
         """
         Duplicate self for batched processing.
 
@@ -96,7 +96,7 @@ class SciPyEigshConfig:
             of arrays, then each duplicate is assigned one element from `v0`.
         """
         if isinstance(self.v0, list):
-            config_list = [replace(self, v0=v0) for v0 in self.v0]
+            config_list: list[Self] = [replace(self, v0=v0) for v0 in self.v0]
             if len(config_list) != n:
                 raise ValueError("Inconsistent v0 specification.")
         else:
@@ -160,7 +160,7 @@ class SciPyEigshStandardAutogradFunction(torch.autograd.Function):
         ctx.eps = eps
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdl: Float[Tensor, " k"], dLdv: Float[Tensor, "c k"] | None
     ) -> tuple[
         Float[Tensor, " nz"] | None,
@@ -239,7 +239,7 @@ class SciPyEigshGEPAutogradFunction(torch.autograd.Function):
         ctx.eps = eps
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdl: Float[Tensor, " k"], dLdv: Float[Tensor, "c k"] | None
     ) -> tuple[
         Float[Tensor, " A_nz"] | None,
@@ -396,32 +396,32 @@ def scipy_eigsh(
     While the latter approach typically lead to faster convergence, it has higher
     memory requirement due to the need to factorize the matrix.
     """
-    if isinstance(m, DiagDecoupledTensor):
-        if block_diag_batch:
-            raise TypeError(
-                "'m' cannot be a DiagDecoupledTensor when 'block_diag_batch' is True."
-            )
-        else:
-            m = m.to_sdt()
+    if isinstance(m, DiagDecoupledTensor) and block_diag_batch:
+        raise TypeError(
+            "'m' cannot be a DiagDecoupledTensor when 'block_diag_batch' is True."
+        )
+    m_sdt = m.to_sdt() if m is not None else None
 
     # Eigenvectors are required for backward().
     compute_eig_vecs = return_eigenvectors
     if a.requires_grad:
         compute_eig_vecs = True
-    if (m is not None) and m.requires_grad:
+    if (m_sdt is not None) and m_sdt.requires_grad:
         compute_eig_vecs = True
 
     if config is None:
         config = SciPyEigshConfig()
 
     if eps == "auto":
-        eps = compute_lorentzian_eps_via_norm(a, m)
+        eps = compute_lorentzian_eps_via_norm(a, m_sdt)
 
     if block_diag_batch:
-        eig_vals, eig_vecs = _scipy_eigsh_batch(a, m, k, eps, compute_eig_vecs, config)
+        eig_vals, eig_vecs = _scipy_eigsh_batch(
+            a, m_sdt, k, eps, compute_eig_vecs, config
+        )
     else:
         eig_vals, eig_vecs = _scipy_eigsh_no_batch(
-            a, m, k, eps, compute_eig_vecs, config
+            a, m_sdt, k, eps, compute_eig_vecs, config
         )
 
     if return_eigenvectors:

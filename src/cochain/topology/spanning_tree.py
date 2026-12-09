@@ -192,11 +192,11 @@ def compute_tree_mask(
     match cotree_mask, bc_sel:
         case None, None:
             exclusion_mask = None
-        case _, None:
+        case Tensor(), None:
             exclusion_mask = cotree_mask
-        case None, _:
+        case None, BoundarySelection():
             exclusion_mask = bc_sel.constrained_mask[1]
-        case _, _:
+        case Tensor(), BoundarySelection():
             exclusion_mask = cotree_mask | bc_sel.constrained_mask[1]
 
     # Compute the vertex adjacency matrix from the (topological) 0-Laplacian

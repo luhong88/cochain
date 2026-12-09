@@ -11,7 +11,7 @@ import torch
 from jaxtyping import Float
 from torch import Tensor
 
-from ....decoupled_tensor import SparseDecoupledTensor
+from ....decoupled_tensor import BaseDecoupledTensor, SparseDecoupledTensor
 from ...solvers import DirectSolverConfig
 from ..base.utils import (
     _m_normalize,
@@ -57,7 +57,7 @@ def _m_orthogonalize_safe(
 def _orthonormalize_search_directions(
     new_dir: Float[Tensor, "m k"],
     x_current: Float[Tensor, "m n"],
-    m_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
+    m_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
     rtol: float | None = None,
 ) -> Float[Tensor, "m l"]:
     """M-orthonormalize new search directions against a fixed Ritz block X."""
@@ -66,10 +66,10 @@ def _orthonormalize_search_directions(
     x_double = x_current.to(torch.float64)
     new_dir_double = new_dir.to(torch.float64)
 
-    if getattr(m_op, "dtype", torch.float64) == torch.float64:
-        m_double = m_op
+    if isinstance(m_op, BaseDecoupledTensor) and m_op.dtype != torch.float64:
+        m_double: BaseDecoupledTensor | IdOp = m_op.to(torch.float64)
     else:
-        m_double = m_op.to(torch.float64)
+        m_double = m_op
 
     empty = x_current.new_empty((x_current.size(0), 0))
 
@@ -91,7 +91,10 @@ def _orthonormalize_search_directions(
 
     # M-normalize the search direction column vectors to produce the matrix D;
     # exactly-zero (soft-locked) columns are removed.
-    d, _, _, _ = _m_normalize(new_dir_double, m_double)
+    d, _, _, _ = _m_normalize(
+        new_dir_double,
+        m_double,  # ty: ignore[invalid-argument-type]
+    )
     if d.size(1) == 0:
         return empty
 
@@ -109,7 +112,7 @@ def _orthonormalize_search_directions(
     # the column vectors. Note that, since the columns of D were first normalized
     # before the perpendicular projection, dropping columns with norm < rtol effectively
     # drops columns that are substantially contained in span(X).
-    d, _, col_norms, _ = _m_normalize(d, m_double)
+    d, _, col_norms, _ = _m_normalize(d, m_double)  # ty: ignore[invalid-argument-type]
     d = d[:, col_norms > rtol]
 
     # Ensure that the columns of D form a set of M-orthonormal vectors. This
@@ -119,7 +122,7 @@ def _orthonormalize_search_directions(
     # be equal to I; therefore, it is more important for this function to ensure
     # the M-orthogonality between span(D) and span(X) (i.e., linear independent
     # of the search directions) than the M-orthonormality of the columns of D itself.
-    d, _ = _m_orthonormalize_one_iter(d, m_double)
+    d, _ = _m_orthonormalize_one_iter(d, m_double)  # ty: ignore[invalid-argument-type]
     # If D has more columns than needed (unlikely, since m >> n typically), then
     # only pick enough columns to fill the complement_rank. We would prefer to
     # pick orthonormalized column vectors corresponding to the largest eigenvalues
@@ -129,16 +132,16 @@ def _orthonormalize_search_directions(
     if d.size(1) > complement_rank:
         d = d[:, -complement_rank:]
     d = _m_orthogonalize_safe(x_double, d, mx, l)
-    d, _ = _m_orthonormalize_one_iter(d, m_double)
+    d, _ = _m_orthonormalize_one_iter(d, m_double)  # ty: ignore[invalid-argument-type]
 
     return d.to(x_dtype)
 
 
 def _lobpcg_one_iter(
     t_op: SparseDecoupledTensorLike,
-    m_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
-    m_double: Float[SparseDecoupledTensor, "m m"] | IdOp,
-    s_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
+    m_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
+    m_double: Float[BaseDecoupledTensor, "m m"] | IdOp,
+    s_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
     res: Float[Tensor, "m n"],
     res_norm: Float[Tensor, " n"],
     x_current: Float[Tensor, "m n"],
@@ -271,9 +274,9 @@ def _lobpcg_one_iter(
 
 def _lobpcg_loop(
     t_op: SparseDecoupledTensorLike,
-    b_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
-    m_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
-    s_op: Float[SparseDecoupledTensor, "m m"] | IdOp,
+    b_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
+    m_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
+    s_op: Float[BaseDecoupledTensor, "m m"] | IdOp,
     x_0: Float[Tensor, "m n"],
     precond: LOBPCGPreconditioner,
     largest: bool,
@@ -287,13 +290,17 @@ def _lobpcg_loop(
 ) -> tuple[Float[Tensor, " n"], Float[Tensor, "m n"]]:
     # If m_op is not in double precision, create a double copy for numerical
     # routines that demand double precision to avoid repeated dtype casting.
-    if getattr(m_op, "dtype", torch.float64) == torch.float64:
-        m_double = m_op
+    if isinstance(m_op, BaseDecoupledTensor) and m_op.dtype != torch.float64:
+        m_double: BaseDecoupledTensor | IdOp = m_op.to(torch.float64)
     else:
-        m_double = m_op.to(torch.float64)
+        m_double = m_op
 
     x_current = m_orthonormalize(
-        x_0, m_double, n_min=x_0.size(-1), generator=generator, max_iter=3
+        x_0,
+        m_double,  # ty: ignore[invalid-argument-type]
+        n_min=x_0.size(-1),
+        generator=generator,
+        max_iter=3,
     )
 
     tx_current = t_op @ x_current
@@ -399,6 +406,7 @@ def _lobpcg_loop(
             tol_current = tol * (abs_floor + rel_criterion)
 
         elif sigma is None:
+            assert m_norm is not None
             tol_current = tol * (a_norm + m_norm * lambda_current.abs()) * x_norm
 
         else:
@@ -445,53 +453,68 @@ def _lobpcg_loop(
 def _dispatch_ops(
     n: int,
     a_op: SparseDecoupledTensorLike,
-    m_op: Float[SparseDecoupledTensor, "m m"] | None,
+    m_op: Float[BaseDecoupledTensor, "m m"] | None,
     sigma: float | int | None,
     nvmath_config: DirectSolverConfig,
 ) -> tuple[
     SparseDecoupledTensorLike,
-    SparseDecoupledTensorLike,
-    SparseDecoupledTensorLike,
-    SparseDecoupledTensorLike,
+    Float[BaseDecoupledTensor, "m m"] | IdOp,
+    Float[BaseDecoupledTensor, "m m"] | IdOp,
+    Float[BaseDecoupledTensor, "m m"] | IdOp,
 ]:
+    t_op: SparseDecoupledTensorLike
+    b_op: Float[BaseDecoupledTensor, "m m"] | IdOp
+    m_op_out: Float[BaseDecoupledTensor, "m m"] | IdOp
+    s_op: Float[BaseDecoupledTensor, "m m"] | IdOp
+
     match (m_op, sigma):
         case (None, None):
             t_op = a_op
             b_op = IdOp()
-            m_op = IdOp()
+            m_op_out = IdOp()
             s_op = IdOp()
 
-        case (m_op, None):
+        case (BaseDecoupledTensor(), None):
             t_op = a_op
             b_op = m_op
-            m_op = m_op
+            m_op_out = m_op
             s_op = IdOp()
 
-        case (None, sigma):
+        case (None, int() | float()):
+            if not isinstance(a_op, SparseDecoupledTensor):
+                raise TypeError(
+                    "'a_op' must be a SparseDecoupledTensor in shift-invert mode."
+                )
             # a_op needs to be int32-safe.
             t_op = ShiftInvSymSpOp(a_sdt=a_op, sigma=sigma, n=n, config=nvmath_config)
             b_op = IdOp()
-            m_op = IdOp()
+            m_op_out = IdOp()
             s_op = IdOp()
 
-        case (m_op, sigma):
+        case (BaseDecoupledTensor(), int() | float()):
+            if not isinstance(a_op, SparseDecoupledTensor) or not isinstance(
+                m_op, SparseDecoupledTensor
+            ):
+                raise TypeError(
+                    "'a_op' and 'm_op' must be SparseDecoupledTensors in shift-invert mode."
+                )
             # a_op and m_op need to be int32-safe.
             t_op = ShiftInvSymGEPSpOp(
                 a_sdt=a_op, m_sdt=m_op, sigma=sigma, n=n, config=nvmath_config
             )
             b_op = IdOp()
-            m_op = m_op
+            m_op_out = m_op
             s_op = m_op
 
         case _:
             raise ValueError("Invalid eigenvalue problem definition.")
 
-    return t_op, b_op, m_op, s_op
+    return t_op, b_op, m_op_out, s_op
 
 
 def lobpcg_forward(
     a_op: SparseDecoupledTensorLike,
-    m_op: Float[SparseDecoupledTensor, "m m"] | None,
+    m_op: Float[BaseDecoupledTensor, "m m"] | None,
     a_norm: float | None,
     m_norm: float | None,
     sigma: float | int | None,
@@ -543,12 +566,14 @@ def lobpcg_forward(
 
     n = v0.size(-1)
 
-    t_op, b_op, m_op, s_op = _dispatch_ops(n, a_op, m_op, sigma, nvmath_config)
+    t_op, b_op, m_op_dispatched, s_op = _dispatch_ops(
+        n, a_op, m_op, sigma, nvmath_config
+    )
 
     return _lobpcg_loop(
         t_op=t_op,
         b_op=b_op,
-        m_op=m_op,
+        m_op=m_op_dispatched,
         s_op=s_op,
         x_0=v0,
         largest=largest,

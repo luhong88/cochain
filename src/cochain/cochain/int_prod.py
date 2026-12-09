@@ -119,7 +119,8 @@ def galerkin_contract(
     # safe for vjp(); note that, even though the wedge product __init__() does
     # create store intermediate tensors in the buffer, these are considered
     # immutable for the purpose of vjp().
-    _, vjp_fxn = torch.func.vjp(_wedge_forward, dummy_cochain_km1)
+    vjp_res = torch.func.vjp(_wedge_forward, dummy_cochain_km1)
+    vjp_fxn = vjp_res[1]
     rhs: Float[Tensor, " km1_splx *ch"] = vjp_fxn(cochain_k)[0]
 
     if isinstance(mass_km1, InvSparseOperator):

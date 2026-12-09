@@ -68,6 +68,8 @@ class MixedWeakLaplacianLOBPCGAutogradFunction(torch.autograd.Function):
                         "MixedWeakLaplacianBlocks object."
                     )
 
+                assert isinstance(lobpcg_config.v0, Tensor)
+                assert precond_config.nvmath_config is not None
                 precond = ShiftedUpPrecond(
                     weak_up_laplacian=mixed_weak_laplacian.block_11,
                     mass_k=mixed_weak_laplacian.mass_k,
@@ -78,6 +80,10 @@ class MixedWeakLaplacianLOBPCGAutogradFunction(torch.autograd.Function):
                 )
 
             case "shifted_lumped":
+                if precond_config.star_km1 is None:
+                    raise ValueError("'star_km1' is required for ShiftedLumpedPrecond.")
+                assert isinstance(lobpcg_config.v0, Tensor)
+                assert precond_config.nvmath_config is not None
                 precond = ShiftedLumpedPrecond(
                     cbd_km1=mixed_weak_laplacian.cbd_km1,
                     cbd_k=mixed_weak_laplacian.cbd_k,

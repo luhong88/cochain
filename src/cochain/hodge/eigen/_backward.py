@@ -89,6 +89,7 @@ def compute_dLdM_k_val(
         dLdM_lhs = dLdM_eig_vals + dLdM_eig_vals_T
 
     else:
+        assert (eig_vec_grad_proj is not None) and (cauchy is not None)
         anti_sym_proj = 0.5 * (eig_vec_grad_proj - eig_vec_grad_proj.T)
 
         # Compute the Hadamard product K = F * P.

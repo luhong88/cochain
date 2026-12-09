@@ -3,10 +3,13 @@ from __future__ import annotations
 __all__ = ["BaseDecoupledTensor"]
 
 from abc import ABC, abstractmethod
-from typing import Callable
+from typing import TYPE_CHECKING, Callable, Self, overload
 
 import torch
 from torch import Tensor
+
+if TYPE_CHECKING:
+    from .sparse_decoupled_tensor import SparseDecoupledTensor
 
 
 def is_scalar_like(other) -> bool:
@@ -91,32 +94,44 @@ class BaseDecoupledTensor(ABC):
     def apply(self, fn: Callable, **kwargs) -> BaseDecoupledTensor: ...
 
     @abstractmethod
-    def __neg__(self) -> BaseDecoupledTensor: ...
+    def __neg__(self) -> Self: ...
 
     @property
     @abstractmethod
     def tr(self): ...
 
     @abstractmethod
-    def __add__(self, other) -> BaseDecoupledTensor: ...
+    def __add__(self, other) -> Self: ...
 
     @abstractmethod
-    def __sub__(self, other) -> BaseDecoupledTensor: ...
+    def __sub__(self, other) -> Self: ...
 
     @abstractmethod
-    def abs(self) -> BaseDecoupledTensor: ...
+    def abs(self) -> Self: ...
 
     @abstractmethod
     def diagonal(self) -> Tensor: ...
 
     @abstractmethod
-    def __mul__(self, other) -> BaseDecoupledTensor: ...
+    def __mul__(self, other) -> Self: ...
 
-    def __rmul__(self, other) -> BaseDecoupledTensor:
+    def __rmul__(self, other) -> Self:
         return self.__mul__(other)
 
     @abstractmethod
-    def __truediv__(self, other) -> BaseDecoupledTensor: ...
+    def __truediv__(self, other) -> Self: ...
+
+    @overload
+    @abstractmethod
+    def __matmul__(self, other: SparseDecoupledTensor) -> SparseDecoupledTensor: ...
+
+    @overload
+    @abstractmethod
+    def __matmul__(self, other: BaseDecoupledTensor) -> BaseDecoupledTensor: ...
+
+    @overload
+    @abstractmethod
+    def __matmul__(self, other: Tensor) -> Tensor: ...
 
     @abstractmethod
     def __matmul__(self, other): ...
@@ -127,6 +142,12 @@ class BaseDecoupledTensor(ABC):
     @property
     @abstractmethod
     def shape(self) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
 
     def size(self, dim: int | None = None) -> int | torch.Size:
         """Return the shape of the sparse tensor."""
@@ -157,7 +178,7 @@ class BaseDecoupledTensor(ABC):
 
     @property
     @abstractmethod
-    def T(self) -> BaseDecoupledTensor: ...
+    def T(self) -> Self: ...
 
     @property
     def dtype(self) -> torch.dtype:
@@ -172,17 +193,17 @@ class BaseDecoupledTensor(ABC):
     @abstractmethod
     def clone(
         self, memory_format: torch.memory_format = torch.contiguous_format
-    ) -> BaseDecoupledTensor: ...
+    ) -> Self: ...
 
     @abstractmethod
-    def detach(self) -> BaseDecoupledTensor: ...
+    def detach(self) -> Self: ...
 
     @property
     def requires_grad(self) -> bool:
         """Whether gradients need to be computed for the `values` tensor."""
         return self.values.requires_grad
 
-    def requires_grad_(self, requires_grad: bool = True) -> BaseDecoupledTensor:
+    def requires_grad_(self, requires_grad: bool = True) -> Self:
         """
         Change if autograd should record operations on the `values` tensor.
 
@@ -202,19 +223,19 @@ class BaseDecoupledTensor(ABC):
         self.values.grad = value
 
     @abstractmethod
-    def to(self, *args, **kwargs) -> BaseDecoupledTensor: ...
+    def to(self, *args, **kwargs) -> Self: ...
 
     @abstractmethod
     def to_dense(self) -> Tensor: ...
 
     @abstractmethod
-    def to_sdt(self) -> BaseDecoupledTensor: ...
+    def to_sdt(self) -> SparseDecoupledTensor: ...
 
     @abstractmethod
     def to_sparse_coo(self) -> Tensor: ...
 
     @abstractmethod
-    def to_sparse_csr(self, int32: bool = False) -> Tensor: ...
+    def to_sparse_csr(self) -> Tensor: ...
 
     @abstractmethod
-    def to_sparse_csc(self, int32: bool = False) -> Tensor: ...
+    def to_sparse_csc(self) -> Tensor: ...

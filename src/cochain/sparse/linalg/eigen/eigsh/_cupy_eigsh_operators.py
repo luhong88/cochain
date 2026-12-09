@@ -38,7 +38,7 @@ class CuPyShiftInvSymOp(cp_sp_linalg.LinearOperator):
         a_val: Float[Tensor, " nz"],
         a_pattern: Integer[SparsityPattern, "r c"],
         sigma: float,
-        config: DirectSolverConfig,
+        config: DirectSolverConfig | None,
     ):
         if not _HAS_NVMATH:
             raise ImportError("nvmath-python backend is required.")

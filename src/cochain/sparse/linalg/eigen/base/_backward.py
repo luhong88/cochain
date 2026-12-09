@@ -66,6 +66,7 @@ def compute_dLdA_val(
         dLdA_val = dLdA_eig_vals
 
     else:
+        assert (eig_vec_grad_proj is not None) and (cauchy is not None)
         anti_sym_proj = 0.5 * (eig_vec_grad_proj - eig_vec_grad_proj.T)
 
         # Compute the Hadamard product K = F * P
@@ -115,6 +116,7 @@ def compute_dLdM_val(
         dLdM_val = dLdM_eig_vals
 
     else:
+        assert (eig_vec_grad_proj is not None) and (cauchy is not None)
         # The elements of the kernel is given by
         # off-diagonal: K_ij = F_ij * (λ_i*P_ji - λ_j*P_ij)/2
         # diagonal: K_ii = - P_ii/2
@@ -170,7 +172,7 @@ def dLdA_dLdM_backward(
     dLdv: Float[Tensor, "c k"] | None,
     needs_grad_A_val: bool,
     needs_grad_M_val: bool,
-) -> tuple[Float[Tensor, " A_nz"], Float[Tensor, " M_nz"]]:
+) -> tuple[Float[Tensor, " A_nz"] | None, Float[Tensor, " M_nz"] | None]:
     """Backward gradient logic for generalized eigenvalue problems."""
     dLdA_val = None
     dLdM_val = None

@@ -87,11 +87,11 @@ def laplacian_k(
             match down_laplacian, up_laplacian:
                 case None, None:
                     raise ValueError()
-                case None, _:
+                case None, SparseDecoupledTensor():
                     full_laplacian = up_laplacian
-                case _, None:
+                case SparseDecoupledTensor(), None:
                     full_laplacian = down_laplacian
-                case _:
+                case SparseDecoupledTensor(), SparseDecoupledTensor():
                     full_laplacian = SparseDecoupledTensor.assemble(
                         up_laplacian, down_laplacian
                     )

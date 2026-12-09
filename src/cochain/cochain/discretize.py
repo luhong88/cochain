@@ -196,3 +196,6 @@ class DeRhamMap:
                     pullback, self.weights, "k_splx pt ..., pt -> k_splx ..."
                 )
                 return density
+
+            case _:
+                raise ValueError(f"Unsupported form degree k={self.k}.")

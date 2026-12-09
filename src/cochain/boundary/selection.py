@@ -91,7 +91,7 @@ class BoundarySelection:
         Int64[Tensor, " constrained_tri"],
         Int64[Tensor, " constrained_tet"],
     ]:
-        return tuple(torch.argwhere(mask).flatten() for mask in self.constrained_mask)
+        return tuple(torch.argwhere(mask).flatten() for mask in self.constrained_mask)  # ty: ignore[invalid-explicit-return]
 
     @cached_property
     def retained_mask(
@@ -102,7 +102,7 @@ class BoundarySelection:
         Bool[Tensor, " tri"],
         Bool[Tensor, " tet"],
     ]:
-        return tuple(~mask for mask in self.constrained_mask)
+        return tuple(~mask for mask in self.constrained_mask)  # ty: ignore[invalid-explicit-return]
 
     @cached_property
     def retained_idx(
@@ -113,7 +113,7 @@ class BoundarySelection:
         Int64[Tensor, " retained_tri"],
         Int64[Tensor, " retained_tet"],
     ]:
-        return tuple(torch.argwhere(mask).flatten() for mask in self.retained_mask)
+        return tuple(torch.argwhere(mask).flatten() for mask in self.retained_mask)  # ty: ignore[invalid-explicit-return]
 
     @property
     def n_retained_verts(self) -> int:
@@ -156,7 +156,7 @@ class BoundarySelection:
             )
             for n_splx in mesh.n_splx
         )
-        return cls(constrained_masks)
+        return cls(constrained_masks)  # ty: ignore[invalid-argument-type]
 
     @classmethod
     def from_relative_bc(cls, mesh: SimplicialMesh):
@@ -301,7 +301,7 @@ class BoundarySelection:
             for mask in self.constrained_mask
         )
 
-        new_bc_sel = BoundarySelection(new_constrained_mask)
+        new_bc_sel = BoundarySelection(new_constrained_mask)  # ty: ignore[invalid-argument-type]
 
         # Handle the cached index and mask tensors.
         cached_tensor_tuples = [

@@ -94,7 +94,7 @@ class _NVMathSparseSolver(BaseSparseSolver):
     def __init__(
         self,
         a_val: Float[Tensor, " nz"],
-        a_pattern: Integer[SparseDecoupledTensor, "*b r c"],
+        a_pattern: Integer[SparsityPattern, "*b r c"],
         b_flat: Float[Tensor, " r *ch_flat"] | Float[Tensor, "b r *ch_flat"],
         *,
         matrix_type: nvmath_sp.DirectSolverMatrixType = nvmath_sp.DirectSolverMatrixType.GENERAL,
@@ -129,7 +129,7 @@ class _NVMathSparseSolver(BaseSparseSolver):
 
         self.dtype = a_val.dtype
         self.device = a_val.device
-        self.shape = a_pattern.shape
+        self.shape = torch.Size(a_pattern.shape)
 
         # Adjust solver config based on matrix_type.
         if config is None:
@@ -294,6 +294,9 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 raise RuntimeError("The input 'b' has inconsistent shape.")
 
         stream = torch.cuda.current_stream()
+
+        if self.solver is None:
+            raise RuntimeError("Solver has been freed.")
 
         # Whenever a is reset, needs to retrigger plan() and factorize(), which
         # is expensive. Also note that we use reset_operands_unchecked() because

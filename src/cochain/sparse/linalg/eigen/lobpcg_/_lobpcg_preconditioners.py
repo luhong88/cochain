@@ -89,8 +89,8 @@ class IdentityPrecond(LOBPCGPreconditioner):
     def __init__(self):
         pass
 
-    def __matmul__(self, other):
-        return other
+    def __matmul__(self, res):
+        return res
 
 
 class JacobiPrecond(LOBPCGPreconditioner):

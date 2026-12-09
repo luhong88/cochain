@@ -3,7 +3,7 @@ from __future__ import annotations
 __all__ = ["LOBPCGPrecondConfig", "LOBPCGConfig", "lobpcg"]
 
 from dataclasses import asdict, dataclass, replace
-from typing import Literal, Sequence
+from typing import Literal, Self, Sequence
 
 import torch
 from jaxtyping import Float, Integer
@@ -69,7 +69,7 @@ class LOBPCGConfig:
     maxiter: int = 1000
     generator: torch.Generator | None = None
 
-    def expand(self, n: int) -> list[LOBPCGConfig]:
+    def expand(self, n: int) -> list[Self]:
         """
         Duplicate self for batched processing.
 
@@ -86,7 +86,7 @@ class LOBPCGConfig:
             of tensors, then each duplicate is assigned one element from `v0`.
         """
         if isinstance(self.v0, Sequence):
-            config_list = [replace(self, v0=v0) for v0 in self.v0]
+            config_list: list[Self] = [replace(self, v0=v0) for v0 in self.v0]
             if len(config_list) != n:
                 raise ValueError("Inconsistent v0 specification.")
         else:
@@ -115,6 +115,7 @@ class LOBPCGAutogradFunction(torch.autograd.Function):
                     precond = JacobiPrecond(a_sdt=a)
                 case "ilu":
                     # a_op is required to be int32-safe.
+                    assert precond_config.spilu_kwargs is not None
                     precond = ILUPrecond(
                         a_sdt=a,
                         diag_damp=precond_config.diag_damp,
@@ -122,6 +123,8 @@ class LOBPCGAutogradFunction(torch.autograd.Function):
                     )
                 case "cholesky":
                     # a_op is required to be int32-safe.
+                    assert isinstance(lobpcg_config.v0, Tensor)
+                    assert precond_config.nvmath_config is not None
                     precond = ChoPrecond(
                         a_sdt=a,
                         n=lobpcg_config.v0.size(-1),
@@ -203,7 +206,7 @@ class LOBPCGAutogradFunction(torch.autograd.Function):
         ctx.eps = eps
 
     @staticmethod
-    def backward(
+    def backward(  # ty: ignore[incompatible-method-override]
         ctx, dLdl: Float[Tensor, " k"], dLdv: Float[Tensor, "m k"] | None
     ) -> tuple[
         Float[Tensor, " a_nz"] | None,
@@ -422,13 +425,11 @@ def lobpcg(
     # the operator and preconditioner constructors, rather than performing a
     # top-level check.
 
-    if isinstance(m, DiagDecoupledTensor):
-        if block_diag_batch:
-            raise TypeError(
-                "'m' cannot be a DiagDecoupledTensor when 'block_diag_batch' is True."
-            )
-        else:
-            m = m.to_sdt()
+    if isinstance(m, DiagDecoupledTensor) and block_diag_batch:
+        raise TypeError(
+            "'m' cannot be a DiagDecoupledTensor when 'block_diag_batch' is True."
+        )
+    m_sdt = m.to_sdt() if m is not None else None
 
     if lobpcg_config is None:
         lobpcg_config = LOBPCGConfig()
@@ -498,12 +499,12 @@ def lobpcg(
     processed_lobpcg_config = replace(lobpcg_config, v0=v0, tol=tol)
 
     if eps == "auto":
-        eps = compute_lorentzian_eps_via_norm(a, m)
+        eps = compute_lorentzian_eps_via_norm(a, m_sdt)
 
     if block_diag_batch:
         eig_vals, eig_vecs = _lobpcg_batch(
             a_list,
-            m,
+            m_sdt,
             k,
             eps,
             processed_lobpcg_config,
@@ -512,11 +513,11 @@ def lobpcg(
         )
     else:
         a_norm = matrix_inf_norm(a)
-        m_norm = matrix_inf_norm(m)
+        m_norm = matrix_inf_norm(m_sdt)
 
         eig_vals, eig_vecs = _lobpcg_no_batch(
             a,
-            m,
+            m_sdt,
             k,
             eps,
             a_norm,

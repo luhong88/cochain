@@ -133,6 +133,8 @@ class ShiftedUpPrecond(LOBPCGPreconditioner):
             raise ImportError("nvmath-python backend required.")
 
         if tau == "auto":
+            if star_k is None:
+                raise ValueError("'star_k' is required when tau='auto'.")
             tau = _mean_generalized_eigenvalues(weak_up_laplacian, star_k.inv)
 
         self.n = n
@@ -220,17 +222,22 @@ class ShiftedLumpedPrecond(LOBPCGPreconditioner):
 
         if mass_kp1 is None:
             if tau == "auto":
+                if star_k is None:
+                    raise ValueError("'star_k' is required when tau='auto'.")
                 tau = _mean_generalized_eigenvalues(weak_down_laplacian, star_k.inv)
 
             op = SparseDecoupledTensor.assemble(weak_down_laplacian, tau * mass_k)
 
         else:
+            assert cbd_k is not None
             weak_up_laplacian = up_scale * (cbd_k.T @ mass_kp1 @ cbd_k)
             weak_laplacian = SparseDecoupledTensor.assemble(
                 weak_down_laplacian, weak_up_laplacian
             )
 
             if tau == "auto":
+                if star_k is None:
+                    raise ValueError("'star_k' is required when tau='auto'.")
                 tau = _mean_generalized_eigenvalues(weak_laplacian, star_k.inv)
 
             op = SparseDecoupledTensor.assemble(weak_laplacian, tau * mass_k)

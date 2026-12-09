@@ -4,7 +4,7 @@ __all__ = ["BoundaryRestrictionCache"]
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from jaxtyping import Float
 
@@ -86,7 +86,7 @@ class BoundaryRestrictionCache:
             ).tensor
             for deg, cbd in enumerate(mesh.cbd)
         )
-        return cls(restricted_cbd, bc_sel, {})
+        return cls(restricted_cbd, bc_sel, {})  # ty: ignore[invalid-argument-type]
 
     def restrict_op(self, deg: int | tuple[int, ...], op: T) -> T:
         """
@@ -153,4 +153,4 @@ class BoundaryRestrictionCache:
         if submat_plan is None:
             self.cache[key] = res.plan
 
-        return res.tensor
+        return cast(T, res.tensor)

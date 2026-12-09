@@ -32,7 +32,7 @@ def _prepare_inputs(
         Bool[Tensor, " tri"],
         Bool[Tensor, " tet"],
     ],
-    int_dtype: np.dtype,
+    int_dtype: npt.DTypeLike,
 ):
     """
     Prepare input mesh and scalar field for discrete Morse theory.
@@ -786,7 +786,10 @@ def _construct_sdt(
     int_dtype: torch.dtype,
     float_dtype: torch.dtype,
     device: torch.device,
-) -> tuple[tuple[SparseDecoupledTensor, ...], tuple[Tensor, ...]]:
+) -> tuple[
+    tuple[SparseDecoupledTensor, SparseDecoupledTensor, SparseDecoupledTensor],
+    tuple[Tensor, Tensor, Tensor, Tensor],
+]:
     morse_cbd_list = []
     for k, idx_coo, val in zip([3, 2, 1], cbd_idx_coo, cbd_val, strict=True):
         shape = (crit_splx_by_dim[k].size, crit_splx_by_dim[k - 1].size)
@@ -822,7 +825,7 @@ def _construct_sdt(
         for crit_splx in crit_splx_by_dim
     ]
 
-    return tuple(morse_cbd_list), tuple(crit_splx_by_dim_torch)
+    return tuple(morse_cbd_list), tuple(crit_splx_by_dim_torch)  # ty: ignore[invalid-explicit-return]
 
 
 @torch.no_grad()

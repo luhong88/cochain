@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Literal
+from typing import Any, Literal, overload
 
 import torch
 from jaxtyping import Float, Integer
@@ -25,10 +25,18 @@ class BaseSparseSolver(ABC):
         The shape of the sparse matrix.
     """
 
-    matrix_type: Literal["general", "symmetric", "spd"]
+    matrix_type: Any
+    a_val: Tensor
+    a_pattern: SparsityPattern
     dtype: torch.dtype
     device: torch.device
     shape: torch.Size
+
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
 
     def size(self, dim: int | None = None) -> int | torch.Size:
         """Return the shape of the sparse matrix."""
@@ -38,7 +46,7 @@ class BaseSparseSolver(ABC):
             return self.shape[dim]
 
     @abstractmethod
-    def solve(self, b: Tensor, trans: Literal["N", "T"] = "N") -> Tensor: ...
+    def solve(self, b_flat: Tensor, *, trans: Literal["N", "T"] = "N") -> Tensor: ...
 
     @abstractmethod
     def free(self): ...
@@ -63,6 +71,12 @@ class InvSparseOperator(ABC):
     shape: torch.Size
     solver: BaseSparseSolver
 
+    @overload
+    def size(self, dim: None = None) -> torch.Size: ...
+
+    @overload
+    def size(self, dim: int) -> int: ...
+
     def size(self, dim: int | None = None) -> int | torch.Size:
         """Return the shape of the sparse matrix."""
         if dim is None:
@@ -72,7 +86,7 @@ class InvSparseOperator(ABC):
 
     @abstractmethod
     def __call__(
-        self, b: Float[Tensor, " r *ch"], trans: Literal["N", "T"], *args, **kwargs
+        self, b: Float[Tensor, " r *ch"], *, trans: Literal["N", "T"] = "N"
     ) -> Float[Tensor, " c *ch"]: ...
 
 
@@ -116,7 +130,7 @@ class SparseSolverAutogradFunction(torch.autograd.Function):
         needs_grad_b_flat = ctx.needs_input_grad[2]
 
         if not (needs_grad_a_val or needs_grad_b_flat):
-            return (None,) * 6
+            return (None, None, None, None, None, None)
 
         if ctx.solver is None:
             raise RuntimeError("Solver was released.")

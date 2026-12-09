@@ -12,10 +12,7 @@ from cochain.utils import quadrature
     [torch.float32, torch.float64],
 )
 def test_GaussLegendre_polynomial_basis(dtype, device):
-    """
-    A numerical quadrature on a unit edge of degree k should integrate a polynomial
-    basis function λ_0^a * λ_1^b (a + b = k) exactly.
-    """
+    """Integrate polynomial basis functions λ_0^a * λ_1^b (a + b = k) on a unit edge."""
     for k in [1, 2, 3, 4, 5]:
         quad = quadrature.GaussLegendre(dtype=dtype, device=device)
         bc, w = quad.get_rule(degree=k)
@@ -40,10 +37,7 @@ def test_GaussLegendre_polynomial_basis(dtype, device):
     [torch.float32, torch.float64],
 )
 def test_Dunavant_polynomial_basis(dtype, device):
-    """
-    A numerical quadrature on a ref tri of degree k should integrate a polynomial
-    basis function λ_0^a * λ_1^b * λ_2^c (a + b + c = k) exactly.
-    """
+    """Integrate polynomial basis functions λ_0^a * λ_1^b * λ_2^c (a + b + c = k) on a ref tri."""
     for k in [1, 2, 3, 4, 5]:
         quad = quadrature.Dunavant(dtype=dtype, device=device)
         bc, w = quad.get_rule(degree=k)
@@ -73,10 +67,7 @@ def test_Dunavant_polynomial_basis(dtype, device):
     [torch.float32, torch.float64],
 )
 def test_Keast_polynomial_basis(dtype, device):
-    """
-    A numerical quadrature on a ref tet of degree k should integrate a polynomial
-    basis function λ_0^a * λ_1^b * λ_2^c * λ_3^d (a + b + c + d = k) exactly.
-    """
+    """Integrate polynomial basis functions λ_0^a * λ_1^b * λ_2^c * λ_3^d (a + b + c + d = k) on a ref tet."""
     for k, neg_weights in [
         (1, False),
         (2, False),

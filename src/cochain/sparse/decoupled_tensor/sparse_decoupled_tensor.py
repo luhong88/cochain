@@ -3,7 +3,7 @@ from __future__ import annotations
 __all__ = ["SparseDecoupledTensor"]
 
 from dataclasses import dataclass
-from typing import Callable, Sequence
+from typing import Callable, Sequence, overload
 
 import torch
 from jaxtyping import Bool, Float, Integer
@@ -188,6 +188,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
         # Construct concatenated sparse topology.
         pattern_list = [sdt.pattern for sdt in sp_op_list]
         pattern_concat = SparsityPattern.pack_block_diag(pattern_list)
+        assert pattern_concat.block_diag_config is not None
 
         # Construct concatenated values tensor.
         val_list = [sdt.values.to(device=device, dtype=val_dtype) for sdt in sp_op_list]
@@ -226,6 +227,8 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
         attribute will not be available, and `unpack_by_ptrs()` should be used
         instead for unpacking the block-diagonal structure.
         """
+        assert self.pattern.block_diag_config is not None
+
         # Reconstruct the constituent SparsityPattern.
         pattern_list, block_perm_inv = self.pattern.unpack_block_diag()
 
@@ -306,16 +309,16 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
                 block_shape = torch.Size(
                     [
                         self.size(0),
-                        row_block_sizes[block_idx],
-                        col_block_sizes[block_idx],
+                        int(row_block_sizes[block_idx].item()),
+                        int(col_block_sizes[block_idx].item()),
                     ]
                 )
 
             else:
                 block_shape = torch.Size(
                     [
-                        row_block_sizes[block_idx],
-                        col_block_sizes[block_idx],
+                        int(row_block_sizes[block_idx].item()),
+                        int(col_block_sizes[block_idx].item()),
                     ]
                 )
 
@@ -438,7 +441,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
         col_mask: Bool[Tensor, " c"] | None = None,
         *,
         submat_plan: SubmatPlan | None = None,
-    ) -> SubmatResult:
+    ) -> SubmatResult[SparseDecoupledTensor]:
         """
         Extract a submatrix using row and col masks or a SubmatPlan.
 
@@ -810,6 +813,12 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             else NotImplemented
         )
 
+    @overload
+    def __matmul__(self, other: BaseDecoupledTensor) -> SparseDecoupledTensor: ...
+
+    @overload
+    def __matmul__(self, other: Tensor) -> Tensor: ...
+
     def __matmul__(self, other):
         """
         Implement self @ other matmul.
@@ -893,7 +902,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
             case _:
                 return NotImplemented
 
-    def __rmatmul__(self, other):
+    def __rmatmul__(self, other: Tensor) -> Tensor:
         """Implement other @ self."""
         validate_matmul_args(self, other)
 
@@ -905,6 +914,8 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
                         return sp_vm(other, self.values, self.pattern)
                     case 2:
                         return dense_sp_mm(other, self.values, self.pattern)
+                    case _:
+                        return NotImplemented
 
             case _:
                 return NotImplemented
@@ -912,7 +923,7 @@ class SparseDecoupledTensor(BaseDecoupledTensor):
     @property
     def shape(self) -> torch.Size:
         """The shape of the sparse matrix."""
-        return self.pattern.shape + self.values.shape[1:]
+        return torch.Size(self.pattern.shape + self.values.shape[1:])
 
     def _nnz(self) -> int:
         """
