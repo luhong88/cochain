@@ -3,7 +3,7 @@ from __future__ import annotations
 __all__ = ["SubmatPlan", "SubmatResult"]
 
 from dataclasses import dataclass
-from typing import Generic, NamedTuple, TypeVar
+from typing import NamedTuple
 
 import torch
 from jaxtyping import Bool
@@ -56,9 +56,6 @@ class SubmatPlan:
         )
 
 
-T = TypeVar("T", bound=BaseDecoupledTensor, covariant=True)
-
-
-class SubmatResult(NamedTuple, Generic[T]):
+class SubmatResult[T: BaseDecoupledTensor](NamedTuple):
     tensor: T
     plan: SubmatPlan

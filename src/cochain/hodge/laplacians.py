@@ -6,9 +6,10 @@ __all__ = [
 ]
 import math
 import warnings
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any, Collection, overload
+from typing import Any, overload
 
 import torch
 from jaxtyping import Float

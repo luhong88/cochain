@@ -2,7 +2,7 @@ import copy
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Any
+from typing import Any, Self
 
 import torch
 from jaxtyping import Bool, Float, Int64, Integer
@@ -182,7 +182,7 @@ class SimplicialMesh:
         return self
 
     # TODO: also implement .cuda() and .cpu()
-    def to(self, *args, **kwargs) -> "SimplicialMesh":
+    def to(self, *args, **kwargs) -> Self:
         """
         Move and/or cast the tensor-like attributes of the mesh.
 
@@ -264,7 +264,7 @@ class SimplicialMesh:
 
         return new_mesh
 
-    def clone(self) -> "SimplicialMesh":
+    def clone(self) -> Self:
         """Return a copy of the mesh, cloning only float dtype tensors."""
         new_mesh = copy.copy(self)
 
@@ -282,7 +282,7 @@ class SimplicialMesh:
         new_mesh._apply(_clone_floats)
         return new_mesh
 
-    def detach(self) -> "SimplicialMesh":
+    def detach(self) -> Self:
         """Return a copy of the mesh with detached float dtype tensors."""
         new_mesh = copy.copy(self)
 

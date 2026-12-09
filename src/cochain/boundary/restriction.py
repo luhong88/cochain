@@ -4,7 +4,7 @@ __all__ = ["BoundaryRestrictionCache"]
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypeVar, cast
+from typing import cast
 
 from jaxtyping import Float
 
@@ -17,8 +17,6 @@ from ..sparse.decoupled_tensor import (
     SubmatPlan,
 )
 from .selection import BoundarySelection
-
-T = TypeVar("T", bound=BaseDecoupledTensor)
 
 
 @dataclass(frozen=True, eq=False)
@@ -88,7 +86,9 @@ class BoundaryRestrictionCache:
         )
         return cls(restricted_cbd, bc_sel, {})  # ty: ignore[invalid-argument-type]
 
-    def restrict_op(self, deg: int | tuple[int, ...], op: T) -> T:
+    def restrict_op[T: BaseDecoupledTensor](
+        self, deg: int | tuple[int, ...], op: T
+    ) -> T:
         """
         Enforce boundary restriction on an operator to extract its submatrix.
 

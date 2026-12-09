@@ -3,9 +3,10 @@ from __future__ import annotations
 __all__ = ["BlockDiagConfig", "SparsityPattern"]
 
 import weakref
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING, Sequence, overload
+from typing import TYPE_CHECKING, overload
 
 import torch
 from jaxtyping import Bool, Int64, Integer

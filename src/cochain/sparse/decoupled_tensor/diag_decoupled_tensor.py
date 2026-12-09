@@ -2,8 +2,9 @@ from __future__ import annotations
 
 __all__ = ["DiagDecoupledTensor"]
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, overload
+from typing import overload
 
 import torch
 from einops import repeat

@@ -3,7 +3,8 @@ from __future__ import annotations
 __all__ = ["BaseDecoupledTensor"]
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Callable, Self, overload
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Self, overload
 
 import torch
 from torch import Tensor
@@ -19,7 +20,7 @@ def is_scalar_like(other) -> bool:
     An object is "scalar-like" if it is a float, a int, or a 1D or 0D tensor with
     one element.
     """
-    return isinstance(other, (float, int)) or (
+    return isinstance(other, float | int) or (
         isinstance(other, Tensor) and (other.numel() == 1) and (other.ndim <= 1)
     )
 

@@ -1,12 +1,6 @@
 import warnings
 from typing import Literal
 
-try:
-    from typing import TypeAlias
-except ImportError:
-    from typing_extensions import TypeAlias
-
-
 import torch
 from jaxtyping import Float
 from torch import Tensor
@@ -26,7 +20,7 @@ from ._lobpcg_operators import (
 )
 from ._lobpcg_preconditioners import LOBPCGPreconditioner
 
-SparseDecoupledTensorLike: TypeAlias = (
+type SparseDecoupledTensorLike = (
     IdOp
     | Float[LinearOp, "m m"]
     | Float[SparseDecoupledTensor, "m m"]

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 __all__ = ["SparseDecoupledTensor"]
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, Sequence, overload
+from typing import overload
 
 import torch
 from jaxtyping import Bool, Float, Integer

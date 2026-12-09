@@ -2,8 +2,9 @@ from __future__ import annotations
 
 __all__ = ["LOBPCGPrecondConfig", "LOBPCGConfig", "lobpcg"]
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Literal, Self, Sequence
+from typing import Literal, Self
 
 import torch
 from jaxtyping import Float, Integer
