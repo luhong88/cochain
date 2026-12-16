@@ -1,10 +1,10 @@
 version = 1
-revision = 2
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'linux'",
-    "python_full_version < '3.14' and sys_platform == 'linux'",
     "python_full_version >= '3.14' and sys_platform != 'linux'",
+    "python_full_version < '3.14' and sys_platform == 'linux'",
     "python_full_version < '3.14' and sys_platform != 'linux'",
 ]
 
@@ -452,7 +452,7 @@ dev = [
     { name = "ipython", specifier = ">=9.7.0" },
     { name = "libigl", specifier = ">=2.6.1" },
     { name = "matplotlib", specifier = ">=3.10.7" },
-    { name = "nvmath-python", extras = ["cu13"], specifier = ">=1.0.0" },
+    { name = "nvmath-python", extras = ["cu13"], specifier = ">=1.1.0" },
     { name = "pytest", specifier = ">=8.4.2" },
     { name = "pytest-timeout", specifier = ">=2.4.0" },
     { name = "ruff", specifier = ">=0.14.3" },
@@ -616,10 +616,10 @@ cu13 = [
 
 [[package]]
 name = "cuda-pathfinder"
-version = "1.5.6"
+version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/53/8fc9b0cdc5b7f62746e6a01b85b6461e5ae27f871010a5fcf8fa6950766d/cuda_pathfinder-1.5.6-py3-none-any.whl", hash = "sha256:7e4c07c117b78ba1fb35dac4c444d21f3677b1b1ff56175c53a8e3025c5b43c0", size = 52972, upload-time = "2026-06-30T00:58:04.34Z" },
+    { url = "https://files.pythonhosted.org/packages/37/83/ee013fa8db80c6980d0775b3a27f82c29b3fa552da1b1f0a85fc9babaf56/cuda_pathfinder-1.10.0-py3-none-any.whl", hash = "sha256:5eaf5aa3b8c921c4e4434b5e2118409fc3251b0198cd5fa42a6e24bbfac448c3", size = 64423, upload-time = "2026-12-14T21:40:02.774Z" },
 ]
 
 [[package]]
@@ -631,50 +631,53 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+cccl = [
+    { name = "nvidia-cuda-cccl", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cufile", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cuda-cupti", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
 ]
 curand = [
-    { name = "nvidia-curand", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-curand", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 nvfatbin = [
-    { name = "nvidia-nvfatbin", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-nvfatbin", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-nvtx", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
 ]
 nvvm = [
-    { name = "nvidia-nvvm", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+    { name = "nvidia-nvvm", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 
 [[package]]
@@ -1224,7 +1227,7 @@ dependencies = [
     { name = "nbformat" },
     { name = "packaging" },
     { name = "prometheus-client" },
-    { name = "pywinpty", marker = "os_name == 'nt' and sys_platform != 'linux'" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "pyzmq" },
     { name = "send2trash" },
     { name = "terminado" },
@@ -1258,7 +1261,7 @@ name = "jupyter-server-terminals"
 version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pywinpty", marker = "os_name == 'nt' and sys_platform != 'linux'" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "terminado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f4/a7/bcd0a9b0cbba88986fe944aaaf91bfda603e5a50bda8ed15123f381a3b2f/jupyter_server_terminals-0.5.4.tar.gz", hash = "sha256:bbda128ed41d0be9020349f9f1f2a4ab9952a73ed5f5ac9f1419794761fb87f5", size = 31770, upload-time = "2026-01-14T16:53:20.213Z" }
@@ -1922,11 +1925,12 @@ wheels = [
 
 [[package]]
 name = "nvidia-cuda-cccl"
-version = "13.3.5.0.6"
+version = "13.2.86"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/dc/9a056ef9bd05c55ddaed3afce160702e4ce8303b9ec1b38066044c18dcd2/nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6f30b8076b3e69951c459c94ae190bde51924b320076ebaec376d36848b4c76e", size = 4113650, upload-time = "2026-11-04T23:21:46.803Z" },
-    { url = "https://files.pythonhosted.org/packages/a7/7e/4aa67cca14e0558b5a151a692f5ffe609930cdfc20d16c7a584de68424d4/nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d5230098fa2df5021e1a00c0c4eee41797671a91119d31e892463e5ccf3ee326", size = 4113651, upload-time = "2026-11-04T23:21:54.262Z" },
+    { url = "https://files.pythonhosted.org/packages/12/ac/8687de7eebd7650eb8b4871506fa20953835863ce4b915e9cc14a9fd82e1/nvidia_cuda_cccl-13.2.86-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:05f2a2123cd7bc13b731d219d27e50281150a7985d5955bffcde0e966cefe0a2", size = 3652746, upload-time = "2026-07-16T09:31:25.176Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/a4/d4eb1467bc07dd9d3d4291abf7cfd7c353eb522ca1ef7951b0aacb4f932c/nvidia_cuda_cccl-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:35da671cf0cecd3539da214a11bb8e7634366c9e950da9c5feecf6c490a65b20", size = 3600135, upload-time = "2026-07-16T09:31:55.848Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/27/ba2cb18a5f228f6befb891e51932a55d12b73e68a94b909e3efaf5adf744/nvidia_cuda_cccl-13.2.86-py3-none-win_amd64.whl", hash = "sha256:a983ba0daa8e11be82bb53c6dbac4d8f25c5802fa9f4713b0e766f0e0531ee8f", size = 3523484, upload-time = "2026-07-16T09:59:19.905Z" },
 ]
 
 [[package]]
@@ -1980,15 +1984,17 @@ wheels = [
 
 [[package]]
 name = "nvidia-cudss-cu13"
-version = "0.8.0.10"
+version = "1.0.0.35"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-toolkit", extra = ["cublas"] },
+    { name = "cuda-toolkit", extra = ["cublas", "nvrtc"] },
+    { name = "nvidia-cublas" },
+    { name = "nvidia-cuda-nvrtc" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2b/dc/9a9236a60f833e0c56b61b20419f812f25441ee128570aa26366f5bb421c/nvidia_cudss_cu13-0.8.0.10-py3-none-manylinux_2_17_aarch64.whl", hash = "sha256:a1718da03f06b89dda93a35d989a52449249af0aad2d7a517d4120519b97eed1", size = 80481232, upload-time = "2026-06-02T00:02:02.817Z" },
-    { url = "https://files.pythonhosted.org/packages/dd/f8/c9a60c9440dc78c7092f1a0bef3e477039c51a71ac9e219e68c7bda022fa/nvidia_cudss_cu13-0.8.0.10-py3-none-manylinux_2_17_x86_64.whl", hash = "sha256:c203d28a015f3184dbcd13581cad03c06a7ce4501692794f2a8b70fc56a376c9", size = 80682451, upload-time = "2026-06-02T00:04:07.868Z" },
-    { url = "https://files.pythonhosted.org/packages/04/83/42ca016cd77181354147edb9c03587fc6d517a706d042256ad290feb7923/nvidia_cudss_cu13-0.8.0.10-py3-none-win_amd64.whl", hash = "sha256:c084261bdc9cf3468d0fda5a20c56aa29b54b888d143bbdd39205c19fe3639a3", size = 79129196, upload-time = "2026-06-02T00:15:22.167Z" },
+    { url = "https://files.pythonhosted.org/packages/06/50/65fcfc534c3ea528fefd3bdc7baf5203024995e6589c8315da426e084a62/nvidia_cudss_cu13-1.0.0.35-py3-none-manylinux_2_17_aarch64.whl", hash = "sha256:52defc5d5de4075a557bdeebd656eb0d4ce745441ea4fbcdc4e23535b83bbfcc", size = 160875236, upload-time = "2026-10-22T02:06:02.026Z" },
+    { url = "https://files.pythonhosted.org/packages/80/b9/cc0002d9a3ceaece702ecd38c3583282d1280f8fcdc1aa1480ee13fbd542/nvidia_cudss_cu13-1.0.0.35-py3-none-manylinux_2_17_x86_64.whl", hash = "sha256:eabe9dbbc0181b73d2cd36685a0bdfd9f088e8aa11b975519a4553e972240a15", size = 161032426, upload-time = "2026-10-22T02:05:30.391Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/f5/920be3fcf02fdaaa34cf9842f8c59a82efedfe63b19ebc235456f9aa3d1e/nvidia_cudss_cu13-1.0.0.35-py3-none-win_amd64.whl", hash = "sha256:32a3b13b0b7b1840ef7978d4aada3227848940c5e1bd900deb65836ad448fb98", size = 159428643, upload-time = "2026-10-22T02:06:34.41Z" },
 ]
 
 [[package]]
@@ -2087,7 +2093,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cc/1f/2321702b8d60b4b4dd18b957f61612dbac9cb1c07e940cf6582106b7c8b8/nvidia_nvjitlink-13.5.37-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:280d7cb9649704145f074b8dbde500de04ce02d0872e066e20a83c17bcaa93eb", size = 46642491, upload-time = "2026-11-04T23:33:31.696Z" },
     { url = "https://files.pythonhosted.org/packages/24/15/dd228f798cd01d7aeaf19d872b2b20f9aeafc1a7d8b6bfaa878b30b8d6f7/nvidia_nvjitlink-13.5.37-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:893f6f9a55b2720ed94913b5ba3332e972da8c78dfa2863d0244403dbd528ffc", size = 45253761, upload-time = "2026-11-04T23:33:22.854Z" },
     { url = "https://files.pythonhosted.org/packages/a7/53/c43398492e8374880d5e01c23c4dac33ba0c3bd03515d6ecc574254c0967/nvidia_nvjitlink-13.5.37-py3-none-win_amd64.whl", hash = "sha256:4465d4e8f2212118220b580c82523c5654f93a62906bd51d29d79bdfc12376c1", size = 41467665, upload-time = "2026-11-04T23:38:44.689Z" },
-    { url = "https://files.pythonhosted.org/packages/d7/4a/1ff9ab7d0c961a1b5539f8291c881bea82adbbf8ba40a9e81f9c9b3a8d5d/nvidia_nvjitlink-13.5.37-py3-none-win_arm64.whl", hash = "sha256:eb30348ae64c525180a280025dd12a089c3e2e1dc4e19cdd58f68c6edc622404", size = 38552904, upload-time = "2026-11-04T23:43:27.658Z" },
 ]
 
 [[package]]
@@ -2123,34 +2128,46 @@ wheels = [
 
 [[package]]
 name = "nvmath-python"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cuda-bindings" },
     { name = "cuda-core" },
     { name = "cuda-pathfinder" },
     { name = "numpy" },
-    { name = "pywin32", marker = "sys_platform == 'win32'" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dc/10/0dedbfb7ad62cf03db5421971367c33a992aaf23e774a328932a09555f5f/nvmath_python-1.0.1-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:de14e5334cc356159a0495b6220d33f5beae6811061c6e8b8795e6e7d5a84638", size = 5123760, upload-time = "2026-11-16T23:05:33.917Z" },
-    { url = "https://files.pythonhosted.org/packages/d2/df/013ddc4fab5aed71bbe4010f1e6e28e15f97388e4363e831ae7943adfd9d/nvmath_python-1.0.1-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:453a55ff890665d0a3ca0b53911159aa1d8df873d864ac905f964ddc1c96a4b6", size = 5426895, upload-time = "2026-11-16T23:06:18.585Z" },
-    { url = "https://files.pythonhosted.org/packages/98/1c/6898ffc8a33b74992c2f41bd0de4c7bcb009a8ef5cb8a7d6abe95d36bead/nvmath_python-1.0.1-cp312-cp312-win_amd64.whl", hash = "sha256:45834829f3e77fd300098aad670d280a93e3fce58e0326721f19ae0b5bf3c33f", size = 4218206, upload-time = "2026-11-16T23:06:46.959Z" },
-    { url = "https://files.pythonhosted.org/packages/be/16/9b922d32fe31ddda2da1a73df6d3ff4297a25fbbc9733422b479f550234f/nvmath_python-1.0.1-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:310f13b87f3dcdcdf1e689abb791875b59bff3652ece83112d6f35378bbb7528", size = 5155503, upload-time = "2026-11-16T23:07:05.392Z" },
-    { url = "https://files.pythonhosted.org/packages/43/61/a4bad6ba849c02c69c6b67417f614c8803d6dfca6e731d870cce8f6bf968/nvmath_python-1.0.1-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:2da9d611e278fd48cfb3fe6d28d6232d5f529146e828c5e787d5e2e58c9966c4", size = 5496976, upload-time = "2026-11-16T23:07:27.409Z" },
-    { url = "https://files.pythonhosted.org/packages/fc/99/c90d4cc4b8a5e023c029e858c91ecfc180b80093cadaf4e2a8acebf214ca/nvmath_python-1.0.1-cp313-cp313-win_amd64.whl", hash = "sha256:b6e0f0782d3acde5e1fae36367966c2a320854dc73ae0b68c242d3efc7dc2087", size = 4198233, upload-time = "2026-11-16T23:07:51.929Z" },
-    { url = "https://files.pythonhosted.org/packages/cd/bf/714a5f7fd1180644961fb3eaa9298a4c977852d182f5bea2d7d2276af904/nvmath_python-1.0.1-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:cfca72f7845e883ba981ff4da95ee6d096fc76acf4e26930db7b9d8861505282", size = 5197433, upload-time = "2026-11-16T23:08:14.238Z" },
-    { url = "https://files.pythonhosted.org/packages/89/4c/0b3486d71c80005f0d0564f02a3a9904c2220b419bbd65a03dc58916a5bb/nvmath_python-1.0.1-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:726d8b208a025fb443f98ce9a5c0d6e07c0261dd41e8a83773db24927d789e4d", size = 5515123, upload-time = "2026-11-16T23:08:42.061Z" },
-    { url = "https://files.pythonhosted.org/packages/75/c8/6ec0121d345b5b59d0c456724adf48159308a0d8b08079222bfa68f77422/nvmath_python-1.0.1-cp314-cp314-win_amd64.whl", hash = "sha256:8fc4cf19f2527b4291a3b33634245c824fe5c808b8463b592769fe66a371f1c5", size = 4314351, upload-time = "2026-11-16T23:09:02.989Z" },
-    { url = "https://files.pythonhosted.org/packages/01/3e/281f87aab7abbe0508b191ee44cf73060222998b210459592ed3f88f1127/nvmath_python-1.0.1-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:2f370680e51fbb42aec7e731cb59b4373441cd72dbf279dd273563793938310f", size = 5153038, upload-time = "2026-11-16T23:09:19Z" },
-    { url = "https://files.pythonhosted.org/packages/42/f5/173d5f82bee03b7b4d66a92a638e9c9d6cff2e93c5e90c38a27790d90870/nvmath_python-1.0.1-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:4f66036f87b0ad975cd506e30b30e87b3731b933481a68cd6c98c129cd4c8ca0", size = 5416403, upload-time = "2026-11-16T23:09:43.747Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/76/d8dbd1eda1da26f470c06ca852f171c899c584dffad0b407bc113684f453/nvmath_python-1.1.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:1dbd67318cf2865257b1c598c6f0137a52fcc898b447a5e4ddd55538a905f1d0", size = 5826401, upload-time = "2026-12-09T15:05:09.38Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/9e/1d84dbb2bfd2cb8961c1bfe19eb78aa01d9fa3a20cea1f805dbe38dfcc4f/nvmath_python-1.1.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:253162a8e26fd1a24e9d1342a31d7cf52a8df56a05fcdb230f55e4a1648be9c9", size = 6156530, upload-time = "2026-12-09T15:05:34.836Z" },
+    { url = "https://files.pythonhosted.org/packages/63/0a/169944b127b353c0bbfcf5c394070bffb96f191feb475f2fd7e09187af44/nvmath_python-1.1.0-cp312-cp312-win_amd64.whl", hash = "sha256:1d1120219eb282c3261dbc40403a3844db6231449225483d99183978590572f5", size = 4747576, upload-time = "2026-12-09T15:05:55.78Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/23/f07170f38d2634e2fac58b8612fcf801f64e2c2cb7fe12be4f2c52339f13/nvmath_python-1.1.0-cp312-cp312-win_arm64.whl", hash = "sha256:006c870e80c5815b1c01622ef8f0dbc50d4e9f48901caded00337f8f011a93a3", size = 4002546, upload-time = "2026-12-09T15:06:17.985Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/12/047de49d72684fdb9f26457bdb55d696dae3a94611a4c0c9aafe54ccdbe6/nvmath_python-1.1.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:8c1866be8611c6e4676a4f3cbfcc8cd0d586b822907742f6366367872e18aef9", size = 5831020, upload-time = "2026-12-09T15:06:39.85Z" },
+    { url = "https://files.pythonhosted.org/packages/13/38/59d12487228f1c9e8e5711181deff528ec7b300e94fb719032afae5f14da/nvmath_python-1.1.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:11b246afb84aa06561d83e9b82c6293efd664f06de78b625f96ec2930f1d9d18", size = 6193319, upload-time = "2026-12-09T15:07:37.501Z" },
+    { url = "https://files.pythonhosted.org/packages/72/c0/23fb3d02f8e5b9a1bd03f57ff8b6d9e528d4c4fd76f369e57b2f1c8b04e4/nvmath_python-1.1.0-cp313-cp313-win_amd64.whl", hash = "sha256:e3493ea9637487188f9ff51e3d940354d6a27c03bc5de47be9f1eebd588e0113", size = 4727009, upload-time = "2026-12-09T15:08:08.139Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/e1/57d8f6b68b7cf0dda2d26a4b60e89507f13f5d1fd8f3bf81f57b5f47d21e/nvmath_python-1.1.0-cp313-cp313-win_arm64.whl", hash = "sha256:4a20b61668f35e057d6f2e3847f25b3d735b6477ade0b9e8e7760c87674e18de", size = 3985285, upload-time = "2026-12-09T15:08:24.942Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/2e/9d86d05f6b0e20a5a190c6211e536451d8f793bcb343324bf36d177c447a/nvmath_python-1.1.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:3dcb6265e100b5c226225fd3efcb57cd03fad45cc7e04b6f8acaceb20a1463c7", size = 5883129, upload-time = "2026-12-09T15:08:50.448Z" },
+    { url = "https://files.pythonhosted.org/packages/23/89/91fadc04aa06a84124232922b9463db999c8471f081cc872f9e9b5b16aca/nvmath_python-1.1.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:0edbfb80fa045202de431f79a1e9808d6b43c855d9a2eab01af34384c3f27075", size = 6221204, upload-time = "2026-12-09T15:09:10.139Z" },
+    { url = "https://files.pythonhosted.org/packages/46/8c/817a17b59d02c4d01064127412db17bfdc2a78b8c2b6fd263813e7048d0c/nvmath_python-1.1.0-cp314-cp314-win_amd64.whl", hash = "sha256:ddd1fca98d3bf8fbb46452e9407ecc774005f2dbe34230060fb79b4a5f41a4b4", size = 4859897, upload-time = "2026-12-09T15:09:35.357Z" },
+    { url = "https://files.pythonhosted.org/packages/75/04/7d6e4178cb316c70bc1cbed11ab144e1577489ec05886e06a1aa9cda342a/nvmath_python-1.1.0-cp314-cp314-win_arm64.whl", hash = "sha256:dcc30b6c40331daa372629550537f1da14eec776da8f45e37d2a3467f7ebaa9d", size = 4080661, upload-time = "2026-12-09T15:09:56.288Z" },
+    { url = "https://files.pythonhosted.org/packages/26/d6/568ec50027a00450c2fb06ea1339b4901bad6aa6defc4a9a3958d62acfd9/nvmath_python-1.1.0-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:adf4ad276917cdf98002043e814eb7adbe7af470294194ec9bfc2fddab4a9e62", size = 5835248, upload-time = "2026-12-09T15:10:17.804Z" },
+    { url = "https://files.pythonhosted.org/packages/10/09/ebda124b2c83305581bcb7af062ca7f4e1d75edd138cc012e0c6b983c9dd/nvmath_python-1.1.0-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:8a14980d6c826288cb9348fd07f920ad8b4f136b89a1ac2f0e4e94c6d972fd4f", size = 6124145, upload-time = "2026-12-09T15:11:31.694Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/05/3f50d66fbb485a1d5aa08f4f79a08f20bd03f4531cde09ec283d004a0e8f/nvmath_python-1.1.0-cp314-cp314t-win_amd64.whl", hash = "sha256:82fe63617cd093c8933eab60764d9d14103f9af66bb59b1215da35e792d42771", size = 5544871, upload-time = "2026-12-09T15:11:56.295Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/a1/9b0a93cfff03a85c3e86f2e543f992f96483b339fadc8a81a45c7d4423e6/nvmath_python-1.1.0-cp314-cp314t-win_arm64.whl", hash = "sha256:b220d3d06d9946ad7e997b2ffb82d039f2eb747872418aecc4da39398a21704c", size = 4346195, upload-time = "2026-12-09T15:12:16.419Z" },
+    { url = "https://files.pythonhosted.org/packages/da/ab/736cefa0ca8e0eff41c9773db805cae4cdedb6bce32d532b6ed17ae17473/nvmath_python-1.1.0-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:e8e1641a7b5566ae2809f946a6cee1ea42b269d99e178a26d17ac29cc4c48611", size = 5886921, upload-time = "2026-12-09T15:12:42.599Z" },
+    { url = "https://files.pythonhosted.org/packages/44/59/b5e80c94d9f24c74fd81570a0e85576231f06494b75cd04ab7f59dafab2f/nvmath_python-1.1.0-cp315-cp315-manylinux_2_28_x86_64.whl", hash = "sha256:09cbab6a0041c2fbf99d3fe72504145db474e0dfe660c16902a4bba3ed1450f8", size = 6199482, upload-time = "2026-12-09T15:12:59.772Z" },
+    { url = "https://files.pythonhosted.org/packages/ff/cb/ab3e17faa87dd8f3f4c60c695357bea7f72d85833950d10e1baf1928f45e/nvmath_python-1.1.0-cp315-cp315-win_amd64.whl", hash = "sha256:cec0fe8921e712c1129317e32b776c2c6affc1353fdec26691d9a9c967e41405", size = 4860107, upload-time = "2026-12-09T15:13:24.832Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/16/00e469337e9c88528f7e9e1ffd7d9f3845e9f1d0b88412db2ba11de678d7/nvmath_python-1.1.0-cp315-cp315-win_arm64.whl", hash = "sha256:a2642a2cd29edc3ff2a9b15c8fe89858ebfad9cdc9bb09abab170963ae9fd682", size = 4079194, upload-time = "2026-12-09T15:13:47.084Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/44/1dfe770021ac780f642985e467f98d2a9db618e7c87844ff1cb5e8ce44a3/nvmath_python-1.1.0-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:50b135c5a991b837fe8d9c525314485dc58f9d72a24865fc801db78941796c78", size = 5812459, upload-time = "2026-12-09T15:14:09.592Z" },
+    { url = "https://files.pythonhosted.org/packages/73/6b/653def3d24183b0168f843d8479015e36aa380fe5772b09de3aa0d16f485/nvmath_python-1.1.0-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:cdca63fdee2c11910ccccef3f794248ec5b79867b92538270c2cb029f9136e8c", size = 6071171, upload-time = "2026-12-09T15:14:29.438Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/1e/5c2e5dade0e144c730db567323b256f8c1e23e91951cec1d7bb042c6a36c/nvmath_python-1.1.0-cp315-cp315t-win_amd64.whl", hash = "sha256:c887b20879d8e429c3ef76255014637d6ce4c13185b64f2bb2a0b20b75145b00", size = 5508880, upload-time = "2026-12-09T15:14:51.954Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/db/4dd43aa1cd7e283c266bef9ec32df084e94e7208bfa288231382ffa899e2/nvmath_python-1.1.0-cp315-cp315t-win_arm64.whl", hash = "sha256:18580caa81a6c1ef5e88c5f29cde4a6f5d7b007beddd1c2f0555fc01cf205398", size = 4322093, upload-time = "2026-12-09T15:15:15.864Z" },
 ]
 
 [package.optional-dependencies]
 cu13 = [
     { name = "cuda-bindings" },
     { name = "cuda-core", extra = ["cu13"] },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "curand", "cusolver", "cusparse", "nvrtc"] },
+    { name = "cuda-toolkit", extra = ["cccl", "cublas", "cudart", "cufft", "curand", "cusolver", "cusparse", "nvrtc"] },
     { name = "cutensor-cu13" },
     { name = "nvidia-cudss-cu13" },
 ]
@@ -2620,25 +2637,6 @@ jupyter = [
     { name = "trame-server" },
     { name = "trame-vtk" },
     { name = "trame-vuetify" },
-]
-
-[[package]]
-name = "pywin32"
-version = "312"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/ff/32aa7d2ed0ab12b323aaa64f9b75e6ad4f8fd09f9ccfc28c79414d46838d/pywin32-312-cp312-cp312-win32.whl", hash = "sha256:dab4f65ac9c4e48400a2a0530c46c3c579cd5905ecd11b80692373915269208b", size = 6371877, upload-time = "2026-06-04T07:49:28.836Z" },
-    { url = "https://files.pythonhosted.org/packages/03/d9/77040d3b43df3f3be32ea289433d660d2727f5ba327bc73be835127d9d60/pywin32-312-cp312-cp312-win_amd64.whl", hash = "sha256:b457f6d628a47e8a7346ce22acb7e1a46a4a78b52e1d17e1af56871bd19a93bc", size = 6914841, upload-time = "2026-06-04T07:49:31.85Z" },
-    { url = "https://files.pythonhosted.org/packages/e3/cc/7b1ec671775756020a0ee7f4feeaf3c568f0ab86bd3900088cf986937a92/pywin32-312-cp312-cp312-win_arm64.whl", hash = "sha256:6017c58e12f6809fbb0555b75df144c2922a9ffd18e4b9b5afa863b6c1a9d950", size = 6727901, upload-time = "2026-06-04T07:49:34.244Z" },
-    { url = "https://files.pythonhosted.org/packages/2d/41/12fbfd7f36ed2146d8bc9de96c2741296bf0d490b98508496cff322e274c/pywin32-312-cp313-cp313-win32.whl", hash = "sha256:7a27df850933d16a8eabfbaeb73d52b273e2da667f80d70b01a89d1f6828d02c", size = 6370184, upload-time = "2026-06-04T07:49:36.253Z" },
-    { url = "https://files.pythonhosted.org/packages/ba/db/36a78e3403099d31d9746d13fdcde5accc43c1155f375a34d15983a479a7/pywin32-312-cp313-cp313-win_amd64.whl", hash = "sha256:c53e878d15a1c44788082bfe712a905433473aa38f86375b7cf8b45e3acbaaf9", size = 6914298, upload-time = "2026-06-04T07:49:38.876Z" },
-    { url = "https://files.pythonhosted.org/packages/84/37/c1697194092b76de9ed47ca124323f02c57ffc8a45c06f88a3d5acaf01eb/pywin32-312-cp313-cp313-win_arm64.whl", hash = "sha256:59aba5d5940842075343a5ddc6b11f1cdf0d1567fe745290359dfbcc7c2eb831", size = 6727640, upload-time = "2026-06-04T07:49:41.083Z" },
-    { url = "https://files.pythonhosted.org/packages/fc/2b/1f3cded5822fd49c02f40544cbb5f58c7cfd6b1694869fd476cb6170ee97/pywin32-312-cp314-cp314-win32.whl", hash = "sha256:a77a90fbb6881238d2ca9c6fd797b25817f3768fe78d214a90137ff055a75f5b", size = 6468928, upload-time = "2026-06-04T07:49:43.188Z" },
-    { url = "https://files.pythonhosted.org/packages/21/82/3bf86d2e2808902013132e1ce905a7da0da53790f3836c64bf44d55e24f3/pywin32-312-cp314-cp314-win_amd64.whl", hash = "sha256:a4dd3a848290ef724347b19f301045831d8e802fa4464f491b98b1e0a081432e", size = 7024157, upload-time = "2026-06-04T07:49:45.34Z" },
-    { url = "https://files.pythonhosted.org/packages/a4/0e/73f6d6800b4f27655abd9e9f6aaeaefcddb2b946e4674efa2bab184a7f7b/pywin32-312-cp314-cp314-win_arm64.whl", hash = "sha256:9fce94568364e0155e6dfb781ac5d95903be8baf28670632beab1b523f300daa", size = 6839598, upload-time = "2026-06-04T07:49:47.613Z" },
-    { url = "https://files.pythonhosted.org/packages/eb/61/caa39686032d2ebdd04ff0ab5cbe163126c0066d98e00c9018646e42393b/pywin32-312-cp315-cp315-win32.whl", hash = "sha256:5c1fbe4a937a73ae9297384a3da38518cbc694c68ad8a809b2e19acd350f03ed", size = 6471159, upload-time = "2026-06-04T07:49:50.035Z" },
-    { url = "https://files.pythonhosted.org/packages/0f/cd/7e1de64a4a6f69c04214169657ccab0d93a670ea50e35eb8f489d7378249/pywin32-312-cp315-cp315-win_amd64.whl", hash = "sha256:c2f03a0f73f804a13c2735b99392b0cd426bb4f2c4d0178e5ac966a0f21618d5", size = 7025293, upload-time = "2026-06-04T07:49:54.857Z" },
-    { url = "https://files.pythonhosted.org/packages/23/ed/4532e9388e65fa16b46776ef47ad631a64eda1631884488af707666350ed/pywin32-312-cp315-cp315-win_arm64.whl", hash = "sha256:a8597d28f267b39074aef51fa593530082b39cbe5a074226096857b1fed2dfb9", size = 6840337, upload-time = "2026-06-04T07:49:57.531Z" },
 ]
 
 [[package]]
@@ -3121,7 +3119,7 @@ version = "0.18.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ptyprocess", marker = "os_name != 'nt'" },
-    { name = "pywinpty", marker = "os_name == 'nt' and sys_platform != 'linux'" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "tornado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8a/11/965c6fd8e5cc254f1fe142d547387da17a8ebfd75a3455f637c663fb38a0/terminado-0.18.1.tar.gz", hash = "sha256:de09f2c4b85de4765f7714688fff57d3e75bad1f909b589fde880460c753fd2e", size = 32701, upload-time = "2024-03-12T14:34:39.026Z" }

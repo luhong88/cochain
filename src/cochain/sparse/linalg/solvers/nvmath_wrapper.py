@@ -6,6 +6,7 @@ import weakref
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+import numpy as np
 import torch
 from jaxtyping import Float, Integer
 from torch import Tensor
@@ -28,6 +29,7 @@ except ImportError:
 
 if _HAS_NVMATH:
     from cuda.core import Device
+    from nvmath.bindings import cudss
 
 
 @dataclass
@@ -116,13 +118,6 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 UserWarning,
             )
 
-        if matrix_type == nvmath_sp.DirectSolverMatrixType.SYMMETRIC:
-            warnings.warn(
-                "Solving a symmetric indefinite sparse system with `DirectSolverMatrixType = 'SYMMETRIC'` "
-                "may result in severe precision drop with cuDSS backend < 1.0.0.",
-                UserWarning,
-            )
-
         self.matrix_type = matrix_type
         self.a_val = a_val
         self.a_pattern = a_pattern
@@ -188,6 +183,12 @@ class _NVMathSparseSolver(BaseSparseSolver):
         self._last_b_version = b_flat._version
         self._last_trans = "N"
 
+        # An empty numpy array to hold cudss transpose setting.
+        self._solver_mode_buf = np.empty(
+            (1,),
+            dtype=cudss.get_config_param_dtype(cudss.ConfigParam.SOLVE_MODE),
+        )
+
     @staticmethod
     def _flatten_b(
         b: Float[Tensor, " r *ch"] | Float[Tensor, "b r *ch"],
@@ -233,6 +234,10 @@ class _NVMathSparseSolver(BaseSparseSolver):
         trans: Literal["N", "T"] = "N",
     ) -> Float[Tensor, " c *ch_flat"] | Float[Tensor, "b c *ch_flat"]:
         """Solve a sparse linear system with the given RHS vector using `DirectSolver()`."""
+        if self.solver is None:
+            raise RuntimeError("Solver has been freed.")
+        if trans not in ("N", "T"):
+            raise ValueError(f"Invalid 'trans' argument ('{trans}').")
         if b_flat.device != self.device:
             raise RuntimeError("The input 'b' is not on the same device as the solver.")
         if b_flat.dtype != self.dtype:
@@ -247,7 +252,7 @@ class _NVMathSparseSolver(BaseSparseSolver):
         # Determine whether a and/or b need to be reset with reset_operand().
 
         # For general matrices, if the trans argument is the same as the
-        # previous, then a does not need to be reset.
+        # previous, then A does not need to be reset.
         if (self.matrix_type == nvmath_sp.DirectSolverMatrixType.GENERAL) and (
             trans == self._last_trans
         ):
@@ -259,8 +264,41 @@ class _NVMathSparseSolver(BaseSparseSolver):
             nvmath_sp.DirectSolverMatrixType.SPD,
         ]:
             reset_a = False
+        # General/asymmetric matrix with trans="T" requires setting the solver
+        # to the transpose mode or resetting the matrix operand.
         else:
-            reset_a = True
+            # The transpose mode is not supported for batched A.
+            if self.a_pattern.n_batch_dim > 0:
+                reset_a = True
+            else:
+                try:
+                    # Use an undocumented cudss binding to directly set the solver
+                    # to transpose mode.
+                    self._solver_mode_buf[0] = (
+                        cudss.SolveMode.TRANSPOSE
+                        if trans == "T"
+                        else cudss.SolveMode.NORMAL
+                    )
+
+                    cudss.config_set(
+                        self.solver.config_ptr,
+                        cudss.ConfigParam.SOLVE_MODE,
+                        self._solver_mode_buf.ctypes.data,
+                        self._solver_mode_buf.dtype.itemsize,
+                    )
+                    # Since setting the transpose mode directly in cudss does not
+                    # affect the stored matrix A factorization, the operand does
+                    # not need to be reset.
+                    reset_a = False
+                except (AttributeError, cudss.cuDSSError):
+                    # If attempts to set the transpose mode in cudss is not successful,
+                    # then requesting trans= "T" for a general/asymmetric matrix
+                    # requires the operand A to be reset and refactored. In a
+                    # gradient optimization loop for general/asymmetric matrices
+                    # where the solver is called alternatingly in the normal and
+                    # transpose mode, this essentially invalidates matrix factorization
+                    # caching.
+                    reset_a = True
 
         # If the input b_flat is the same object as the previous b_flat,
         # then b does not need to be reset.
@@ -294,9 +332,6 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 raise RuntimeError("The input 'b' has inconsistent shape.")
 
         stream = torch.cuda.current_stream()
-
-        if self.solver is None:
-            raise RuntimeError("Solver has been freed.")
 
         # Whenever a is reset, needs to retrigger plan() and factorize(), which
         # is expensive. Also note that we use reset_operands_unchecked() because
@@ -456,10 +491,9 @@ def nvmath_direct_solver(
     at most one batch dimension.
     * The sparse indices of `a` will be downcasted to `int32` for compatibility with
     the cuDSS backend.
-    * If `a` is a general, non-symmetric matrix, the solver will need to redo
-    the factorization step in `backward()` for the transposed matrix, because the
-    `DirectSolver` class currently does not expose an option to solve the adjoint
-    system directly.
+    * If `a` is a batched general/non-symmetric matrix, the solver will need to
+    redo the factorization step in `backward()` for the transposed matrix, because
+    cuDSS does not support `SOLVE_MODE = TRANSPOSE` for batched matrices.
     """
     b_flat = _NVMathSparseSolver._flatten_b(b, a.pattern)
 
