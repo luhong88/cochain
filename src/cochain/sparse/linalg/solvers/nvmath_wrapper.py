@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from multiprocessing import Value
+
 __all__ = ["DirectSolverConfig", "nvmath_direct_solver", "NVMathDirectSolver"]
 import warnings
 import weakref
@@ -236,6 +238,8 @@ class _NVMathSparseSolver(BaseSparseSolver):
         """Solve a sparse linear system with the given RHS vector using `DirectSolver()`."""
         if self.solver is None:
             raise RuntimeError("Solver has been freed.")
+        if trans not in ("N", "T"):
+            raise ValueError(f"Invalid 'trans' argument ('{trans}').")
         if b_flat.device != self.device:
             raise RuntimeError("The input 'b' is not on the same device as the solver.")
         if b_flat.dtype != self.dtype:
@@ -489,6 +493,9 @@ def nvmath_direct_solver(
     at most one batch dimension.
     * The sparse indices of `a` will be downcasted to `int32` for compatibility with
     the cuDSS backend.
+    * If `a` is a batched general/non-symmetric matrix, the solver will need to
+    redo the factorization step in `backward()` for the transposed matrix, because
+    cuDSS does not support `SOLVE_MODE = TRANSPOSE` for batched matrices.
     """
     b_flat = _NVMathSparseSolver._flatten_b(b, a.pattern)
 
