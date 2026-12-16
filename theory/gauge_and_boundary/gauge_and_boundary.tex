@@ -1,0 +1,2994 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{cmbright}
+
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{bm}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{url}
+
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\img}{img}
+\DeclareMathOperator{\grad}{grad}
+\DeclareMathOperator{\curl}{curl}
+\DeclareMathOperator{\dive}{div}
+\DeclareMathOperator{\rot}{rot}
+\DeclareMathOperator{\trt}{tr}
+\DeclareMathOperator{\trn}{tr_\star}
+
+\newcommand{\up}{\mathrm{up}}
+\newcommand{\down}{\mathrm{down}}
+
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=green,urlcolor=cyan}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\Crefname{corollary}{Corollary}{Corollaries}
+\crefname{definition}{Definition}{Definitions}
+\Crefname{definition}{Definition}{Definitions}
+\crefname{example}{Example}{Examples}
+\Crefname{example}{Example}{Examples}
+\crefname{remark}{Remark}{Remarks}
+\Crefname{remark}{Remark}{Remarks}
+
+\title{Note on gauge freedom and boundary conditions\\
+    in discrete Hodge Laplacians}
+\author{Lu Hong}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\paragraph{How to read this note.}
+
+The main development is strictly finite-dimensional and discrete-first.
+\Cref{sec:hodge} introduces discrete Hodge operators, proves the
+finite-dimensional Hodge theorem, derives incidence and Laplacian rank formulas
+on two- and three-dimensional meshes, and sets up linear systems in both primal
+and mixed forms. \Cref{sec:bc} incorporates homogeneous boundary conditions at
+the discrete level by replacing the full cochain complex of a mesh with a
+relative cochain complex, showing how boundary partitions govern the harmonic
+nullspace and why complex restriction must precede operator assembly.
+\Cref{sec:gauge} analyzes the resulting harmonic, exact, and co-exact gauge
+freedoms and constructs nonsingular gauge-fixed solvers.
+\Cref{sec:bc_inhomogeneous} reduces inhomogeneous boundary data to affine shifts
+of the same homogeneous operators, and \Cref{sec:spectrum} treats generalized
+eigenproblems and reverse-mode automatic differentiation through eigensolvers
+and gauge-fixed linear solves. Only \Cref{sec:continuum} invokes the continuum
+finite element exterior calculus (FEEC) interpretation, serving as an optional
+dictionary to differential forms, boundary traces, and analytic convergence
+scope, followed by a self-contained implementation checklist.
+
+\paragraph{Note on the word ``mixed.''}
+
+Two standard but unrelated uses of ``mixed'' appear in Hodge Laplacian problems:
+\begin{enumerate}
+    \item the \emph{AFW mixed formulation} (\Cref{sec:systems,sec:gauge_afw}),
+          which introduces an auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$
+          to avoid inverting $M_{k-1}$; and
+    \item \emph{mixed boundary conditions} (\Cref{sec:bc,sec:bc_inhomogeneous}),
+          which partition the mesh boundary $\partial K$ into a constrained
+          subcomplex $\Gamma_T$ and a complementary free portion $\Gamma_N$.
+\end{enumerate}
+To avoid ambiguity, we always qualify which sense is meant.
+
+% ==============================================================================
+\section{Discrete Hodge operators and the Hodge decomposition}
+\label{sec:hodge}
+% ==============================================================================
+
+\subsection{Cochains, coboundaries, and mass matrices}
+\label{sec:cochains}
+
+Let $K$ be a finite, pure, and oriented simplicial complex (e.g., a triangular
+surface or a tetrahedral volume mesh). A $k$-cochain $\phi$, or a discrete
+$k$-form, is a linear functional determined by the value
+$\phi_\sigma \in \mathbb{R}$ it assigns to each oriented $k$-simplex $\sigma$ of
+$K$. The collection of all such cochains of a given degree $k$ forms a vector
+space $C^k(K)$ over $\mathbb R$, which is called the $k$th cochain group. If $K$
+contains $N_k$ oriented $k$-simplices, $\dim C^k(K) = N_k$ and
+$C^k(K) \cong \mathbb{R}^{N_k}$. We will refer to the $\phi_\sigma$'s of $\phi$
+as its entries, simplex values, or scalar degrees of freedom.
+
+The (co)face relations among the simplices of adjacent degrees are encoded by
+the coboundary operator $d_k$, also known as the discrete exterior derivative;
+algebraically, the coboundary operator is represented by the signed incidence
+matrix
+\begin{equation}
+    d_k : C^k(K)
+    \longrightarrow C^{k+1}(K), \qquad d_k
+    \in             \mathbb{R}^{N_{k+1} \times N_k}. \label{eq:coboundary}
+\end{equation}
+The elements of $d_k$ lie in $\{-1, 0, +1\}$; a nonzero $[d_k]_{ij}$ indicates
+that the $j$th oriented $k$-simplex is a face of the $i$th oriented
+$(k + 1)$-simplex, and the sign represents the relative orientation between the
+two simplices. Because of the signed incidence relations, taking a composition
+of two coboundary operators of adjcent degrees gives zero (i.e., the boundary of
+a boundary vanishes); this is the key cochain-complex identity
+\begin{equation}
+    d_{k+1} d_k = 0 \label{eq:dd_zero}
+\end{equation}
+for all $k \ge 0$, where we set $C^k(K) = \{0\}$ and $d_k = 0$ outside the
+degrees present in $K$. Together, the sequence of cochain groups and associated
+coboundary operators form what is known as a chain complex $(C^\bullet, d)$
+\begin{equation}
+    \cdots \xrightarrow{d_{k-2}} C^{k-1} \xrightarrow{d_{k-1}} C^k \xrightarrow{d_k} C^{k+1} \xrightarrow{d_{k+1}} \cdots \label{eq:abstract_cochain_sequence}
+\end{equation}
+
+Equation \eqref{eq:dd_zero} implies $\img(d_{k-1}) \subseteq \ker(d_k)$; this
+allows us to define the quotient space
+\begin{equation}
+    H^k(C^\bullet) = \ker(d_k) / \img(d_{k-1}), \label{eq:cohomology_def}
+\end{equation}
+which is the $k$th cohomology space of the cochain complex $(C^\bullet, d)$. The
+dimension of $H^k$ is called the $k$th Betti number,
+\begin{equation}
+    b_k = \dim H^k(C^\bullet)
+        = \dim\ker(d_k) - \rank(d_{k-1}). \label{eq:betti_def}
+\end{equation}
+Because $d_k$ encodes only connectivity and orientation, cohomology is purely
+topological.
+
+Metric and geometric information enters exclusively through symmetric positive
+definite (SPD) mass matrices $M_k \in \mathbb{R}^{N_k \times N_k}$. In finite
+element exterior calculus (FEEC) \cite{Hiptmair2002, ArnoldFalkWinther2006},
+$M_k$ is the sparse consistent $L^2$ Gram matrix of a finite-element $k$-form
+basis (such as the lowest-order Whitney forms), which is SPD on any
+nondegenerate mesh. In discrete exterior calculus (DEC) \cite{Hirani2003,
+DesbrunEtAl2005}, $M_k$ (more commonly written as $\star_k$) is the diagonal
+Hodge star matrix comparing primal $k$-simplex measures with dual $(n - k)$-cell
+measures; its positive definiteness depends on the mesh geometry and the assumed
+dual complex (e.g. for the circumcentric duals, the primal simplices are
+required to be well-centered to achieve SPD Hodge stars). Throughout this note,
+we use $M_k$ to denote any SPD matrix on $C^k(K)$, which induces the $L^2$ inner
+product and norm
+\begin{equation}
+    \langle \phi, \eta \rangle_{M_k}
+    = \phi^T M_k \eta, \qquad \|\phi\|_{M_k}^2
+    = \phi^T M_k \phi, \label{eq:mass_inner_product}
+\end{equation}
+respectively, for any $\phi, \eta \in C^k(K)$. We will refer to this
+metric-augmented cochain complex structure as $(C^\bullet, d, M)$.
+
+\subsection{Codifferentials and weak Hodge Laplacians}
+\label{sec:codiff_laplacian}
+
+Given $(C^\bullet, d, M)$, the discrete codifferential
+$\delta_k : C^k \to C^{k-1}$ is defined as the adjoint of $d_{k-1}$ with respect
+to the mass inner products:
+\begin{equation}
+    \langle d_{k-1}\alpha, \phi \rangle_{M_k}
+    =   \langle \alpha, \delta_k\phi \rangle_{M_{k-1}} \qquad \forall\, \alpha
+    \in C^{k-1},\ \phi
+    \in C^k. \label{eq:codiff_adjoint_def}
+\end{equation}
+Writing out the inner product gives
+$\alpha^T d_{k-1}^T M_k \phi = \alpha^T M_{k-1}\delta_k\phi$, which implies that
+\begin{equation}
+    \delta_k = M_{k-1}^{-1}d_{k-1}^T M_k. \label{eq:codiff_explicit_def}
+\end{equation}
+Similar to \eqref{eq:dd_zero}, the codifferentials also satisfies
+$\delta_{k-1}\delta_{k} = M_{k-2}^{-1}(d_{k-1}d_{k-2})^T M_k = 0$. Note that,
+unlike $d_k$, the codifferential is a metric-dependent operator.
+
+With the coboundary and codifferential operators, we can assemble the Hodge
+Laplacians.
+
+\begin{definition}[Hodge Laplacians]
+    \label{def:hodge_operators}
+    On a finite cochain complex $(C^\bullet, d, M)$, the Hodge $k$-Laplacian and
+    its down and up components are
+    \begin{equation}
+        L_k = L_k^\down + L_k^\up, \qquad L_k^\down
+            = d_{k-1}\delta_k, \qquad L_k^\up
+            = \delta_{k+1} d_k. \label{eq:strong_hodge_laplacian}
+    \end{equation}
+    The weak Hodge $k$-Laplacian, or the $k$-form stiffness matrix, and its down
+    and up components are
+    \begin{equation}
+        S_k = M_k L_k
+            = S_k^\down + S_k^\up, \qquad S_k^\down
+            = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k, \qquad S_k^\up
+            = d_k^T M_{k+1} d_k. \label{eq:weak_hodge_laplacian}
+    \end{equation}
+    At an endpoint of the cochain complex where $C^{k-1} = \{0\}$ or
+    $C^{k+1} = \{0\}$, the corresponding down or up term is omitted.
+\end{definition}
+
+In this note, we will refer to $L_k$ as the ``strong'' Hodge Laplacian to more
+clearly distinguish it from the weak Hodge Laplacian $S_k$. The weak Hodge
+Laplacians are often preferred in practice because, in general, $S_k$ and its
+down and up components are symmetric positive semidefinite (SPSD) with respect
+to the Euclidean inner product, but $L_k$ is not. More specifically, $L_k$ and
+its down and up components are self-adjoint and positive semidefinite (PSD) with
+respect to the $M_k$-inner product; e.g.,
+\begin{equation}
+    \langle L_k\phi, \eta\rangle_{M_k}
+    = \phi^T S_k \eta
+    = \langle \phi, L_k \eta\rangle_{M_k}. \label{eq:hodge_laplacian_self_adjoint}
+\end{equation}
+
+\begin{definition}[Closed and co-closed forms.]
+    \label{def:closed_coclosed}
+    A $k$-cochain $\phi$ is closed if $d_k\phi = 0$, and it is co-closed if
+    $\delta_k\phi = 0$.
+\end{definition}
+
+We record here the quadratic forms associated with the weak down and up Hodge
+Laplacians:
+\begin{equation}
+    \phi^T S_k^\down \phi
+    = \|\delta_k \phi\|_{M_{k-1}}^2
+    = \|d_{k-1}^T M_k \phi\|_{M_{k-1}^{-1}}^2, \qquad \phi^T S_k^\up \phi
+    = \|d_k \phi\|_{M_{k+1}}^2. \label{eq:up_down_quadratics}
+\end{equation}
+These quadratic forms are closely related to the concept of closed and co-closed
+forms. Geometrically, $\phi^T S_k^\up \phi$ measures how far $\phi$ is from
+being closed ($d_k\phi = 0$), while $\phi^T S_k^\down \phi$ measures how far
+$\phi$ is from being co-closed ($\delta_k\phi = 0$), or equivalently, how
+$M_k$-orthogonal $\phi$ is to exact cochains in $\img d_{k-1}$.
+
+\begin{remark}[Dual space]
+    \label{rem:dual_space}
+    There is a deeper distinction between $L_k$ and $S_k$ besides the fact that
+    the latter is a symmetric matrix. The mass matrix can be viewed as a mapping
+    $M_k: C^k(K) \to C^k(K)^*$ from the space of $k$-cochains to its dual space
+    $C^K(K)^*$, which is isomorphic to the chain group $C_k(K)$ (defined as the
+    vector space over $\mathbb R$ spanned by the $N_k$ oriented $k$-simplices in
+    $K$). Therefore, while $L_k: C^k(K) \to C^k(K)$ is an endomorphism that maps
+    a $k$-cochain to a $k$-cochain, $S_k: C^k(K) \to C^k(K)^*$ maps $k$-cochains
+    to the linear functionals in $C^k(K)^*$, which can be identified with the
+    $k$-chains. Because we have associated $C^k(K)$ with the metric $M_k$, the
+    induced metric on $C^k(K)^*$ is $M_k^{-1}$; this also explains why
+    $d_{k-1}^T M_k \phi \in C^{k-1}(K)^*$ is measured in the $M_{k-1}^{-1}$-norm
+    in \eqref{eq:up_down_quadratics} (note that
+    $d_{k-1}^T: C^k(K)^* \to C^{k-1}(K)^*$ is the boundary operator, the dual to
+    $d_{k-1}$).
+\end{remark}
+
+\paragraph{Relation to vector calculus.}
+
+When the cochain complex $(C^\bullet, d, M)$ is immersed in $\mathbb R^2$ or
+$\mathbb R^3$, the standard music isomorphism allows us to identify the cochains
+with scalar/vector proxy fields and the coboundary/codifferential operators with
+the corresponding vector calculus operators:
+\begin{center}
+    \begin{tabular}{cc|cc}
+        \hline
+         \multicolumn{2}{c|}{Three dimensions}   &                             \multicolumn{2}{c}{Two dimensions}                             \\
+        cochain operator & vector-calculus proxy & cochain operator &                          vector-calculus proxy                          \\
+        \hline
+        $d_0,\ \delta_1$ &  $\grad,\  - \dive$   & $d_0,\ \delta_1$ &                           $\grad,\  - \dive$                            \\
+        $d_1,\ \delta_2$ &  $\curl,\  + \curl$   & $d_1,\ \delta_2$ & $\rot\text{ (scalar)},\  + \curl_{\mathrm{2D}}\text{ ($\nabla^\perp$)}$ \\
+        $d_2,\ \delta_3$ &  $\dive,\  - \grad$   &       ---        &                                   ---                                   \\
+        \hline
+    \end{tabular}
+\end{center}
+Here $\rot\mathbf{u} = \partial_x u_y - \partial_y u_x$ and
+$\curl_{\mathrm{2D}}\psi = (\partial_y\psi, -\partial_x\psi)^T$. This
+correspondence makes clear some terminologies used when discussing Hodge
+Laplacians; some examples in $\mathbb R^3$ include
+\begin{enumerate}
+    \item Both $L_1$ and $L_2$ correspond to the vector Laplacian
+          $\curl\curl - \grad\dive$; however, the roles of the down and up
+          components between these two dimensions are reversed: $L_1^\up$ is the
+          curl-curl component and $L_1^\down$ is the grad-div component, while
+          $L_2^\up$ is the grad-div component and $L_2^\down$ is the curl-curl
+          component.
+    \item $\ker(d_1)$ is the vector space of discrete curl-free edge fields,
+          while $\ker(d_0^T M_1)$ is the vector space of discrete
+          divergence-free edge fields.
+\end{enumerate}
+
+\subsection{Harmonic forms and the finite-dimensional Hodge decomposition}
+\label{sec:hodge_decomp}
+
+\paragraph{Linear algebra preliminaries.}
+
+We begin by recording, without proofs, five results from linear algebra.
+
+\begin{lemma}
+    \label{lem:kernel_invariance}
+    For any matrix $A \in \mathbb R^{n \times k}$ and invertible matrix
+    $M \in \mathbb R^{n \times n}$,
+    \begin{equation}
+        \ker(M A) = \ker(A)
+    \end{equation}
+\end{lemma}
+
+\begin{lemma}
+    \label{lem:rank_preservation}
+    For any matrix $A \in \mathbb R^{n \times k}$ and invertible matrices
+    $P \in \mathbb R^{n \times n}$ and $Q \in \mathbb R^{k \times k}$,
+    \begin{equation}
+        \rank(A) = \rank(A A^T) = \rank(PA) = \rank(AQ) = \rank(PAQ)
+    \end{equation}
+\end{lemma}
+
+\begin{lemma}
+    \label{lem:spsd_quadratic_form}
+    Let $A \in \mathbb R^{n \times n}$ be an SPSD matrix, then
+    \begin{equation}
+        x^T A x = 0 \iff x \in \ker(A)
+    \end{equation}
+    for all $x \in \mathbb R^n$.
+\end{lemma}
+
+\begin{lemma}
+    \label{lem:sum_orthogonal_complement}
+    Let $V$ be a vector space with the inner product
+    $\langle \cdot, \cdot \rangle_M$. For any two subspaces $U, W \subseteq V$,
+    their direct sum satisfies
+    \begin{equation}
+        (U + W)^{\perp_M} = U^{\perp_M} \cap W^{\perp_M}.
+    \end{equation}
+\end{lemma}
+
+\begin{lemma}
+    \label{lem:quotient_space_isomorphism}
+    If a vector space $V$ admits a direct sum decomposition $V = U \oplus W$,
+    then there is a vector space isomorphism $V/U \cong W$.
+\end{lemma}
+
+\paragraph{Hodge decomposition.}
+
+Given \cref{def:closed_coclosed}, we investigate in this section a class of
+cochains that are both closed and co-closed. Such cochains are called discrete
+harmonics, and the vector space of discrete harmonics is known as the discrete
+harmonic space. More formally, we define the discrete harmonic space as
+\begin{equation}
+    \mathcal{H}^k = \ker(d_k)
+                    \cap \ker(d_{k-1}^T M_k). \label{eq:harmonic_space}
+\end{equation}
+Here, $\ker(d_{k-1}^T M_k) = \ker(\delta_k)$ because of
+\cref{lem:kernel_invariance}. Note the asymmetry in \eqref{eq:harmonic_space}:
+the closedness condition $d_k\phi = 0$ is purely topological, whereas the
+co-closedness condition $d_{k-1}^T M_k \phi = 0$ depends on the metric $M_k$.
+Nevertheless, as the following theorem shows, the dimension of $\mathcal{H}^k$
+is purely topological.
+
+\begin{theorem}[Hodge decomposition]
+    \label{thm:discrete_hodge}
+    Let $(C^\bullet, d, M)$ be a finite cochain complex. For every degree $k$:
+    \begin{enumerate}
+        \item The kernels of the strong and weak Hodge Laplacians coincide with
+              the discrete harmonic space:
+              \begin{equation}
+                  \ker(S_k)
+                  = \ker(L_k)
+                  = \mathcal{H}^k. \label{eq:laplacian_kernel_harmonic}
+              \end{equation}
+        \item $C^k$ splits into the $M_k$-orthogonal direct sum
+              \begin{equation}
+                  C^k
+                  = \img(d_{k-1})
+                    \oplus_{M_k} \img(\delta_{k+1})
+                    \oplus_{M_k} \mathcal{H}^k. \label{eq:discrete_hodge_decomposition}
+              \end{equation}
+        \item Each cohomology class in
+              $H^k(C^\bullet) = \ker(d_k)/\img(d_{k-1})$ has a unique harmonic
+              representative, giving a vector space isomorphism
+              $\mathcal{H}^k \cong H^k(C^\bullet)$; therefore,
+              \begin{equation}
+                  \dim \mathcal{H}^k = \dim H^k(C^\bullet)
+                                     = b_k. \label{eq:harmonic_dim_betti}
+              \end{equation}
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    Since $M_k$ is invertible and $S_k = M_k L_k$, by
+    \cref{lem:kernel_invariance} we have $\ker(S_k) = \ker(L_k)$. By
+    \eqref{eq:up_down_quadratics} and \cref{lem:spsd_quadratic_form},
+    \begin{equation}
+        \phi^T S_k \phi = \|d_{k-1}^T M_k \phi\|_{M_{k-1}^{-1}}^2
+                          + \|d_k \phi\|_{M_{k+1}}^2,
+    \end{equation}
+    which vanishes if and only if $d_{k-1}^T M_k \phi = 0$ and $d_k \phi = 0$.
+    Together, these results prove \eqref{eq:laplacian_kernel_harmonic}.
+
+    Next, the $M_k$-orthogonal complement of $\img(d_{k-1})$ in $C^k$ is
+    precisely
+    \begin{equation}
+        \img(d_{k-1})^{\perp_{M_k}} = \{ \phi \in C^k : \alpha^T d_{k-1}^T M_k \phi = 0,\, \forall\,\alpha \in C^{k-1} \}
+                                    = \ker(d_{k-1}^T M_k).
+    \end{equation}
+    Similarly,
+    \begin{equation}
+        \img(\delta_{k+1})^{\perp_{M_k}} = \{\psi \in C^k : \beta^T M_{k+1} d_k \psi = 0,\, \forall\,\beta \in C^{k+1}\}
+                                         = \ker(d_k).
+    \end{equation}
+    Because of \eqref{eq:dd_zero}, we have
+    $\img(d_{k-1}) \subseteq \ker(d_k) = \img(\delta_{k+1})^{\perp_{M_k}}$, so
+    $\img(d_{k-1})$ and $\img(\delta_{k+1})$ are mutually $M_k$-orthogonal. By
+    \cref{lem:sum_orthogonal_complement}, the $M_k$-orthogonal complement of
+    their direct sum $\img(d_{k-1}) \oplus_{M_k} \img(\delta_{k+1})$ is the
+    intersection of their individual orthogonal complements; i.e.,
+    $\ker(d_{k-1}^T M_k) \cap \ker(d_k) = \mathcal{H}^k$. In general, for any
+    subspace $U$ of a finite-dimensional vector space $V$, $V$ admits a unique
+    split $V = U \oplus U^\perp$; substituting
+    $\img(d_{k-1}) \oplus_{M_k} \img(\delta_{k+1})$ for $U$ and $C^k$ for V
+    gives \eqref{eq:discrete_hodge_decomposition}.
+
+    Finally, intersecting \eqref{eq:discrete_hodge_decomposition} with
+    $\ker(d_k)$ and using $\img(d_{k-1}) \subseteq \ker(d_k)$ and
+    $\ker(d_k) \cap \img(\delta_{k+1}) = \{0\}$ yields the $M_k$-orthogonal
+    splitting
+    \begin{equation}
+        \ker(d_k) = \img(d_{k-1})
+                    \oplus_{M_k} \mathcal{H}^k. \label{eq:ker_d_split}
+    \end{equation}
+    \eqref{eq:harmonic_dim_betti} then follows from
+    \cref{lem:quotient_space_isomorphism} and \eqref{eq:cohomology_def}.
+\end{proof}
+
+\begin{definition}[Exact and co-exact forms]
+    \label{def:exact_coexact}
+    A $k$-cochain $\phi$ is exact if $\phi = d_{k-1}\alpha$ for some
+    $\alpha \in C^{k-1}$; a $k$-cochain $\phi$ is co-exact if
+    $\phi = \delta_{k+1}\beta$ for some $\beta \in C^{k+1}$.
+\end{definition}
+
+By \eqref{eq:discrete_hodge_decomposition}, every $k$-cochain $\omega \in C^k$
+admits a unique decomposition
+\begin{equation}
+    \omega =   d_{k-1}\alpha + \delta_{k+1}\beta + h, \qquad h
+           \in \mathcal{H}^k, \label{eq:hodge_element_split}
+\end{equation}
+into exact, co-exact, and harmonic components. Note that while the potentials
+$\alpha$ and $\beta$ need not be unique, the three components on the right-hand
+side of \eqref{eq:hodge_element_split} are uniquely determined. A special case
+of \eqref{eq:hodge_element_split} is the discrete Helmholtz--Hodge decomposition
+of 3D vector fields ($k = 1$) into curl-free, divergence-free, and harmonic
+fields.
+
+\paragraph{Computing the Hodge decomposition.}
+
+Given a $k$-cochain $\omega$ and an $M_k$-orthonormal basis matrix
+$H \in \mathbb{R}^{N_k \times b_k}$ of $\mathcal{H}^k$ (i.e., $H$ satisfies
+$H^T M_k H = I_{b_k}$). To compute the the Hodge decomposition
+\eqref{eq:hodge_element_split}, first define the $M_k$-orthogonal projector onto
+$\mathcal{H}^k$ is
+\begin{equation}
+    P_H = H H^T M_k. \label{eq:harmonic_projector}
+\end{equation}
+As with other projection operators, $P_H$ is idempotent ($P_H^2 = P_H$) and
+self-adjoint with respect to $M_k$
+($\langle P_H \phi, \eta \rangle_{M_k} = \langle \phi, P_H \eta \rangle_{M_k}$).
+With $P_H$, the harmonic component of $\omega$ can be extracted as
+$h = P_H \omega = H H^T M_k \omega$. Since the remainder $\omega - h$ is
+$M_k$-orthogonal to $\mathcal{H}^k$, the linear system
+\begin{equation}
+    S_k \phi = M_k(\omega - h) \label{eq:hodge_potential_system}
+\end{equation}
+is consistent (see \Cref{thm:solvability}) and may be solved for a potential
+$\phi$. Because $L_k\phi = \omega - h$, the exact and co-exact components are
+recovered directly as
+\begin{equation}
+    \omega_{\mathrm{exact}}
+    = L_k^\down \phi
+    = d_{k-1}\delta_k \phi, \qquad \omega_{\mathrm{coexact}}
+    = L_k^\up \phi
+    = \delta_{k+1} d_k \phi. \label{eq:hodge_recover_parts}
+\end{equation}
+Note that this decomposition is invariant to any shifts of $\phi$ by an
+arbitrary harmonic vector, because both $L_k^\down$ and $L_k^\up$ annihilate
+$\mathcal{H}^k$.
+
+\subsection{Rank-nullity identities on 2D and 3D meshes}
+\label{sec:ranks}
+
+Combining \Cref{thm:discrete_hodge} with the quadratic forms
+\eqref{eq:up_down_quadratics}, this section gives an explicit account of the
+rank and nullity of the (weak) Hodge Laplacians and its down and up components
+on 2D and 3D meshes. Note that the tables below hold true regardless of the
+ambient dimension.
+
+\begin{lemma}[Kernels and ranks of Laplacians]
+    \label{lem:sublaplacian_ranks}
+    For any finite cochain complex $(C^\bullet, d, M)$, the kernel and rank of
+    $S_k^\down$ and $S_K^\up$ are
+    \begin{alignat}{2}
+        \ker(S_k^\down) & = \ker(d_{k-1}^T M_k) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k, & \quad \rank(S_k^\down) & = \rank(d_{k-1}), \label{eq:down_kernel_rank} \\
+        \ker(S_k^\up)   & = \ker(d_k) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k,                & \quad \rank(S_k^\up)   & = \rank(d_k). \label{eq:up_kernel_rank}
+    \end{alignat}
+    For the full Hodge Laplacian, $\ker(S_k) = \mathcal{H}^k$ and
+    \begin{equation}
+        \rank(S_k) = \rank(S_k^\up) + \rank(S_k^\down)
+                   = N_k - b_k. \label{eq:full_kernel_rank}
+    \end{equation}
+    Consequently, the coboundary operator ranks satisfy the recursion
+    \begin{equation}
+        \rank(d_k) = N_k - b_k - \rank(d_{k-1}), \qquad \rank(d_{-1})
+                   = 0. \label{eq:rank_recursion}
+    \end{equation}
+\end{lemma}
+
+\begin{proof}
+    By \cref{lem:spsd_quadratic_form} and \eqref{eq:up_down_quadratics},
+    $\phi \in \ker(S_k^\down)$ iff $\|d_{k-1}^T M_k\phi\|_{M_{k-1}^{-1}}^2 = 0$,
+    or, equivalently, $d_{k-1}^T M_k\phi = 0$; therefore,
+    $\phi \in \ker(S_k^\down)$ iff $\phi \in \img(d_{k-1})^{\perp_{M_k}}$. By
+    \eqref{eq:discrete_hodge_decomposition}, this orthogonal complement equals
+    $\img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$. Writing $S_k^\down = B B^T$
+    with $B = M_k d_{k-1} M_{k-1}^{-1/2}$ shows
+    $\rank(S_k^\down) = \rank(B) = \rank(d_{k-1})$ by
+    \cref{lem:rank_preservation} because both $M_k$ and $M_{k-1}^{-1/2}$ are
+    invertible. Similarly, $\phi \in \ker(S_k^\up)$ iff
+    $\|d_k\phi\|_{M_{k+1}}^2 = 0$, or, equivalently $d_k\phi = 0$; the
+    orthogonal decomposition of $\ker(d_k)$ is \eqref{eq:ker_d_split}, and
+    rank-nullity gives $\rank(S_k^\up) = N_k - \dim\ker(d_k) = \rank(d_k)$.
+
+    Lastly,
+    \begin{equation}
+        \rank(S_k) = N_k - \dim\ker(S_k)
+                   = N_k - b_k \label{eq:laplacian_rank_nullity}
+    \end{equation}
+    by \Cref{thm:discrete_hodge} and
+    \begin{equation}
+        b_k = (N_k - \rank(d_k))
+              - \rank(d_{k-1}) \label{eq:betti_and_coboundary_ranks}
+    \end{equation}
+    by \eqref{eq:cohomology_def}. Rearranging
+    \eqref{eq:betti_and_coboundary_ranks} gives \eqref{eq:rank_recursion}.
+    Combining \eqref{eq:laplacian_rank_nullity} and
+    \eqref{eq:betti_and_coboundary_ranks} gives
+    \begin{equation}
+        \rank(S_k) = \rank(d_k) + \rank(d_{k-1})
+                   = \rank(S_k^\up) + \rank(S_k^\down).
+    \end{equation}
+\end{proof}
+
+\paragraph{Explicit ranks on a 2D mesh.}
+
+Let $K$ be a finite simplicial complex of dimension at most two, with
+$N_0 = |V|$ vertices, $N_1 = |E|$ edges, and $N_2 = |F|$ triangles. By
+\eqref{eq:rank_recursion}, $\rank(d_0) = |V| - b_0$ at $k = 0$ (concretely,
+$(d_0\alpha)_{e_{ij}} = \alpha_j - \alpha_i$ vanishes iff $\alpha$ is constant
+on each of the $b_0$ connected components of $K$). At $k = 2$, $d_2 = 0$ and
+$\ker(d_2) = C^2(K) \cong \mathbb{R}^{|F|}$ because there is no
+three-dimensional simplices; thus
+$b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
+\eqref{eq:down_kernel_rank}, \eqref{eq:up_kernel_rank} and
+\eqref{eq:full_kernel_rank},
+\begin{center}
+    \begin{tabular}{cccc}
+        \hline
+        Degree  &              $\rank(S_k)$               & $\rank(S_k^\up)$ & $\rank(S_k^\down)$ \\
+        \hline
+        $k = 0$ &               $|V| - b_0$               &   $|V| - b_0$    &        ---         \\
+        $k = 1$ & $|E| - b_1 = (|V| + |F|) - (b_0 + b_2)$ &   $|F| - b_2$    &    $|V| - b_0$     \\
+        $k = 2$ &               $|F| - b_2$               &       ---        &    $|F| - b_2$     \\
+        \hline
+    \end{tabular}
+\end{center}
+For $k = 1$, note that $|E| - b_1 = (|V| + |F|) - (b_0 + b_2)$ is a restatement
+of the Euler--Poincar\'e identity $\chi(K) = |V| - |E| + |F| = b_0 - b_1 + b_2$.
+
+\paragraph{Explicit ranks on a 3D mesh.}
+
+Now let $K$ have dimension at most three, with $N_3 = |T|$ tetrahedra. Applying
+\eqref{eq:rank_recursion} for $k = 0, 1$ and 3 (where $d_3 = 0$) gives
+\begin{equation}
+    \rank(d_0) = |V| - b_0, \qquad \rank(d_1)
+               = |E| - |V| + b_0 - b_1, \qquad \rank(d_2)
+               = |T| - b_3. \label{eq:tetrahedral_ranks}
+\end{equation}
+As in the 2D case, these results, together with \eqref{eq:down_kernel_rank},
+\eqref{eq:up_kernel_rank} and \eqref{eq:full_kernel_rank}, yield
+\begin{center}
+    \begin{tabular}{cccc}
+        \hline
+        Degree  & $\rank(S_k)$ &    $\rank(S_k^\up)$     &   $\rank(S_k^\down)$    \\
+        \hline
+        $k = 0$ & $|V| - b_0$  &       $|V| - b_0$       &           ---           \\
+        $k = 1$ & $|E| - b_1$  & $|E| - |V| + b_0 - b_1$ &       $|V| - b_0$       \\
+        $k = 2$ & $|F| - b_2$  &       $|T| - b_3$       & $|E| - |V| + b_0 - b_1$ \\
+        $k = 3$ & $|T| - b_3$  &           ---           &       $|T| - b_3$       \\
+        \hline
+    \end{tabular}
+\end{center}
+For $k = 2$,
+$\rank(d_2) + \rank(d_1) = (|T| - b_3) + (|E| - |V| + b_0 - b_1) = |F| - b_2$ is
+again a restatement of the Euler--Poincar\'e identity
+$\chi(K) = |V| - |E| + |F| - |T| = b_0 - b_1 + b_2 - b_3$.
+
+\subsection{Linear systems, solvability, and the AFW mixed formulation}
+\label{sec:systems}
+
+In applications we solve Hodge Laplacian systems for an unknown $k$-cochain
+$\phi \in C^k$ in either strong form or weak form:
+\begin{equation}
+    L_k \phi =                   \omega \qquad
+             \Longleftrightarrow \qquad S_k \phi
+             =                   f, \quad\text{where } f
+             =                   M_k \omega. \label{eq:primal_systems}
+\end{equation}
+Here $\omega \in C^k(K)$ is a prescribed strong-form source cochain, whereas
+$f \in C^k(K)^*$ is the weak-form right-hand side called the load (vector).
+
+\begin{theorem}[Solvability of Hodge Laplacian systems]
+    \label{thm:solvability}
+    The weak linear system $S_k\phi = f$ is consistent (i.e., admits at least
+    one solution) if and only if the load $f$ is compatible---that is,
+    Euclidean-orthogonal to the discrete harmonic space:
+    \begin{equation}
+        h^T f =   0 \qquad \forall\, h
+              \in \mathcal{H}^k. \label{eq:weak_compatibility}
+    \end{equation}
+    Equivalently, the strong system $L_k\phi = \omega$ is consistent if and only
+    if the source $\omega$ satisfies $\omega \perp_{M_k} \mathcal{H}^k$, i.e.,
+    $\langle \omega, h \rangle_{M_k} = 0$ for all $h \in \mathcal{H}^k$.
+\end{theorem}
+
+\begin{proof}
+    Because $S_k$ is symmetric, the fundamental theorem of linear algebra gives
+    $\img(S_k) = \ker(S_k)^\perp$ in the Euclidean inner product, and
+    $\ker(S_k) = \mathcal{H}^k$ by \Cref{thm:discrete_hodge}. Substituting
+    $f = M_k\omega$ gives
+    $h^T f = \omega^T M_k h = \langle \omega, h \rangle_{M_k}$.
+\end{proof}
+
+More generally, for any symmetric operator $A$ on $C^k$ (such as $S_k$,
+$S_k^\up$, or $S_k^\down$), a linear system $A\phi = f$ is \emph{consistent} if
+and only if its load $f$ is compatible with $A$; i.e.,
+$f \in \img(A) = \ker(A)^\perp$.
+
+\paragraph{The AFW mixed formulation.}
+
+When $M_{k-1}$ is diagonal (as in standard DEC), the down-Laplacian $S_k^\down$
+in \eqref{eq:weak_hodge_laplacian} is sparse and can be assembled directly. When
+$M_{k-1}$ is a consistent finite-element mass matrix, however, $M_{k-1}^{-1}$ is
+generally dense regardless of the sparsity of $M_{k-1}$, making explicit
+assembly of $S_k^\down$ prohibitive on large meshes. Following Arnold, Falk, and
+Winther (AFW) \cite{ArnoldFalkWinther2006}, we introduce the auxiliary
+$(k - 1)$-cochain
+\begin{equation}
+    \psi = \delta_k \phi
+         = M_{k-1}^{-1} d_{k-1}^T M_k \phi \label{eq:auxiliary_psi_def}
+\end{equation}
+and rewrite $S_k\phi = f$ as a block system
+\begin{equation}
+    \begin{bmatrix}
+        -M_{k-1}    & d_{k-1}^T M_k     \\
+        M_k d_{k-1} & d_k^T M_{k+1} d_k
+    \end{bmatrix}
+    \begin{bmatrix}
+        \psi \\
+        \phi
+    \end{bmatrix}
+    = \begin{bmatrix}
+          0 \\
+          f
+      \end{bmatrix}.
+    \label{eq:afw_mixed}
+\end{equation}
+This is called the (AFW) mixed formulation of the Hodge Laplacian $S_k$;
+sometimes also described as a saddle-point system because the negative sign on
+the (1,1) block makes the block system symmetric indefinite. We will refer to
+$\phi$ as the primary cochain solution to \eqref{eq:afw_mixed} to distinguish it
+from the auxiliary cochain $\psi$.
+
+\begin{lemma}[Equivalence and kernel of the AFW mixed matrix]
+    \label{lem:afw_kernel}
+    Because $-M_{k-1}$ is invertible, $(\psi, \phi)$ solves \eqref{eq:afw_mixed}
+    if and only if $\psi = \delta_k\phi$ and $S_k\phi = f$. In particular, the
+    kernel of the block matrix in \eqref{eq:afw_mixed} is
+    \begin{equation}
+        \ker \begin{bmatrix}
+                 -M_{k-1}    & d_{k-1}^T M_k     \\
+                 M_k d_{k-1} & d_k^T M_{k+1} d_k
+             \end{bmatrix}
+        = \left\{ \begin{bmatrix}
+                      0 \\
+                      h
+                  \end{bmatrix} : h \in \mathcal{H}^k \right\},
+        \label{eq:afw_nullspace}
+    \end{equation}
+    which has dimension $b_k$. If the $(2,2)$ up-Laplacian block is omitted to
+    represent $S_k^\down\phi = f$ alone,
+    \begin{equation}
+        \begin{bmatrix}
+            -M_{k-1}    & d_{k-1}^T M_k \\
+            M_k d_{k-1} & 0
+        \end{bmatrix}
+        \begin{bmatrix}
+            \psi \\
+            \phi
+        \end{bmatrix}
+        = \begin{bmatrix}
+              0 \\
+              f
+          \end{bmatrix},
+        \label{eq:down_mixed}
+    \end{equation}
+    then the kernel enlarges to $\{(0,\phi) : \phi \in \ker(S_k^\down)\}$ of
+    dimension $\rank(d_k) + b_k$.
+\end{lemma}
+
+\begin{proof}
+    The first row of \eqref{eq:afw_mixed} holds iff
+    $\psi = M_{k-1}^{-1} d_{k-1}^T M_k\phi = \delta_k\phi$; substituting this
+    into the second row gives
+    $M_k d_{k-1}\delta_k\phi + d_k^T M_{k+1} d_k\phi = S_k\phi = f$. Setting
+    $f = 0$ gives $\phi \in \ker(S_k) = \mathcal{H}^k$, and every
+    $h \in \mathcal{H}^k$ satisfies $\delta_k h = 0$, forcing $\psi = 0$. The
+    same elimination applied to \eqref{eq:down_mixed} gives $S_k^\down\phi = f$,
+    and $\phi \in \ker(S_k^\down)$ again implies $\psi = \delta_k\phi = 0$, with
+    the kernel dimension given by \eqref{eq:down_kernel_rank} and
+    \eqref{eq:rank_recursion}.
+\end{proof}
+
+\begin{remark}[Schur complement]
+    As shown from the proof of \cref{lem:afw_kernel}, the explicit expression
+    for $S_k$ can be recovered from \eqref{eq:afw_mixed} by eliminating the
+    auxiliary cochain $\psi$. From this point of view, the linear system
+    \begin{equation}
+        (M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k)\phi = f
+    \end{equation}
+    with the explicit matrix inverse $M_{k-1}^{-1}$ is called the reduced
+    equation and the matrix in this reduced equation
+    \begin{equation}
+        S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k
+    \end{equation}
+    is called the Schur complement (of the first block $-M_{k-1}$).
+\end{remark}
+
+% ==============================================================================
+\section{Homogeneous boundary conditions on a simplicial mesh}
+\label{sec:bc}
+% ==============================================================================
+
+On a mesh with nonempty boundary $\partial K$, one cannot identify the physical
+or topological gauge space of a Hodge system without first specifying boundary
+conditions. In a discrete-first setting, no continuum operator domain or Sobolev
+trace theorem is needed to do this: a homogeneous boundary condition is simply a
+coordinated restriction of the cochain spaces across all degrees so that the
+restricted incidence matrices still form a cochain complex. Once this relative
+complex and its restricted mass matrices are constructed, every result of
+\Cref{sec:hodge} applies immediately.
+
+\subsection{Boundary subcomplexes and the relative cochain complex}
+\label{sec:bc_relative_complex}
+
+Let $K$ be a pure, oriented finite simplicial complex of top dimension $n$. Its
+combinatorial boundary $\partial K \subseteq K$ is defined as the closure (under
+taking faces) of all $(n - 1)$-simplices of $K$ that are incident to a single
+$n$-simplex. (On a manifold-with-boundary mesh, every $(n - 1)$-simplex is
+incident to either one or two $n$-simplices, so $\partial K$ coincides with the
+intrinsic manifold boundary; note, however, that $\partial K$ depends purely on
+mesh connectivity rather than on the ambient point-set topological boundary when
+$K$ is immersed in $\mathbb{R}^d$, such as a triangle surface or a
+self-intersecting mesh in $\mathbb{R}^3$.) Choose a boundary subcomplex
+\begin{equation}
+    \Gamma_T \subseteq \partial K,
+\end{equation}
+meaning that every face of a simplex in $\Gamma_T$ also belongs to $\Gamma_T$.
+Define the complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ to
+be the closure (under taking faces) of all boundary $(n - 1)$-simplices of
+$\partial K$ that do not belong to $\Gamma_T$. The subscripts $T$ and $N$
+anticipate the continuum dictionary of \Cref{sec:continuum}, where $\Gamma_T$
+carries essential tangential conditions and $\Gamma_N$ carries natural normal
+conditions; no continuum properties are used here.
+
+For each degree $k$, partition the $k$-simplices of $K$ into \emph{constrained}
+simplices (on $\Gamma_T$) and \emph{free} simplices (outside $\Gamma_T$):
+\begin{align}
+    B_k(\Gamma_T) & = \{\text{$k$-simplices of $K$ contained in $\Gamma_T$}\},     & N_k^B      & = |B_k(\Gamma_T)|, \\
+    I_k(\Gamma_T) & = \{\text{all $k$-simplices of $K$}\} \setminus B_k(\Gamma_T), & N_k^\Gamma & = |I_k(\Gamma_T)|.
+\end{align}
+Note that $I_k(\Gamma_T)$ contains both strictly interior $k$-simplices
+($\sigma \notin \partial K$) and free boundary $k$-simplices on
+$\partial K \setminus \Gamma_T$ (we keep the letter $I$ only as an index-set
+symbol, reserving the word \emph{interior} strictly for simplices not in
+$\partial K$). The homogeneous admissible $k$-cochain space is
+\begin{equation}
+    C_\Gamma^k := \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for every } \sigma \in B_k(\Gamma_T) \right\}, \label{eq:bc_admissible_cochains}
+\end{equation}
+which is the concrete vector realization of the relative cochain space
+$C^k(K, \Gamma_T) \cong \mathbb{R}^{N_k^\Gamma}$. Let
+\begin{equation}
+    R_k : \mathbb{R}^{N_k^\Gamma} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
+\end{equation}
+be the Boolean scatter matrix ($R_k^T R_k = I_{N_k^\Gamma}$) that places free
+entries (DOFs) on $I_k(\Gamma_T)$ and inserts zeros on $B_k(\Gamma_T)$, so that
+$\img(R_k) = C_\Gamma^k$. Define the restricted incidence and mass matrices by
+\begin{equation}
+    d_k^\Gamma
+    =   R_{k+1}^T d_k R_k
+    \in \mathbb{R}^{N_{k+1}^\Gamma \times N_k^\Gamma}, \qquad M_k^\Gamma
+    =   R_k^T M_k R_k
+    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}. \label{eq:bc_restricted_dm}
+\end{equation}
+
+\begin{proposition}[Well-posedness of the boundary-restricted complex]
+    \label{prop:relative_complex}
+    If $\Gamma_T \subseteq \partial K$ is a subcomplex (closed under faces) and
+    each $M_k$ is SPD, then for every degree $k$:
+    \begin{enumerate}
+        \item The incidence block from free $k$-simplices to constrained
+              $(k + 1)$-simplices vanishes:
+              \begin{equation}
+                  d_k[B_{k+1}(\Gamma_T),\, I_k(\Gamma_T)]
+                  = 0, \qquad\text{or equivalently}\qquad d_k R_k
+                  = R_{k+1} d_k^\Gamma. \label{eq:bc_commuting_injection}
+              \end{equation}
+        \item The restricted incidence matrices form a cochain complex:
+              \begin{equation}
+                  d_{k+1}^\Gamma d_k^\Gamma = 0, \label{eq:bc_relative_dd_zero}
+              \end{equation}
+              whose cohomology is the relative cohomology $H^k(K, \Gamma_T)$ of
+              dimension $b_k^\Gamma := b_k(K, \Gamma_T)$.
+        \item Each restricted mass matrix $M_k^\Gamma$ is SPD.
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    Because $\Gamma_T$ is closed under faces, every $k$-dimensional face of a
+    $(k + 1)$-simplex $\tau \in B_{k+1}(\Gamma_T)$ also belongs to
+    $B_k(\Gamma_T)$; hence no simplex in $I_k(\Gamma_T)$ can appear in the
+    boundary of $\tau$, proving $d_k[B_{k+1}(\Gamma_T), I_k(\Gamma_T)] = 0$.
+    Consequently, for any $\phi_0 \in \mathbb{R}^{N_k^\Gamma}$, the vector
+    $d_k R_k \phi_0$ vanishes on $B_{k+1}(\Gamma_T)$ and therefore equals
+    $R_{k+1}(R_{k+1}^T d_k R_k \phi_0) = R_{k+1} d_k^\Gamma \phi_0$, giving
+    \eqref{eq:bc_commuting_injection}. Applying
+    \eqref{eq:bc_commuting_injection} twice together with
+    $R_{k+2}^T R_{k+2} = I$ and $d_{k+1}d_k = 0$ yields
+    \begin{equation}
+        d_{k+1}^\Gamma d_k^\Gamma = R_{k+2}^T d_{k+1} R_{k+1} d_k^\Gamma
+                                  = R_{k+2}^T d_{k+1} d_k R_k
+                                  = 0.
+    \end{equation}
+    Finally, $M_k^\Gamma = R_k^T M_k R_k$ is a principal submatrix of the SPD
+    matrix $M_k$ (equivalently,
+    $\phi_0^T M_k^\Gamma \phi_0 = (R_k\phi_0)^T M_k (R_k\phi_0) > 0$ for all
+    $\phi_0 \neq 0$ since $R_k$ has full column rank), so $M_k^\Gamma$ is SPD.
+\end{proof}
+
+Subcomplex closure is essential in \Cref{prop:relative_complex}: deleting an
+arbitrary set of boundary degrees of freedom that is not closed under faces
+violates \eqref{eq:bc_commuting_injection} and need not satisfy
+$d_{k+1}^\Gamma d_k^\Gamma = 0$.
+
+\begin{remark}[Which simplices are constrained]
+    \label{rem:interior_chords}
+    A simplex $\sigma$ belongs to $B_k(\Gamma_T)$ only if $\sigma$ \emph{itself}
+    lies in $\Gamma_T$. For instance, an interior edge or interior triangle
+    whose vertices all happen to lie on $\Gamma_T$ is \emph{not} in $\Gamma_T$
+    and must remain free in $I_k(\Gamma_T)$. Testing only whether all vertices
+    of a simplex lie on $\Gamma_T$ deletes interior simplices and produces the
+    wrong complex.
+\end{remark}
+
+\subsection{Boundary-adapted operators and the fixed/free variational picture}
+\label{sec:bc_operators_energy}
+
+Inside the relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$,
+\Cref{def:hodge_operators} defines the boundary-adapted codifferential and weak
+Hodge Laplacian directly:
+\begin{align}
+    \delta_k^\Gamma & = (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma, \label{eq:bc_codiff}                                                                                                                      \\
+    S_k^\Gamma      & = (S_k^\Gamma)^\down + (S_k^\Gamma)^\up = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma. \label{eq:bc_weak_laplacian}
+\end{align}
+Likewise, introducing
+$\psi = \delta_k^\Gamma \phi \in \mathbb{R}^{N_{k-1}^\Gamma}$ gives the sparse
+AFW mixed system on the free degrees of freedom:
+\begin{equation}
+    \begin{bmatrix}
+        -M_{k-1}^\Gamma           & (d_{k-1}^\Gamma)^T M_k^\Gamma            \\
+        M_k^\Gamma d_{k-1}^\Gamma & (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma
+    \end{bmatrix}
+    \begin{bmatrix}
+        \psi \\
+        \phi
+    \end{bmatrix}
+    = \begin{bmatrix}
+          0 \\
+          f
+      \end{bmatrix}.
+    \label{eq:bc_mixed_unfixed}
+\end{equation}
+
+At first glance, this construction appears asymmetric on the boundary: we
+explicitly forced entries on $\Gamma_T$ to zero, while doing nothing at all to
+entries on the remaining boundary $\Gamma_N$. What boundary condition, if any,
+is being enforced on $\Gamma_N$? Answering this question---and explaining the
+standard PDE terms \emph{essential}, \emph{natural}, and \emph{first
+variation}---requires nothing beyond ordinary multivariable calculus.
+
+\paragraph{Linear systems as gradients of quadratic functions, and ``first
+    variations.''}
+
+For any symmetric matrix $A \in \mathbb{R}^{m \times m}$ and vector
+$b \in \mathbb{R}^m$, consider the scalar quadratic function
+\begin{equation}
+    E(x) = \frac{1}{2} x^T A x - b^T x. \label{eq:generic_quadratic_energy}
+\end{equation}
+Its multivariable gradient is $\nabla_x E(x) = A x - b$ (using $A^T = A$).
+Solving the linear system $A x = b$ is therefore algebraically identical to
+finding a \emph{stationary point} (critical point) where $\nabla_x E(x) = 0$;
+when $A$ is positive semidefinite, $E$ is convex and every stationary point is a
+global minimizer.
+
+Now suppose $x \in \mathbb{R}^N$ is not completely free, but is constrained to
+have certain entries pinned to zero---just like a full-mesh cochain
+$\widehat{\phi} = R_k\phi \in C_\Gamma^k$ whose entries on $B_k(\Gamma_T)$ are
+fixed to zero while its entries on $I_k(\Gamma_T)$ are free. Because we are not
+allowed to alter the pinned entries, an \emph{admissible variation} simply means
+an allowed perturbation direction $\widehat{v} = R_k v \in C_\Gamma^k$ that also
+vanishes on the pinned entries. Perturbing $\widehat{\phi}$ to
+$\widehat{\phi} + \epsilon\widehat{v}$ for a scalar $\epsilon \in \mathbb{R}$
+gives the exact Taylor expansion
+\begin{equation}
+    E(\widehat{\phi} + \epsilon\widehat{v})
+    = E(\widehat{\phi})
+      + \epsilon\,\widehat{v}^T (A\widehat{\phi} - b)
+      + \frac{1}{2}\epsilon^2\,\widehat{v}^T A \widehat{v}. \label{eq:quadratic_taylor}
+\end{equation}
+The linear-in-$\epsilon$ coefficient---equivalently, the directional derivative
+\begin{equation}
+    \left. \frac{d}{d\epsilon} E(\widehat{\phi} + \epsilon\widehat{v}) \right|_{\epsilon=0}
+    = \widehat{v}^T \nabla E(\widehat{\phi})
+    = \sum_{\sigma \in I_k(\Gamma_T)} v_\sigma \frac{\partial E}{\partial \widehat{\phi}_\sigma} \label{eq:first_variation_directional}
+\end{equation}
+---is what variational calculus calls the \emph{first variation} of $E$ in
+direction $\widehat{v}$. Requiring the first variation to vanish for
+\emph{every} admissible perturbation $v \in \mathbb{R}^{N_k^\Gamma}$ simply sets
+$\partial E / \partial \widehat{\phi}_\sigma = 0$ at every \emph{free} simplex
+$\sigma \in I_k(\Gamma_T)$, while imposing \emph{no} partial-derivative equation
+at the pinned simplices $\sigma \in B_k(\Gamma_T)$ (where
+$\widehat{\phi}_\sigma = 0$ is already fixed).
+
+\paragraph{Concrete intuition at $k = 0$: why free boundary variables obey a
+    natural condition.}
+
+Before treating general degree $k$, inspect $k = 0$ on a mesh with diagonal edge
+weights $w_e = [M_1]_{ee} > 0$ (e.g.\ a resistor or spring network). Since
+$S_0 = d_0^T M_1 d_0$ and
+$(d_0\widehat{\phi})_{[i,j]} = \widehat{\phi}_j - \widehat{\phi}_i$, the
+full-mesh quadratic energy \eqref{eq:generic_quadratic_energy} is
+\begin{equation}
+    \mathcal{E}_0(\widehat{\phi})
+    = \frac{1}{2}\widehat{\phi}^T S_0 \widehat{\phi}
+      - \widehat{f}^T \widehat{\phi}
+    = \frac{1}{2}\sum_{e=[i,j] \in E} w_e(\widehat{\phi}_j - \widehat{\phi}_i)^2
+      - \sum_{i \in V} \widehat{f}_i \widehat{\phi}_i. \label{eq:k0_network_energy}
+\end{equation}
+Minimizing $\mathcal{E}_0$ over $\widehat{\phi} \in C_\Gamma^0$ divides the
+vertices into three roles:
+\begin{enumerate}
+    \item \emph{Pinned boundary vertex $i \in B_0(\Gamma_T)$:}
+          $\widehat{\phi}_i = 0$ is enforced directly by restricting the search
+          space ($\widehat{v}_i = 0$), so
+          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i$ is ignored
+          (physically, a ground terminal supplies whatever reaction current is
+          needed to maintain $\widehat{\phi}_i = 0$). Conditions imposed
+          directly on the space of variables are called \emph{essential}
+          boundary conditions (here, homogeneous Dirichlet).
+    \item \emph{Strictly interior vertex $i \notin \partial K$:}
+          $\widehat{\phi}_i$ is free, so
+          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ enforces
+          Kirchhoff's current balance
+          $\sum_{e=[i,j] \in E} w_e(\widehat{\phi}_i - \widehat{\phi}_j) = \widehat{f}_i$
+          across all surrounding interior edges.
+    \item \emph{Free boundary vertex $i \in \partial K \setminus \Gamma_T$:}
+          $\widehat{\phi}_i$ is \emph{also} a free variable in $I_0(\Gamma_T)$,
+          so $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ is enforced
+          here too. Because the sum in \eqref{eq:k0_network_energy} runs only
+          over edges inside $K$, setting
+          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ balances currents
+          strictly among mesh edges incident to $i$---meaning \emph{zero current
+          escapes across the exterior boundary} (when $\widehat{f}_i = 0$). This
+          is the discrete homogeneous Neumann (insulated-boundary) condition. It
+          was not imposed by deleting variables; it emerged automatically from
+          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ at the free
+          boundary vertex. Conditions that arise as stationarity equations of
+          free boundary variables are called \emph{natural} boundary conditions.
+\end{enumerate}
+
+\paragraph{General degree $k$: primal energy and the mixed saddle-point
+    functional.}
+
+For general degree $k$, applying \eqref{eq:generic_quadratic_energy} to the SPSD
+matrix $A = S_k^\Gamma$ and using \eqref{eq:up_down_quadratics} for the up and
+down quadratic forms immediately gives the primal energy on the free DOFs
+$\phi \in \mathbb{R}^{N_k^\Gamma}$:
+\begin{equation}
+    \mathcal{E}_\Gamma(\phi)
+    = \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
+    = \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+      + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
+      - f^T \phi, \label{eq:bc_primal_energy}
+\end{equation}
+whose gradient equation
+$\nabla_\phi \mathcal{E}_\Gamma(\phi) = S_k^\Gamma\phi - f = 0$ is precisely
+$S_k^\Gamma\phi = f$.
+
+In \eqref{eq:bc_primal_energy}, the degree-$(k - 1)$ boundary restriction is
+tucked inside
+$\delta_k^\Gamma \phi = (M_{k-1}^\Gamma)^{-1}(d_{k-1}^\Gamma)^T M_k^\Gamma \phi$.
+To make both degrees visible at once, unpack
+$\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2$ by introducing the
+auxiliary vector $\psi \in \mathbb{R}^{N_{k-1}^\Gamma}$: for any fixed $\phi$,
+the concave quadratic function
+\[
+    \psi \longmapsto -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
+                     + \langle d_{k-1}^\Gamma\psi, \phi \rangle_{M_k^\Gamma}
+         =           -\frac{1}{2}\psi^T M_{k-1}^\Gamma \psi
+                     + \psi^T (d_{k-1}^\Gamma)^T M_k^\Gamma \phi
+\]
+has gradient $-M_{k-1}^\Gamma\psi + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi$, so its
+unique maximizer is $\psi = \delta_k^\Gamma\phi$, at which its maximum value
+equals
+$-\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 + \|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 = +\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2$.
+Substituting this expression into \eqref{eq:bc_primal_energy} produces the
+two-variable quadratic functional
+\begin{equation}
+    \mathcal{L}_\Gamma(\psi, \phi)
+    = -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
+      + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
+      + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+      - f^T \phi \label{eq:bc_mixed_lagrangian}
+\end{equation}
+on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}^\Gamma} \times \mathbb{R}^{N_k^\Gamma}$
+(called a \emph{saddle-point} functional because it is concave in $\psi$ and
+convex in $\phi$). Setting both multivariable gradients
+$\nabla_\psi \mathcal{L}_\Gamma = 0$ and $\nabla_\phi \mathcal{L}_\Gamma = 0$
+reproduces the $2 \times 2$ AFW system \eqref{eq:bc_mixed_unfixed} entry for
+entry:
+\begin{equation}
+    \begin{aligned}
+        \nabla_\psi \mathcal{L}_\Gamma(\psi, \phi) & = -M_{k-1}^\Gamma \psi + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi = 0,                          \\
+        \nabla_\phi \mathcal{L}_\Gamma(\psi, \phi) & = M_k^\Gamma d_{k-1}^\Gamma \psi + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma \phi - f = 0.
+    \end{aligned}
+    \label{eq:bc_mixed_euler_lagrange}
+\end{equation}
+
+Inspecting which boundary simplices are pinned versus differentiated in
+\eqref{eq:bc_mixed_euler_lagrange} makes the complete four-condition boundary
+structure explicit:
+\begin{itemize}
+    \item \textbf{Two essential conditions on $\Gamma_T$ (constrained DOFs):}
+          Entries of $\phi$ on $B_k(\Gamma_T)$ \emph{and} entries of
+          $\psi = \delta\phi$ on $B_{k-1}(\Gamma_T)$ are fixed to zero ahead of
+          time, so no gradient equations are imposed at those simplices.
+    \item \textbf{Two natural conditions on $\Gamma_N$ (free boundary DOFs):}
+          Boundary simplices outside $\Gamma_T$ remain free DOFs in both
+          $I_{k-1}(\Gamma_T)$ and $I_k(\Gamma_T)$; enforcing
+          $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
+          $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ at those free
+          boundary simplices imposes two homogeneous flux-type boundary
+          equations along $\Gamma_N$ automatically (whose continuum
+          differential-form expressions are derived via integration by parts in
+          \Cref{sec:continuum_green}).
+\end{itemize}
+Consequently, natural boundary conditions are never implemented by deleting
+additional rows and columns: homogeneous natural conditions are already built
+into \eqref{eq:bc_mixed_unfixed}, while nonzero natural boundary loads simply
+subtract linear boundary-work terms from $\mathcal{L}_\Gamma$ on free $\Gamma_N$
+simplices, shifting the right-hand side of \eqref{eq:bc_mixed_euler_lagrange}
+(\Cref{sec:bc_inhomogeneous}).
+
+In Hodge theory, the coupled pair of essential conditions on
+$(\phi, \delta\phi)$ along $\Gamma_T$ is called \emph{relative} boundary
+conditions (because it yields relative cohomology $H^k(K, \Gamma_T)$ below),
+whereas the coupled pair of natural conditions along $\Gamma_N$ is called
+\emph{absolute} boundary conditions. Thus \emph{essential/natural} describes how
+an individual condition is enforced algebraically, while
+\emph{relative/absolute} names the grade-coupled Hodge pair at degree $k$. Two
+uniform extremes bracket all choices of $\Gamma_T$:
+\begin{align}
+    \Gamma_T = \partial K  & \quad\text{(\emph{fully relative} boundary conditions: essential pair on all of $\partial K$)}, \\
+    \Gamma_T = \varnothing & \quad\text{(\emph{fully absolute} boundary conditions: natural pair on all of $\partial K$)}.
+\end{align}
+In particular, leaving the full mesh complex untouched
+($\Gamma_T = \varnothing$) does not mean ``solving with no boundary condition''
+on a bounded mesh: it enforces homogeneous absolute boundary conditions across
+all of $\partial K$. At $k = 0$, where $\psi$ is absent, fully relative and
+fully absolute conditions are simply scalar homogeneous Dirichlet and
+homogeneous Neumann conditions.
+
+\subsection{Restrict the complex before forming the codifferential or Laplacian}
+\label{sec:bc_restriction_warning}
+
+For the scalar Laplacian at $k = 0$, enforcing homogeneous Dirichlet boundary
+conditions is equivalent to assembling the full stiffness matrix
+$S_0 = d_0^T M_1 d_0$ and extracting its principal submatrix $R_0^T S_0 R_0$ on
+free vertices. That shortcut fails in higher degree whenever the down-Laplacian
+is nonzero.
+
+\begin{proposition}[Order of restriction and operator assembly]
+    \label{prop:restrict_first}
+    Let $S_k = S_k^\down + S_k^\up$ be the weak Hodge Laplacian of the full
+    complex, and let $S_k^\Gamma = (S_k^\Gamma)^\down + (S_k^\Gamma)^\up$ be the
+    weak Hodge Laplacian \eqref{eq:bc_weak_laplacian} of the relative complex.
+    Then the up-Laplacian commutes with restriction to free degrees of freedom,
+    \begin{equation}
+        R_k^T S_k^\up R_k = (S_k^\Gamma)^\up, \label{eq:up_restriction_commutes}
+    \end{equation}
+    whereas in general the down-Laplacian does \emph{not}:
+    \begin{equation}
+        R_k^T S_k^\down R_k \neq (S_k^\Gamma)^\down. \label{eq:down_restriction_fails}
+    \end{equation}
+\end{proposition}
+
+\begin{proof}
+    Using \eqref{eq:bc_commuting_injection} ($d_k R_k = R_{k+1} d_k^\Gamma$), we
+    have
+    \begin{equation}
+        R_k^T S_k^\up R_k
+        = (d_k R_k)^T M_{k+1} (d_k R_k)
+        = (d_k^\Gamma)^T (R_{k+1}^T M_{k+1} R_{k+1}) d_k^\Gamma
+        = (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma
+        = (S_k^\Gamma)^\up.
+    \end{equation}
+    For the down part, however, $(S_k^\Gamma)^\down$ uses
+    $(M_{k-1}^\Gamma)^{-1} = (R_{k-1}^T M_{k-1} R_{k-1})^{-1}$ on
+    $I_{k-1}(\Gamma_T)$, whereas
+    \begin{equation}
+        R_k^T S_k^\down R_k = (R_k^T M_k d_{k-1}) M_{k-1}^{-1} (d_{k-1}^T M_k R_k).
+    \end{equation}
+    Even when $M_{k-1}$ and $M_k$ are diagonal, $d_{k-1}^T M_k R_k$ generally
+    has nonzero rows on constrained boundary simplices $B_{k-1}(\Gamma_T)$
+    (because free $k$-simplices can have faces in $B_{k-1}(\Gamma_T)$), so
+    $M_{k-1}^{-1}$ propagates couplings through $B_{k-1}(\Gamma_T)$ that are
+    eliminated in $(S_k^\Gamma)^\down$ (see \Cref{ex:two_edge_strip} for an
+    explicit $2 \times 2$ matrix example).
+\end{proof}
+
+The rule for boundary implementation is therefore unconditional:
+\begin{quote}
+    \emph{First restrict the cochain complex and mass matrices to
+    $(C^\bullet(K,\Gamma_T), d^\Gamma, M^\Gamma)$; only then form
+    $\delta_k^\Gamma$, $(S_k^\Gamma)^\down$, or the AFW mixed system.}
+\end{quote}
+In terms of the mixed system \eqref{eq:bc_mixed_unfixed}, taking the principal
+submatrix $R_k^T S_k R_k$ corresponds to restricting $\phi$ on $B_k(\Gamma_T)$
+while mistakenly leaving $\psi$ \emph{unrestricted} on $B_{k-1}(\Gamma_T)$ (see
+\Cref{sec:continuum_green} for the continuum meaning of that mismatch).
+
+\subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
+\label{sec:bc_topology}
+
+Applying \Cref{thm:discrete_hodge,lem:sublaplacian_ranks} to the complex
+$(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ immediately characterizes the
+boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
+
+\begin{corollary}[Boundary-adapted Hodge decomposition and ranks]
+    \label{cor:bc_hodge}
+    For any boundary subcomplex $\Gamma_T \subseteq \partial K$ and SPD mass
+    matrices $M_j$:
+    \begin{enumerate}
+        \item The harmonic space of $S_k^\Gamma$ is
+              \begin{equation}
+                  \mathcal{H}_\Gamma^k
+                  = \ker(S_k^\Gamma)
+                  = \ker(d_k^\Gamma)
+                    \cap \ker\!\left( (d_{k-1}^\Gamma)^T M_k^\Gamma \right), \label{eq:bc_harmonic_space}
+              \end{equation}
+              with dimension equal to the relative Betti number
+              \begin{equation}
+                  \dim \mathcal{H}_\Gamma^k
+                  =  b_k^\Gamma
+                  := b_k(K, \Gamma_T)
+                  =  \dim\ker(d_k^\Gamma)
+                     - \rank(d_{k-1}^\Gamma). \label{eq:direct_betti}
+              \end{equation}
+              In particular, $\dim \mathcal{H}_{\mathrm{abs}}^k = b_k(K)$ for
+              $\Gamma_T = \varnothing$ and
+              $\dim \mathcal{H}_{\mathrm{rel}}^k = b_k(K, \partial K)$ for
+              $\Gamma_T = \partial K$.
+        \item The relative cochain space splits $M_k^\Gamma$-orthogonally as
+              \begin{equation}
+                  C^k(K, \Gamma_T)
+                  = \img(d_{k-1}^\Gamma)
+                    \oplus_{M_k^\Gamma} \img(\delta_{k+1}^\Gamma)
+                    \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k. \label{eq:bc_hodge_decomp}
+              \end{equation}
+        \item The operator ranks satisfy
+              $\rank((S_k^\Gamma)^\up) = \rank(d_k^\Gamma)$,
+              $\rank((S_k^\Gamma)^\down) = \rank(d_{k-1}^\Gamma)$, and
+              \begin{equation}
+                  \rank(S_k^\Gamma) = \rank((S_k^\Gamma)^\up)
+                                      + \rank((S_k^\Gamma)^\down)
+                                    = N_k^\Gamma
+                                      - b_k(K, \Gamma_T). \label{eq:bc_ranks}
+              \end{equation}
+    \end{enumerate}
+\end{corollary}
+
+Formula \eqref{eq:direct_betti} computes $b_k(K, \Gamma_T)$ directly from
+matrices already assembled for the solver and requires no manifold hypothesis on
+$K$ or $\Gamma_T$. To understand qualitatively how $\Gamma_T$ alters the
+nullspace dimension, one uses the long exact sequence of the pair
+$(K, \Gamma_T)$ \cite{Hatcher}:
+\begin{equation}
+    \cdots \longrightarrow H^{k-1}(\Gamma_T)
+           \longrightarrow H^k(K, \Gamma_T)
+           \longrightarrow H^k(K)
+           \longrightarrow H^k(\Gamma_T)
+           \longrightarrow \cdots . \label{eq:long_exact_sequence}
+\end{equation}
+Equation \eqref{eq:long_exact_sequence} shows that changing the boundary
+partition can create or annihilate harmonic gauge modes even on a fixed mesh
+$K$; moreover, $b_k(K)$ and $b_j(\Gamma_T)$ alone do not determine
+$b_k(K, \Gamma_T)$ without knowing the ranks of the restriction maps
+$H^j(K) \to H^j(\Gamma_T)$.
+
+When $K$ and the boundary partition are sufficiently regular,
+Poincar\'e--Lefschetz duality relates relative and complementary boundary
+conditions cleanly.
+
+\begin{proposition}[Poincar\'e--Lefschetz duality for manifold boundary partitions]
+    \label{prop:lefschetz_duality}
+    Suppose $K$ triangulates a compact orientable $n$-manifold with boundary
+    $\partial K$, and suppose $(\Gamma_T, \Gamma_N)$ is a regular manifold
+    partition of $\partial K$---that is, $\Gamma_T$ and $\Gamma_N$ are
+    $(n - 1)$-dimensional submanifolds-with-boundary of $\partial K$ satisfying
+    $\Gamma_T \cup \Gamma_N = \partial K$ and
+    $\Gamma_T \cap \Gamma_N = \partial\Gamma_T = \partial\Gamma_N$ (including
+    the uniform cases $\Gamma_T = \varnothing$ or $\Gamma_T = \partial K$). Then
+    \cite{Hatcher, Licht2016}
+    \begin{equation}
+        b_k(K, \Gamma_T) = b_{n-k}(K, \Gamma_N). \label{eq:mixed_lefschetz}
+    \end{equation}
+    In particular, for fully relative boundary conditions
+    ($\Gamma_T = \partial K$, $\Gamma_N = \varnothing$),
+    \begin{equation}
+        b_k(K, \partial K) = b_{n-k}(K), \label{eq:uniform_lefschetz}
+    \end{equation}
+    so on a three-dimensional compact orientable manifold with boundary,
+    \begin{equation}
+        \dim \mathcal{H}_{\mathrm{abs}}^1
+        = b_1(K) \quad\text{(loop modes)}, \qquad \dim \mathcal{H}_{\mathrm{rel}}^1
+        = b_2(K) \quad\text{(cavity modes)}. \label{eq:3d_loop_cavity_counts}
+    \end{equation}
+\end{proposition}
+
+\begin{remark}[When mixed Lefschetz duality does not apply]
+    \label{rem:lefschetz_counterexample}
+    The manifold-partition hypothesis in \eqref{eq:mixed_lefschetz} is not
+    automatic just because $\Gamma_T \subseteq \partial K$ is a simplicial
+    subcomplex. For example, let $K$ triangulate the closed disk $D^2$ ($n = 2$,
+    $\partial K = S^1$) and take $\Gamma_T = \{v_a, v_b\}$ to be two isolated
+    boundary vertices (a $0$-dimensional subcomplex of $\partial K$). The long
+    exact sequence \eqref{eq:long_exact_sequence} gives
+    $b_1(D^2, \{v_a, v_b\}) = 2 - 1 = 1$. Yet every boundary edge of $S^1$ lies
+    outside $\Gamma_T$, so the closure of the complementary boundary
+    $1$-simplices is all of $\Gamma_N = S^1$, for which
+    $b_{2-1}(D^2, \Gamma_N) = b_1(D^2, S^1) = b_1(D^2) = 0 \neq 1$. On
+    nonmanifold meshes or lower-dimensional/pinched boundary sets $\Gamma_T$,
+    always use the algebraic formula \eqref{eq:direct_betti}.
+\end{remark}
+
+\subsection{Worked matrix and topological examples}
+\label{sec:bc_examples}
+
+\begin{example}[Worked matrix example: a two-edge strip with two electrodes]
+    \label{ex:two_edge_strip}
+    Let $K$ be the oriented $1$-dimensional simplicial mesh with three vertices
+    $V = \{v_0, v_1, v_2\}$ and two edges $e_1 = [v_0, v_1]$,
+    $e_2 = [v_1, v_2]$, with unit mass matrices $M_0 = I_3$ and $M_1 = I_2$. Its
+    boundary is $\partial K = \{v_0, v_2\}$ and its full incidence matrix is
+    \begin{equation}
+        d_0 = \begin{bmatrix}
+                  -1 & 1  & 0 \\
+                  0  & -1 & 1
+              \end{bmatrix},
+        \qquad d_1 = 0.
+    \end{equation}
+    For the full complex ($\Gamma_T = \varnothing$), $\rank(d_0) = 2$,
+    $b_0(K) = 1$, and $b_1(K) = 2 - 2 = 0$: there are no loops and
+    $\mathcal{H}_{\mathrm{abs}}^1 = \{0\}$.
+
+    Now ground both boundary endpoints by setting $\Gamma_T = \{v_0, v_2\}$.
+    Then $I_0(\Gamma_T) = \{v_1\}$ ($N_0^\Gamma = 1$) while both edges remain
+    free (and strictly interior), $I_1(\Gamma_T) = \{e_1, e_2\}$
+    ($N_1^\Gamma = 2$). The Boolean scatter matrices and restricted coboundary
+    are
+    \begin{equation}
+        R_0 = \begin{bmatrix}
+                  0 \\
+                  1 \\
+                  0
+              \end{bmatrix},
+        \qquad R_1 = I_2, \qquad d_0^\Gamma = R_1^T d_0 R_0 =
+        \begin{bmatrix}
+            1  \\
+            -1
+        \end{bmatrix}.
+    \end{equation}
+    Equation \eqref{eq:direct_betti} gives $b_0(K, \Gamma_T) = 1 - 1 = 0$ and
+    \begin{equation}
+        b_1(K, \Gamma_T) = \dim\ker(d_1^\Gamma) - \rank(d_0^\Gamma) = 2 - 1 = 1.
+    \end{equation}
+    Indeed, $(d_0^\Gamma)^T M_1^\Gamma = \begin{bmatrix}
+                                             1 & -1
+                                         \end{bmatrix}$, so
+    $\mathcal{H}_\Gamma^1 = \operatorname{span}\{[1, 1]^T\}$, representing a
+    uniform discrete flux running from $v_0$ to $v_2$.
+
+    This miniature example also demonstrates \Cref{prop:restrict_first}
+    concretely. At $k = 1$, $S_1 = S_1^\down$ because $d_1 = 0$. Assembling the
+    restricted complex first gives
+    \begin{equation}
+        S_1^\Gamma = (S_1^\Gamma)^\down
+                   = d_0^\Gamma (d_0^\Gamma)^T
+                   = \begin{bmatrix}
+                         1  & -1 \\
+                         -1 & 1
+                     \end{bmatrix}
+        \qquad (\rank = 1,\ \dim\ker = 1),
+    \end{equation}
+    which correctly captures the relative harmonic mode $[1,1]^T$. Assembling
+    the full down-Laplacian first and restricting afterward gives instead
+    \begin{equation}
+        R_1^T S_1^\down R_1 = d_0 d_0^T
+                            = \begin{bmatrix}
+                                  2  & -1 \\
+                                  -1 & 2
+                              \end{bmatrix}
+        \qquad (\rank = 2,\ \dim\ker = 0),
+    \end{equation}
+    which destroys the relative harmonic space because $M_0^{-1} = I_3$ retains
+    couplings through the constrained vertices $v_0$ and $v_2$.
+\end{example}
+
+\begin{example}[Scalar grounding at $k = 0$]
+    \label{ex:scalar_grounding}
+    At $k = 0$, $b_0(K, \Gamma_T)$ equals the number of connected components of
+    $K$ that do not intersect $\Gamma_T$. Purely natural boundary conditions
+    ($\Gamma_T = \varnothing$) leave one constant mode per connected component;
+    fixing at least one boundary vertex on each component removes all zero
+    modes.
+\end{example}
+
+\begin{example}[Two electrodes on a contractible 3D cylinder]
+    \label{ex:cylinder_electrodes}
+    Let $K$ triangulate the solid cylinder $D^2 \times [0,1]$ and let $\Gamma_T$
+    be the disjoint union of the two end disks ($D^2 \times \{0\}$ and
+    $D^2 \times \{1\}$), leaving the lateral wall as $\Gamma_N$. Although $K$ is
+    contractible ($b_1(K) = b_2(K) = 0$), $\Gamma_T$ has two connected
+    components ($\dim H^0(\Gamma_T) = 2$). The low-degree terms of
+    \eqref{eq:long_exact_sequence} read
+    \begin{equation}
+        0 \longrightarrow H^0(K, \Gamma_T)
+          \longrightarrow H^0(K)
+          \longrightarrow H^0(\Gamma_T)
+          \longrightarrow H^1(K, \Gamma_T)
+          \longrightarrow H^1(K)
+          \longrightarrow 0,
+    \end{equation}
+    with dimensions $0 \to 0 \to 1 \to 2 \to b_1(K,\Gamma_T) \to 0 \to 0$,
+    whence $b_1(K, \Gamma_T) = 2 - 1 = 1$. Just as in \Cref{ex:two_edge_strip},
+    grounding two disconnected electrodes on a contractible domain creates a
+    one-dimensional harmonic $1$-form space representing a net potential drop /
+    current path between the electrodes.
+\end{example}
+
+\begin{example}[Loops vs.\ cavities in 3D]
+    \label{ex:loops_cavities}
+    A connected solid torus $D^2 \times S^1$ has $b_1(K) = 1$ and $b_2(K) = 0$;
+    by \eqref{eq:3d_loop_cavity_counts}, $\dim\mathcal{H}_{\mathrm{abs}}^1 = 1$
+    (azimuthal circulation) and $\dim\mathcal{H}_{\mathrm{rel}}^1 = 0$.
+    Conversely, a thick spherical shell $S^2 \times [0,1]$ has $b_1(K) = 0$ and
+    $b_2(K) = 1$ (an enclosed cavity between two boundary spheres), so
+    $\dim\mathcal{H}_{\mathrm{abs}}^1 = 0$ while
+    $\dim\mathcal{H}_{\mathrm{rel}}^1 = 1$ (radial electrostatic mode between
+    the inner and outer boundary spheres).
+\end{example}
+
+% ==============================================================================
+\section{Gauge freedom and gauge-fixed linear solvers}
+\label{sec:gauge}
+% ==============================================================================
+
+Throughout this section $(C^\bullet, d, M)$ denotes \emph{any} finite cochain
+complex with SPD mass matrices---either the full complex of a mesh or the
+relative complex $(C^\bullet(K,\Gamma_T), d^\Gamma, M^\Gamma)$ of \Cref{sec:bc}.
+All formulas therefore apply directly to boundary-constrained problems simply by
+reading $C^k, d_k, M_k, S_k, \mathcal{H}^k, b_k$ as their boundary-adapted
+counterparts
+$C_\Gamma^k, d_k^\Gamma, M_k^\Gamma, S_k^\Gamma, \mathcal{H}_\Gamma^k, b_k^\Gamma$.
+
+\subsection{Kernels and gauge spaces}
+\label{sec:gauge_kernels}
+
+Whenever a linear system $A\phi = f$ on $C^k$ is consistent and $\phi_0$ is a
+particular solution, the complete solution set is the affine subspace
+$\phi_0 + \ker(A)$. By \Cref{thm:discrete_hodge,lem:sublaplacian_ranks}, the
+three Hodge operators have distinct nullspaces:
+\begin{align}
+    \ker(S_k)       & = \mathcal{H}^k                                 &  & \text{(\emph{harmonic} gauge, $\dim = b_k$)}, \label{eq:gauge_full_kernel}                           \\
+    \ker(S_k^\up)   & = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k      &  & \text{(\emph{exact $+$ harmonic} gauge, $\dim = \rank(d_{k-1}) + b_k$)}, \label{eq:gauge_up_kernel}  \\
+    \ker(S_k^\down) & = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k &  & \text{(\emph{co-exact $+$ harmonic} gauge, $\dim = \rank(d_k) + b_k$)}. \label{eq:gauge_down_kernel}
+\end{align}
+
+\begin{remark}[Numerical vs.\ physical gauge freedom]
+    \label{rem:gauge_terminology}
+    Here \emph{gauge freedom} is used in the broad linear-algebraic sense of any
+    nullspace direction left undetermined by the discrete operator. In a
+    physical theory (such as magnetostatics
+    $\curl\mu^{-1}\curl\mathbf{A} = \mathbf{J}$ at $k = 1$), exact shifts
+    $\phi \mapsto \phi + d_0\chi$ ($\mathbf{A} \mapsto \mathbf{A} + \grad\chi$)
+    are pure redundancies of potential representation, whereas harmonic modes in
+    $\mathcal{H}^k$ may encode physically observable global fluxes,
+    circulations, or electrode potential differences that must be fixed by
+    auxiliary physical laws (e.g.\ prescribed periods or zero-flux conditions)
+    rather than arbitrary numerical convenience. Mathematically, both enter
+    $\ker(A)$ on the same footing.
+\end{remark}
+
+Note that in \eqref{eq:gauge_up_kernel}, exact gauge transformations take the
+form $\phi \mapsto \phi + d_{k-1}\chi$ with $\chi \in C^{k-1}$, and two
+potentials $\chi, \tilde{\chi}$ produce the same shift whenever
+$\chi - \tilde{\chi} \in \ker(d_{k-1})$; thus the exact gauge space has
+dimension $\rank(d_{k-1})$ rather than $N_{k-1}$. On a relative complex
+$C^\bullet(K, \Gamma_T)$ at $k = 1$, exact gauge potentials
+$\chi \in C^0(K, \Gamma_T)$ vanish on all constrained boundary vertices
+$\Gamma_T$. By contrast, a full-mesh scalar field $\widehat{\chi} \in C^0(K)$
+that takes \emph{different nonzero constants} on disconnected components of
+$\Gamma_T$ still satisfies $d_0\widehat{\chi} = 0$ on edges inside $\Gamma_T$,
+so $d_0\widehat{\chi} \in C^1(K, \Gamma_T)$, but it represents a nontrivial
+relative cohomology class in $H^1(K, \Gamma_T)$ rather than an exact relative
+coboundary in $\img(d_0^\Gamma)$ (precisely the mode seen in
+\Cref{ex:two_edge_strip,ex:cylinder_electrodes}).
+
+\subsection{Minimum-norm representatives and KKT bordering}
+\label{sec:gauge_kkt}
+
+\begin{proposition}[Minimum-$M_k$-norm representative]
+    \label{prop:min_norm}
+    Let $A \in \mathbb{R}^{N_k \times N_k}$ be any matrix such that $A\phi = f$
+    is consistent. There exists a unique solution $\phi_\perp$ of $A\phi = f$
+    satisfying
+    \begin{equation}
+        \phi_\perp \perp_{M_k} \ker(A), \label{eq:min_norm_orthogonality}
+    \end{equation}
+    and $\phi_\perp$ is the unique solution of $A\phi = f$ of minimum
+    $\| \cdot \|_{M_k}$-norm.
+\end{proposition}
+
+\begin{proof}
+    Because $M_k$ is SPD, $C^k = \ker(A)^{\perp_{M_k}} \oplus_{M_k} \ker(A)$.
+    Decomposing any particular solution as $\phi_0 = \phi_\perp + z_0$ with
+    $\phi_\perp \in \ker(A)^{\perp_{M_k}}$ and $z_0 \in \ker(A)$ gives
+    $A\phi_\perp = A\phi_0 = f$. Every solution has the form
+    $\phi = \phi_\perp + z$ ($z \in \ker(A)$), and $M_k$-orthogonality gives
+    $\|\phi\|_{M_k}^2 = \|\phi_\perp\|_{M_k}^2 + \|z\|_{M_k}^2$, which is
+    uniquely minimized at $z = 0$.
+\end{proof}
+
+For $S_k$, condition \eqref{eq:min_norm_orthogonality} removes the harmonic
+component; for $S_k^\up$, it removes both the exact and harmonic components
+(imposing the discrete Coulomb gauge $d_{k-1}^T M_k\phi = 0$ together with
+$\phi \perp_{M_k} \mathcal{H}^k$); for $S_k^\down$, it removes both the co-exact
+and harmonic components.
+
+When $A$ is SPSD and we have a full-column-rank basis matrix
+$Z \in \mathbb{R}^{N_k \times r}$ spanning $\ker(A)$ ($\img(Z) = \ker(A)$), we
+can compute $\phi_\perp$ directly from the symmetric KKT saddle-point system
+\begin{equation}
+    \begin{bmatrix}
+        A       & M_k Z \\
+        Z^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        \phi    \\
+        \lambda
+    \end{bmatrix}
+    = \begin{bmatrix}
+          f \\
+          0
+      \end{bmatrix}.
+    \label{eq:general_kkt}
+\end{equation}
+
+\begin{theorem}[Nonsingularity and projection property of KKT gauge fixing]
+    \label{thm:kkt_nonsingular}
+    Let $A \in \mathbb{R}^{N_k \times N_k}$ be SPSD, let $M_k$ be SPD, and let
+    $Z \in \mathbb{R}^{N_k \times r}$ have full column rank with
+    $\img(Z) = \ker(A)$.
+    \begin{enumerate}
+        \item The block matrix in \eqref{eq:general_kkt} is nonsingular, so
+              \eqref{eq:general_kkt} admits a unique solution $(\phi, \lambda)$
+              for every $f \in \mathbb{R}^{N_k}$.
+        \item Set $G = Z^T M_k Z$ (so $G = I_r$ when $Z$ is chosen
+              $M_k$-orthonormal). The Lagrange multiplier is explicitly
+              \begin{equation}
+                  \lambda = G^{-1} Z^T f \qquad (\lambda = Z^T f \text{ when } Z^T M_k Z = I_r), \label{eq:kkt_multiplier_formula}
+              \end{equation}
+              and $\phi \in \ker(A)^{\perp_{M_k}}$ solves the projected equation
+              \begin{equation}
+                  A\phi = (I - M_k Z G^{-1} Z^T) f, \label{eq:kkt_projected_rhs}
+              \end{equation}
+              which depends only on the subspace $\ker(A)$ and not on the choice
+              of basis $Z$.
+        \item In particular, $A\phi = f$ is consistent if and only if
+              $\lambda = 0$ ($Z^T f = 0$), in which case $\phi = \phi_\perp$ is
+              the minimum-$M_k$-norm solution of $A\phi = f$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    Suppose $(\phi, \lambda)$ lies in the kernel of the block matrix in
+    \eqref{eq:general_kkt}. The second block row gives $Z^T M_k \phi = 0$.
+    Left-multiplying the first block row by $\phi^T$ yields
+    $\phi^T A\phi + \phi^T M_k Z\lambda = \phi^T A\phi = 0$. Because $A$ is
+    SPSD, this implies $\phi \in \ker(A) = \img(Z)$. Since $\phi$ also satisfies
+    $Z^T M_k \phi = 0$ and $M_k$ is SPD, we get $\phi = 0$. The first block row
+    then reduces to $M_k Z\lambda = 0$, and since $M_k$ is invertible and $Z$
+    has full column rank, $\lambda = 0$. Thus the KKT matrix is nonsingular.
+
+    For any $f$, left-multiplying the first block row $A\phi + M_k Z\lambda = f$
+    by $Z^T$ and using $Z^T A = (AZ)^T = 0$ gives $G\lambda = Z^T f$, proving
+    \eqref{eq:kkt_multiplier_formula} and \eqref{eq:kkt_projected_rhs}. Note
+    that $P_{\ker(A)} = Z G^{-1} Z^T M_k$ is the $M_k$-orthogonal projector onto
+    $\ker(A)$, which is basis-invariant, so its transpose
+    $M_k Z G^{-1} Z^T = P_{\ker(A)}^T$ (an oblique idempotent projector onto
+    $M_k\ker(A)$) and hence $\phi$ are also independent of the choice of basis
+    $Z$. Claim 3 follows because $A\phi = f$ is consistent iff
+    $f \perp \ker(A) = \img(Z)$, i.e.\ $Z^T f = 0 \iff \lambda = 0$.
+\end{proof}
+
+Observe what \eqref{eq:kkt_multiplier_formula}--\eqref{eq:kkt_projected_rhs}
+mean practically: $\lambda$ does \emph{not} make an incompatible load satisfy
+$A\phi = f$; rather, $\lambda$ measures the incompatible component of $f$ so
+that $\|\lambda\|$ serves as a free a posteriori compatibility diagnostic while
+$\phi$ solves the cleanly projected problem \eqref{eq:kkt_projected_rhs}.
+
+\begin{remark}[KKT bordering vs.\ Tikhonov regularization]
+    \label{rem:tikhonov_vs_kkt}
+    It is sometimes tempting to avoid bordering by solving
+    $(A + \varepsilon M_k)\phi_\varepsilon = f$ for a small shift
+    $\varepsilon > 0$. Writing $\phi_\perp$ for the exact minimum-$M_k$-norm
+    solution of the projected equation and
+    $\omega_{\ker} = Z G^{-1} Z^T f \in \ker(A)$ for the incompatible kernel
+    mode (contributing $M_k \omega_{\ker}$ to the load $f$), the
+    $M_k$-orthogonal decomposition gives
+    $(A + \varepsilon M_k)\phi_\varepsilon = A\phi_\perp + M_k \omega_{\ker}$,
+    so
+    \begin{equation}
+        \phi_\varepsilon = (A + \varepsilon M_k)^{-1} A\phi_\perp
+                           + \frac{1}{\varepsilon} \omega_{\ker}.
+    \end{equation}
+    Even for a compatible load ($\omega_{\ker} = 0$), $\phi_\varepsilon$ incurs
+    an $O(\varepsilon/\mu_{\min}^+)$ bias on the range; worse, any roundoff or
+    quadrature contamination $\omega_{\ker} \neq 0$ in $\ker(A)$ is amplified by
+    $1/\varepsilon$, forcing an awkward trade-off between bias and
+    ill-conditioning. The KKT system \eqref{eq:general_kkt} is exact at
+    $\varepsilon = 0$ and immune to $1/\varepsilon$ blowup.
+\end{remark}
+
+\subsection{Harmonic gauge fixing and complementary Hodge completion}
+\label{sec:gauge_completion}
+
+For the full Hodge Laplacian $S_k$, $\ker(S_k) = \mathcal{H}^k$ has topological
+dimension $b_k$ (typically zero or a small integer). Choosing an
+$M_k$-orthonormal harmonic basis $H \in \mathbb{R}^{N_k \times b_k}$
+($H^T M_k H = I_{b_k}$), \eqref{eq:general_kkt} becomes the low-rank-bordered
+system
+\begin{equation}
+    \begin{bmatrix}
+        S_k     & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        \phi    \\
+        \lambda
+    \end{bmatrix}
+    = \begin{bmatrix}
+          f \\
+          0
+      \end{bmatrix}.
+    \label{eq:harmonic_saddle_system}
+\end{equation}
+
+For a sub-Laplacian $S_k^\up$ or $S_k^\down$, applying \eqref{eq:general_kkt}
+directly would require a basis $Z$ of the much larger nullspaces
+\eqref{eq:gauge_up_kernel} or \eqref{eq:gauge_down_kernel}, whose dimensions
+$\rank(d_{k-1}) + b_k$ and $\rank(d_k) + b_k$ grow extensively with mesh
+refinement. Instead, adding the \emph{complementary} Hodge term with any
+positive scaling $\tau > 0$,
+\begin{equation}
+    A_{k,\tau}^\up := S_k^\up + \tau S_k^\down, \qquad A_{k,\tau}^\down
+                   := S_k^\down
+                      + \tau S_k^\up, \label{eq:tau_completed_operators}
+\end{equation}
+eliminates the entire exact or co-exact gauge space automatically, leaving only
+the $b_k$-dimensional harmonic kernel!
+
+\begin{theorem}[Sub-Laplacian gauge fixing by complementary Hodge completion]
+    \label{thm:tau_completion}
+    For every $\tau > 0$, the matrices $A_{k,\tau}^\up$ and $A_{k,\tau}^\down$
+    are SPSD with
+    \begin{equation}
+        \ker(A_{k,\tau}^\up) = \ker(A_{k,\tau}^\down)
+                             = \mathcal{H}^k, \label{eq:tau_completion_kernel}
+    \end{equation}
+    so the harmonic-bordered KKT systems
+    \begin{equation}
+        \begin{bmatrix}
+            A_{k,\tau}^\up & M_k H \\
+            H^T M_k        & 0
+        \end{bmatrix}
+        \begin{bmatrix}
+            \phi    \\
+            \lambda
+        \end{bmatrix}
+        = \begin{bmatrix}
+              f \\
+              0
+          \end{bmatrix},
+        \qquad
+        \begin{bmatrix}
+            A_{k,\tau}^\down & M_k H \\
+            H^T M_k          & 0
+        \end{bmatrix}
+        \begin{bmatrix}
+            \phi    \\
+            \lambda
+        \end{bmatrix}
+        = \begin{bmatrix}
+              f \\
+              0
+          \end{bmatrix}
+        \label{eq:tau_completed_kkt}
+    \end{equation}
+    are nonsingular. Moreover:
+    \begin{enumerate}
+        \item If $S_k^\up\phi = f$ is consistent ($f \perp \ker(d_k)$), then the
+              unique solution of the first system in
+              \eqref{eq:tau_completed_kkt} has $\lambda = 0$, is independent of
+              $\tau > 0$ in exact arithmetic, and equals the minimum-$M_k$-norm
+              solution of $S_k^\up\phi = f$.
+        \item If $S_k^\down\phi = f$ is consistent
+              ($f \perp \ker(d_{k-1}^T M_k)$), then the unique solution of the
+              second system in \eqref{eq:tau_completed_kkt} has $\lambda = 0$,
+              is independent of $\tau > 0$ in exact arithmetic, and equals the
+              minimum-$M_k$-norm solution of $S_k^\down\phi = f$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    Because $S_k^\up$ and $S_k^\down$ are SPSD and $\tau > 0$,
+    $\phi^T A_{k,\tau}^\up \phi = 0$ holds iff
+    $\phi \in \ker(S_k^\up) \cap \ker(S_k^\down) = \mathcal{H}^k$, and similarly
+    for $A_{k,\tau}^\down$. Nonsingularity of both KKT systems then follows from
+    \Cref{thm:kkt_nonsingular}.
+
+    Now assume $S_k^\up\phi = f$ is consistent, meaning
+    $f \perp \ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$ in the
+    Euclidean pairing. In particular $H^T f = 0$, so $\lambda = H^T f = 0$ by
+    \eqref{eq:kkt_multiplier_formula}. Decompose the KKT solution $\phi$ via
+    \eqref{eq:discrete_hodge_decomposition} as
+    \begin{equation}
+        \phi =   e + c + h, \qquad e
+             \in \img(d_{k-1}),\quad c
+             \in \img(\delta_{k+1}),\quad h
+             \in \mathcal{H}^k.
+    \end{equation}
+    The constraint $H^T M_k \phi = 0$ forces $h = 0$. Since $S_k^\up$
+    annihilates $e$ and $S_k^\down$ annihilates $c$ (by
+    \Cref{lem:sublaplacian_ranks}), left-multiplying
+    $(S_k^\up + \tau S_k^\down)(e + c) = f$ by $e^T$ and using $e^T f = 0$ gives
+    \begin{equation}
+        \tau\, e^T S_k^\down e = 0.
+    \end{equation}
+    Because $\tau > 0$ and $\ker(S_k^\down) \cap \img(d_{k-1}) = \{0\}$,
+    $S_k^\down$ is strictly positive definite on $\img(d_{k-1})$, forcing
+    $e = 0$. Thus $\phi = c$ solves $S_k^\up c = f$ and satisfies
+    $c \perp_{M_k} (\img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k) = \ker(S_k^\up)$,
+    so $\phi$ is the unique minimum-$M_k$-norm solution of $S_k^\up\phi = f$ for
+    every $\tau > 0$. The proof for $A_{k,\tau}^\down$ is identical upon
+    exchanging the roles of $e$ and $c$.
+\end{proof}
+
+Unlike the Tikhonov shift in \Cref{rem:tikhonov_vs_kkt}, $\tau > 0$ in
+\eqref{eq:tau_completed_operators} is an \emph{exact} nullspace completion on
+compatible loads rather than an approximate regularization; $\tau$ can therefore
+be chosen of order unity (e.g.\ $\tau = 1$, where
+$A_{k,1}^\up = A_{k,1}^\down = S_k$, or scaled to balance the norms of $S_k^\up$
+and $S_k^\down$) for optimal solver conditioning.
+
+\begin{remark}[Caution: behavior of $\tau$-completion under incompatible loads]
+    \label{rem:tau_inconsistent_load}
+    Consistency of $S_k^\up\phi = f$
+    ($f \perp \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$, requiring
+    $d_{k-1}^T f = 0$ and $H^T f = 0$) and consistency of $S_k^\down\phi = f$
+    ($f \perp \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$) are both strictly
+    stronger than consistency of the full Hodge problem $S_k\phi = f$
+    ($H^T f = 0$). Even when $\tau = 1$ makes $A_{k,1}^\up = S_k$, a load
+    $f \perp \mathcal{H}^k$ compatible with the full Hodge Laplacian splits
+    uniquely as $f = f_\up + f_\down$ with $f_\up \in \img(S_k^\up)$ and
+    $f_\down \in \img(S_k^\down)$. If one intends to solve $S_k^\up\phi = f$
+    (say curl-curl magnetostatics) and $f$ contains a nonzero exact
+    contamination $f_\down \neq 0$ ($d_{k-1}^T f \neq 0$, e.g.\ from quadrature
+    or numerical current divergence), the harmonic multiplier $\lambda = H^T f$
+    in \eqref{eq:tau_completed_kkt} \emph{only} removes harmonic incompatibility
+    and does \emph{not} vanish or warn about $f_\down \neq 0$! Instead, the
+    solution of \eqref{eq:tau_completed_kkt} becomes
+    \begin{equation}
+        \phi = c + \frac{1}{\tau} e_{\mathrm{spurious}}, \qquad S_k^\up c
+             = f_\up, \qquad S_k^\down e_{\mathrm{spurious}}
+             = f_\down.
+    \end{equation}
+    Note that $d_k\phi = d_k c$ is still unaffected by
+    $e_{\mathrm{spurious}} \in \img(d_{k-1})$, so physical fluxes such as
+    $\mathbf{B} = \curl\mathbf{A}$ remain exact and $\tau$-independent, whereas
+    the potential $\phi$ itself acquires an $O(\|f_\down\|/\tau)$ exact
+    component. Checking $\|d_{k-1}^T f\|$ beforehand---or checking
+    $\|\psi\| = \|\delta_k\phi\| \approx 0$ after solving the mixed system
+    below---diagnoses any exact-space incompatibility immediately.
+\end{remark}
+
+\subsection{Sparse AFW mixed gauge-fixed systems}
+\label{sec:gauge_afw}
+
+Combining the AFW auxiliary variable $\psi = \delta_k\phi$ (\Cref{sec:systems})
+with harmonic KKT bordering (\Cref{sec:gauge_completion}) yields a completely
+sparse formulation for $S_k\phi = f$:
+\begin{equation}
+    \begin{bmatrix}
+        -M_{k-1}    & d_{k-1}^T M_k     & 0     \\
+        M_k d_{k-1} & d_k^T M_{k+1} d_k & M_k H \\
+        0           & H^T M_k           & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        \psi    \\
+        \phi    \\
+        \lambda
+    \end{bmatrix}
+    = \begin{bmatrix}
+          0 \\
+          f \\
+          0
+      \end{bmatrix}.
+    \label{eq:afw_harmonic_kkt}
+\end{equation}
+The same $3 \times 3$ block structure handles the completed sub-Laplacians
+\eqref{eq:tau_completed_kkt} without assembling $M_{k-1}^{-1}$:
+\begin{itemize}
+    \item for $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$, multiply the $(1,2)$
+          and $(2,1)$ blocks in \eqref{eq:afw_harmonic_kkt} by $\sqrt{\tau}$ (so
+          the auxiliary unknown represents $\sqrt{\tau}\,\delta_k\phi$, which
+          vanishes at the solution whenever $S_k^\up\phi = f$ is consistent);
+    \item for $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply the
+          $(2,2)$ block $d_k^T M_{k+1} d_k$ in \eqref{eq:afw_harmonic_kkt} by
+          $\tau$.
+\end{itemize}
+
+\begin{corollary}[Nonsingularity of the AFW harmonic-gauge-fixed system]
+    \label{cor:afw_kkt_nonsingular}
+    Whenever $M_{k-1}, M_k, M_{k+1}$ are SPD and
+    $H \in \mathbb{R}^{N_k \times b_k}$ is a basis of $\mathcal{H}^k$, the
+    $3 \times 3$ block matrix in \eqref{eq:afw_harmonic_kkt} (as well as its
+    $\tau > 0$ completed variants) is symmetric and nonsingular, and its
+    $(\phi, \lambda)$ components coincide with the solution of
+    \eqref{eq:harmonic_saddle_system} (respectively
+    \eqref{eq:tau_completed_kkt}).
+\end{corollary}
+
+\begin{proof}
+    The $(1,1)$ block $-M_{k-1}$ is symmetric negative definite and hence
+    invertible. Eliminating $\psi$ via its Schur complement yields precisely the
+    $2 \times 2$ KKT matrix in \eqref{eq:harmonic_saddle_system} (or
+    \eqref{eq:tau_completed_kkt}), which is nonsingular by
+    \Cref{thm:kkt_nonsingular,thm:tau_completion}. A block matrix with an
+    invertible pivot block is nonsingular iff its Schur complement is
+    nonsingular.
+\end{proof}
+
+% ==============================================================================
+\section{Inhomogeneous boundary data as affine linear algebra}
+\label{sec:bc_inhomogeneous}
+% ==============================================================================
+
+In boundary-value problem terminology, the \emph{data} of a linear problem are
+all known, prescribed inputs (as distinct from the unknown cochains being solved
+for): the bulk \emph{volume load} $f$ together with the prescribed
+\emph{boundary data} on $\partial K$. The homogeneous boundary systems of
+\Cref{sec:bc,sec:gauge} correspond to zero boundary data---entries on $\Gamma_T$
+are pinned to zero and no boundary loads act on $\Gamma_N$. An inhomogeneous
+boundary-value problem instead supplies nonzero boundary data of two
+algebraically distinct kinds:
+\begin{itemize}
+    \item \emph{Essential boundary data} on $\Gamma_T$ prescribe the entries
+          (DOFs) of $\phi$ and $\psi = \delta\phi$ directly on the constrained
+          simplices $B_k(\Gamma_T)$ and $B_{k-1}(\Gamma_T)$; they shift the
+          unknowns into affine trial sets via arbitrary full-mesh lift vectors.
+    \item \emph{Natural boundary loads} on $\Gamma_N$ prescribe flux-type linear
+          functionals on free test variations along $\Gamma_N$ (assembled from
+          continuum normal traces in \Cref{sec:continuum_green}); they enter
+          directly as load vectors on the right-hand side alongside the volume
+          load $f$.
+\end{itemize}
+Because the unknown cochains lie in affine spaces whose tangent (variation)
+spaces are still the homogeneous relative spaces $C^\bullet(K, \Gamma_T)$,
+inhomogeneous boundary data require neither a new cochain complex nor a new
+system matrix: the homogeneous operator matrix, its nullspace
+$\mathcal{H}_\Gamma^k$, and the relative Betti number $b_k(K, \Gamma_T)$ remain
+completely unchanged.
+
+In this section $\phi \in \mathbb{R}^{N_k}$ and $\psi \in \mathbb{R}^{N_{k-1}}$
+denote the reconstructed \emph{total} full-mesh cochain vectors (including their
+prescribed entries on $\Gamma_T$), while $\phi_0 \in \mathbb{R}^{N_k^\Gamma}$
+and $\psi_0 \in \mathbb{R}^{N_{k-1}^\Gamma}$ denote the unknown
+homogeneous-boundary correction vectors on the free simplices $I_k(\Gamma_T)$
+and $I_{k-1}(\Gamma_T)$. Here the subscript $0$ indicates ``zero boundary values
+on $\Gamma_T$,'' not an initial iterate or a zero vector. At $k = 0$, all
+degree-$(-1)$ objects and the auxiliary unknown $\psi$ are omitted.
+
+\subsection{Selectors, affine trial sets, and boundary lifts}
+\label{sec:bc_inhom_affine}
+
+Alongside the free-simplex scatter matrix
+$R_j : \mathbb{R}^{N_j^\Gamma} \to \mathbb{R}^{N_j}$ from
+\eqref{eq:R_selector_def}, let
+\begin{equation}
+    Q_j : \mathbb{R}^{N_j^B}
+    \longrightarrow \mathbb{R}^{N_j}, \qquad N_j^B
+    =               |B_j(\Gamma_T)|, \label{eq:Q_selector_def}
+\end{equation}
+be the Boolean scatter matrix for constrained simplices in $B_j(\Gamma_T)$.
+Because $I_j(\Gamma_T)$ and $B_j(\Gamma_T)$ partition all $j$-simplices of $K$,
+\begin{equation}
+    R_j^T R_j = I_{N_j^\Gamma}, \qquad Q_j^T Q_j
+              = I_{N_j^B}, \qquad R_j^T Q_j
+              = 0, \qquad R_j R_j^T + Q_j Q_j^T
+              = I_{N_j}. \label{eq:selector_identities}
+\end{equation}
+In code, $R_j^T$ and $Q_j^T$ are simple index-gather slices rather than stored
+matrices.
+
+Let $g_T^k \in \mathbb{R}^{N_k^B}$ and $g_T^{k-1} \in \mathbb{R}^{N_{k-1}^B}$ be
+the prescribed essential boundary data for $\phi$ and $\psi = \delta\phi$ on
+$\Gamma_T$. The affine trial sets are
+\begin{equation}
+    \mathcal{A}_\phi(g_T^k)
+    := \{ \phi \in \mathbb{R}^{N_k} : Q_k^T \phi = g_T^k \}, \qquad \mathcal{A}_\psi(g_T^{k-1})
+    := \{ \psi \in \mathbb{R}^{N_{k-1}} : Q_{k-1}^T \psi = g_T^{k-1} \}. \label{eq:affine_trial_sets}
+\end{equation}
+Choose any full-mesh lift vectors $\phi_g \in \mathcal{A}_\phi(g_T^k)$ and
+$\psi_g \in \mathcal{A}_\psi(g_T^{k-1})$ satisfying $Q_k^T \phi_g = g_T^k$ and
+$Q_{k-1}^T \psi_g = g_T^{k-1}$; in practice the simplest choice is the
+zero-extension lift
+\begin{equation}
+    \phi_g = Q_k g_T^k, \qquad \psi_g
+           = Q_{k-1} g_T^{k-1}. \label{eq:zero_interior_lift}
+\end{equation}
+By \eqref{eq:selector_identities}, every pair
+$(\psi, \phi) \in \mathcal{A}_\psi(g_T^{k-1}) \times \mathcal{A}_\phi(g_T^k)$
+can be written uniquely for fixed lifts as
+\begin{equation}
+    \phi =   R_k \phi_0 + \phi_g, \qquad \psi
+         =   R_{k-1} \psi_0 + \psi_g, \qquad \phi_0
+         \in \mathbb{R}^{N_k^\Gamma},\ \psi_0
+         \in \mathbb{R}^{N_{k-1}^\Gamma}. \label{eq:affine_split}
+\end{equation}
+Notice that $\phi_g$ and $\psi_g$ are independent bookkeeping lifts: they need
+not satisfy $\psi_g = \delta_k\phi_g$ themselves, because the coupled equations
+below enforce the codifferential relation on the reconstructed total vectors
+$(\psi, \phi)$.
+
+\begin{center}
+    \begin{tabular}{ccl}
+        \hline
+               symbol        &                          space                          & meaning                                                                         \\
+        \hline
+        $g_T^k,\ g_T^{k-1}$  &      $\mathbb{R}^{N_k^B},\ \mathbb{R}^{N_{k-1}^B}$      & prescribed essential boundary data on $\Gamma_T$                                \\
+         $\phi_g,\ \psi_g$   &        $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$        & full-mesh lifts with $Q_k^T\phi_g = g_T^k$ and $Q_{k-1}^T\psi_g = g_T^{k-1}$    \\
+         $\phi_0,\ \psi_0$   & $\mathbb{R}^{N_k^\Gamma},\ \mathbb{R}^{N_{k-1}^\Gamma}$ & unknown homogeneous-boundary corrections on free simplices                      \\
+           $\phi,\ \psi$     &        $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$        & total cochains, $\phi = R_k\phi_0 + \phi_g$ and $\psi = R_{k-1}\psi_0 + \psi_g$ \\
+        $n_\phi,\ n_{d\phi}$ &        $\mathbb{R}^{N_{k-1}},\ \mathbb{R}^{N_k}$        & natural boundary loads assembled on $\Gamma_N$                                  \\
+        \hline
+    \end{tabular}
+\end{center}
+
+\subsection{Natural boundary loads and the reduced mixed system}
+\label{sec:bc_inhom_mixed}
+
+Admissible test variations must preserve the prescribed values on $\Gamma_T$ and
+therefore take the form $\tau = R_{k-1}\tau_0$
+($\tau_0 \in \mathbb{R}^{N_{k-1}^\Gamma}$) and $v = R_k v_0$
+($v_0 \in \mathbb{R}^{N_k^\Gamma}$). Inhomogeneous natural boundary conditions
+on $\Gamma_N$ define linear functionals on these test spaces, represented by
+full-mesh \emph{natural boundary loads} $n_\phi \in \mathbb{R}^{N_{k-1}}$ and
+$n_{d\phi} \in \mathbb{R}^{N_k}$ acting via
+\begin{equation}
+    \tau^T n_\phi = \tau_0^T (R_{k-1}^T n_\phi), \qquad v^T n_{d\phi}
+                  = v_0^T (R_k^T n_{d\phi}). \label{eq:natural_load_pairings}
+\end{equation}
+Only the free entries $R_{k-1}^T n_\phi$ and $R_k^T n_{d\phi}$ enter the reduced
+equations, though assembling $n_\phi$ and $n_{d\phi}$ in full-mesh indexing
+facet by facet is usually most convenient (see \Cref{sec:continuum_green} for
+their continuum boundary-integral expressions).
+
+Let $f \in \mathbb{R}^{N_k}$ be the assembled full-mesh volume load, let
+$H_\Gamma \in \mathbb{R}^{N_k^\Gamma \times b_k^\Gamma}$ be an
+$M_k^\Gamma$-orthonormal basis of $\mathcal{H}_\Gamma^k$, and write
+$\widehat{H}_\Gamma = R_k H_\Gamma \in \mathbb{R}^{N_k \times b_k^\Gamma}$ for
+its zero-extended full-mesh representation (so
+$\widehat{H}_\Gamma^T M_k \widehat{H}_\Gamma = H_\Gamma^T M_k^\Gamma H_\Gamma = I$).
+Testing the mixed equations on $I_{k-1}(\Gamma_T)$ and $I_k(\Gamma_T)$ and
+imposing harmonic orthogonality on the total vector $\phi$ yields the
+full-vector equations
+\begin{align}
+    R_{k-1}^T \left( -M_{k-1}\psi + d_{k-1}^T M_k \phi \right)                                     & = R_{k-1}^T n_\phi, \label{eq:inhom_total_aux}          \\
+    R_k^T \left( M_k d_{k-1}\psi + d_k^T M_{k+1} d_k \phi + M_k \widehat{H}_\Gamma \lambda \right) & = R_k^T (f + n_{d\phi}), \label{eq:inhom_total_primary} \\
+    \widehat{H}_\Gamma^T M_k \phi                                                                  & = 0. \label{eq:inhom_total_gauge}
+\end{align}
+
+\begin{proposition}[Affine reduction of the inhomogeneous mixed Hodge system]
+    \label{prop:inhom_mixed_reduction}
+    Substituting $\phi = R_k\phi_0 + \phi_g$ and $\psi = R_{k-1}\psi_0 + \psi_g$
+    into \eqref{eq:inhom_total_aux}--\eqref{eq:inhom_total_gauge} yields the
+    nonsingular reduced system
+    \begin{equation}
+        \begin{bmatrix}
+            -M_{k-1}^\Gamma           & (d_{k-1}^\Gamma)^T M_k^\Gamma            & 0                   \\
+            M_k^\Gamma d_{k-1}^\Gamma & (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma & M_k^\Gamma H_\Gamma \\
+            0                         & H_\Gamma^T M_k^\Gamma                    & 0
+        \end{bmatrix}
+        \begin{bmatrix}
+            \psi_0  \\
+            \phi_0  \\
+            \lambda
+        \end{bmatrix}
+        = \begin{bmatrix}
+              r_{k-1} \\
+              r_k     \\
+              r_H
+          \end{bmatrix},
+        \label{eq:inhom_reduced_mixed}
+    \end{equation}
+    whose left-hand matrix is identical to the homogeneous gauge-fixed AFW
+    matrix and whose right-hand blocks---the \emph{effective reduced loads}
+    $(r_{k-1}, r_k)$ and gauge shift $r_H$---are
+    \begin{align}
+        r_{k-1} & = R_{k-1}^T \left( n_\phi + M_{k-1}\psi_g - d_{k-1}^T M_k \phi_g \right), \label{eq:inhom_rhs_aux}                \\
+        r_k     & = R_k^T \left( f + n_{d\phi} - M_k d_{k-1}\psi_g - d_k^T M_{k+1} d_k \phi_g \right), \label{eq:inhom_rhs_primary} \\
+        r_H     & = -\widehat{H}_\Gamma^T M_k \phi_g. \label{eq:inhom_rhs_harmonic}
+    \end{align}
+    When the unbordered problem is compatible ($\lambda = 0$), condition
+    \eqref{eq:inhom_total_gauge} selects the unique solution
+    $\phi \in \mathcal{A}_\phi(g_T^k)$ of minimum full-$M_k$-norm
+    $\|\phi\|_{M_k}$.
+\end{proposition}
+
+\begin{proof}
+    Using $R_j^T M_j R_j = M_j^\Gamma$ and the subcomplex identity
+    $d_j R_j = R_{j+1} d_j^\Gamma$ from \eqref{eq:bc_commuting_injection}, we
+    simplify each unknown block:
+    \begin{align*}
+        R_{k-1}^T d_{k-1}^T M_k R_k \phi_0            & = (d_{k-1} R_{k-1})^T M_k R_k \phi_0 = (d_{k-1}^\Gamma)^T (R_k^T M_k R_k) \phi_0 = (d_{k-1}^\Gamma)^T M_k^\Gamma \phi_0, \\
+        R_k^T d_k^T M_{k+1} d_k R_k \phi_0            & = (R_{k+1} d_k^\Gamma)^T M_{k+1} (R_{k+1} d_k^\Gamma) \phi_0 = (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma \phi_0,          \\
+        \widehat{H}_\Gamma^T M_k (R_k\phi_0 + \phi_g) & = H_\Gamma^T M_k^\Gamma \phi_0 + \widehat{H}_\Gamma^T M_k \phi_g.
+    \end{align*}
+    Moving all known $\phi_g$ and $\psi_g$ terms to the right-hand side produces
+    \eqref{eq:inhom_reduced_mixed}--\eqref{eq:inhom_rhs_harmonic}, and
+    nonsingularity follows from \Cref{cor:afw_kkt_nonsingular}. Finally, any two
+    solutions in $\mathcal{A}_\phi(g_T^k)$ differ by $\widehat{H}_\Gamma z$
+    ($z \in \mathbb{R}^{b_k^\Gamma}$); differentiating
+    $\frac{1}{2}\|\phi_{\mathrm{part}} + \widehat{H}_\Gamma z\|_{M_k}^2$ with
+    respect to $z$ yields
+    $\widehat{H}_\Gamma^T M_k (\phi_{\mathrm{part}} + \widehat{H}_\Gamma z) = 0$,
+    which is precisely \eqref{eq:inhom_total_gauge}.
+\end{proof}
+
+Note that $r_H = -\widehat{H}_\Gamma^T M_k \phi_g$ in
+\eqref{eq:inhom_rhs_harmonic} can be nonzero even for the zero-extension lift
+$\phi_g = Q_k g_T^k$ whenever $M_k$ is a non-diagonal FEEC mass matrix coupling
+constrained and free simplices. Keeping $r_H$ ensures both minimum
+$\|\phi\|_{M_k}$-norm and exact lift independence
+(\Cref{prop:lift_independence}).
+
+\subsection{Primal inhomogeneous reduction and sub-Laplacians}
+\label{sec:bc_inhom_primal}
+
+At $k = 0$, or in higher-degree DEC where $M_{k-1}$ is diagonal so
+$(M_{k-1}^\Gamma)^{-1}$ is trivially sparse, one solves the primal gauge-fixed
+system directly without $\psi_0$. Eliminating
+$\psi_0 = -(M_{k-1}^\Gamma)^{-1} r_{k-1} + \delta_k^\Gamma \phi_0$ from the
+first row of \eqref{eq:inhom_reduced_mixed} gives the exact primal reduction.
+
+\begin{corollary}[Primal inhomogeneous reduction]
+    \label{cor:inhom_primal_reduction}
+    The $(\phi_0, \lambda)$ components of \eqref{eq:inhom_reduced_mixed}
+    uniquely solve the primal bordered system
+    \begin{equation}
+        \begin{bmatrix}
+            S_k^\Gamma            & M_k^\Gamma H_\Gamma \\
+            H_\Gamma^T M_k^\Gamma & 0
+        \end{bmatrix}
+        \begin{bmatrix}
+            \phi_0  \\
+            \lambda
+        \end{bmatrix}
+        = \begin{bmatrix}
+              r_k^{\mathrm{primal}} \\
+              r_H
+          \end{bmatrix},
+        \qquad r_k^{\mathrm{primal}}
+        := r_k
+           + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}. \label{eq:inhom_primal_system}
+    \end{equation}
+    Once $\phi_0$ is found, $\phi = R_k\phi_0 + \phi_g$, and if $\psi$ is also
+    desired it is recovered from
+    $\psi_0 = \delta_k^\Gamma \phi_0 - (M_{k-1}^\Gamma)^{-1} r_{k-1}$ and
+    $\psi = R_{k-1}\psi_0 + \psi_g$.
+\end{corollary}
+
+\begin{remark}[Avoid the naive primal lift $R_k^T(f - S_k\phi_g)$ for $k \ge 1$]
+    Even when $g_T^{k-1} = 0$ ($\psi_g = 0$) and $n_\phi = n_{d\phi} = 0$,
+    expanding \eqref{eq:inhom_primal_system} gives
+    \begin{equation}
+        r_k^{\mathrm{primal}}
+        = R_k^T f
+          - R_k^T d_k^T M_{k+1} d_k \phi_g
+          - M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} R_{k-1}^T d_{k-1}^T M_k \phi_g,
+    \end{equation}
+    which generally \emph{differs} from $R_k^T(f - S_k\phi_g)$ for the exact
+    same reason as \Cref{prop:restrict_first}: $S_k^\down \phi_g$ uses the full
+    inverse $M_{k-1}^{-1}$ rather than $R_{k-1}(M_{k-1}^\Gamma)^{-1} R_{k-1}^T$,
+    leaking spurious couplings across constrained $(k - 1)$-simplices. Only at
+    $k = 0$ (where the down term is absent) does $r_0^{\mathrm{primal}}$ reduce
+    to $R_0^T(f - S_0\phi_g)$.
+\end{remark}
+
+\paragraph{Inhomogeneous sub-Laplacians.}
+
+Consider an inhomogeneous up-Laplacian problem,
+\[
+    R_k^T d_k^T M_{k+1} d_k \phi = R_k^T(f + n_{d\phi}), \qquad Q_k^T\phi
+                                 = g_T^k,
+\]
+solved via the completed operator
+$A_{k,\tau}^{\Gamma,\up} = (S_k^\Gamma)^\up + \tau (S_k^\Gamma)^\down$. Since
+there are no physical essential boundary data for $\psi = \delta\phi$, set
+$\psi_g = 0$ and $n_\phi = 0$, scale the off-diagonal blocks
+$(d_{k-1}^\Gamma)^T M_k^\Gamma$ and $M_k^\Gamma d_{k-1}^\Gamma$ (and the
+$-d_{k-1}^T M_k \phi_g$ term in $r_{k-1}$) by $\sqrt{\tau}$, and solve
+\eqref{eq:inhom_reduced_mixed}. Whenever $R_k^T(f + n_{d\phi})$ is orthogonal to
+both $\img(d_{k-1}^\Gamma)$ and $\mathcal{H}_\Gamma^k$, testing with
+$\img(d_{k-1}^\Gamma)$ forces $\psi_0 = 0$; this selects the unique total
+solution $\phi \in \mathcal{A}_\phi(g_T^k)$ with
+$R_{k-1}^T d_{k-1}^T M_k \phi = 0$ and $\widehat{H}_\Gamma^T M_k \phi = 0$,
+independently of $\tau > 0$ and of $\phi_g$. Analogously, for an inhomogeneous
+down-Laplacian problem, set $n_{d\phi} = 0$ and scale the $(2,2)$ up-block and
+the $-d_k^T M_{k+1} d_k\phi_g$ term in $r_k$ by $\tau$.
+
+\subsection{Lift independence and compatibility}
+\label{sec:bc_inhom_properties}
+
+\begin{proposition}[Invariance under the choice of lifts]
+    \label{prop:lift_independence}
+    Let $(\phi_g, \psi_g)$ and $(\widetilde{\phi}_g, \widetilde{\psi}_g)$ be any
+    two pairs of lifts of the same essential boundary data $(g_T^k, g_T^{k-1})$.
+    Their respective reduced solutions $(\psi_0, \phi_0, \lambda)$ and
+    $(\widetilde{\psi}_0, \widetilde{\phi}_0, \widetilde{\lambda})$ of
+    \eqref{eq:inhom_reduced_mixed} satisfy $\widetilde{\lambda} = \lambda$ and
+    reconstruct the \emph{exact same} total vectors:
+    \begin{equation}
+        R_k \widetilde{\phi}_0 + \widetilde{\phi}_g
+        = R_k \phi_0
+          + \phi_g, \qquad R_{k-1} \widetilde{\psi}_0
+          + \widetilde{\psi}_g
+        = R_{k-1} \psi_0 + \psi_g.
+    \end{equation}
+\end{proposition}
+
+\begin{proof}
+    Because $Q_k^T(\phi_g - \widetilde{\phi}_g) = 0$ and
+    $Q_{k-1}^T(\psi_g - \widetilde{\psi}_g) = 0$, \eqref{eq:selector_identities}
+    implies $\phi_g - \widetilde{\phi}_g = R_k \omega$ and
+    $\psi_g - \widetilde{\psi}_g = R_{k-1}\zeta$ for unique
+    $\omega \in \mathbb{R}^{N_k^\Gamma}$ and
+    $\zeta \in \mathbb{R}^{N_{k-1}^\Gamma}$. Direct substitution into
+    \eqref{eq:inhom_total_aux}--\eqref{eq:inhom_total_gauge} shows that
+    $(\widetilde{\psi}_0, \widetilde{\phi}_0, \widetilde{\lambda}) := (\psi_0 + \zeta, \phi_0 + \omega, \lambda)$
+    reconstructs the same $(\psi, \phi)$ and therefore solves
+    \eqref{eq:inhom_reduced_mixed} for
+    $(\widetilde{\phi}_g, \widetilde{\psi}_g)$; uniqueness follows from
+    nonsingularity of \eqref{eq:inhom_reduced_mixed}.
+\end{proof}
+
+\begin{proposition}[Compatibility of inhomogeneous data]
+    \label{prop:inhom_compatibility}
+    Without the harmonic multiplier $\lambda$, the inhomogeneous mixed problem
+    is consistent (i.e., the problem data are compatible) if and only if
+    \begin{equation}
+        H_\Gamma^T r_k = \widehat{H}_\Gamma^T \left( f + n_{d\phi} - M_k d_{k-1} \psi_g \right)
+                       = 0. \label{eq:inhom_compatibility}
+    \end{equation}
+    In particular, compatibility is independent of the chosen lifts
+    $(\phi_g, \psi_g)$ and is \emph{completely independent of the primary
+    essential boundary data $g_T^k$}: only the volume load $f$, the primary
+    natural boundary load $n_{d\phi}$, and the auxiliary essential boundary data
+    $g_T^{k-1}$ can create harmonic incompatibility.
+\end{proposition}
+
+\begin{proof}
+    By \Cref{lem:afw_kernel}, the unbordered $2 \times 2$ mixed matrix has
+    kernel spanned by $(0, H_\Gamma)$, so $(r_{k-1}, r_k)$ lies in its range iff
+    $0^T r_{k-1} + H_\Gamma^T r_k = H_\Gamma^T r_k = 0$ (equivalently,
+    $\lambda = H_\Gamma^T r_k = 0$ in \eqref{eq:inhom_primal_system} because
+    $(d_{k-1}^\Gamma)^T M_k^\Gamma H_\Gamma = 0$ annihilates the $r_{k-1}$ Schur
+    term). Expanding $H_\Gamma^T r_k = (R_k H_\Gamma)^T (\cdots)$ via
+    \eqref{eq:inhom_rhs_primary}, the $\phi_g$ term vanishes identically because
+    \begin{equation}
+        \widehat{H}_\Gamma^T d_k^T M_{k+1} d_k \phi_g
+        = (d_k R_k H_\Gamma)^T M_{k+1} d_k \phi_g
+        = (R_{k+1} d_k^\Gamma H_\Gamma)^T M_{k+1} d_k \phi_g
+        = 0
+    \end{equation}
+    since $d_k^\Gamma H_\Gamma = 0$. Similarly, shifting $\psi_g$ by any
+    free-DOF vector $R_{k-1}\zeta$ changes
+    $\widehat{H}_\Gamma^T M_k d_{k-1}\psi_g$ by
+    $H_\Gamma^T M_k^\Gamma d_{k-1}^\Gamma \zeta = ((d_{k-1}^\Gamma)^T M_k^\Gamma H_\Gamma)^T \zeta = 0$,
+    so \eqref{eq:inhom_compatibility} depends on $\psi_g$ only through
+    $Q_{k-1}^T \psi_g = g_T^{k-1}$.
+\end{proof}
+
+At the uniform extremes, $\Gamma_T = \partial K$ has only essential lifts
+($\phi_g, \psi_g$) and no natural boundary loads, while $\Gamma_T = \varnothing$
+has no constrained DOFs or lifts and all boundary data enter through $n_\phi$
+and $n_{d\phi}$ (recovering the classical scalar Neumann solvability condition
+$\mathbf{1}^T(f + n_{d\phi}) = 0$ at $k = 0$).
+
+% ==============================================================================
+\section{Spectral problems and reverse-mode differentiation}
+\label{sec:spectrum}
+% ==============================================================================
+
+Harmonic bases $H$ (or $H_\Gamma$) are commonly computed as the zero eigenspace
+of the weak Hodge Laplacian, and higher Hodge eigenpairs arise across vibration,
+electromagnetics, diffusion, and geometry processing. As in \Cref{sec:gauge}, we
+drop $\Gamma$ superscripts throughout this section: every statement holds
+verbatim on any finite cochain complex $(C^\bullet, d, M)$ with SPD mass
+matrices. To avoid symbol collision with the KKT Lagrange multiplier $\lambda$,
+we write $\mu_i$ for individual eigenvalues and
+$\Lambda = \operatorname{diag}(\mu_1, \dots, \mu_r)$ for the diagonal eigenvalue
+matrix.
+
+\subsection{Primal generalized eigenproblem and sparse mixed actions}
+\label{sec:spectrum_primal}
+
+The natural symmetric generalized eigenvalue problem (GEP) for the Hodge
+$k$-Laplacian is
+\begin{equation}
+    S_k V = M_k V \Lambda, \qquad V^T M_k V = I, \label{eq:primal_gep}
+\end{equation}
+which is equivalent to $L_k V = V\Lambda$ without forming the non-symmetric
+matrix $M_k^{-1} S_k$. Since $S_k$ is SPSD and $M_k$ is SPD, all eigenvalues are
+real and nonnegative,
+\begin{equation}
+    0 =   \mu_1
+      =   \cdots
+      =   \mu_{b_k}
+      <   \mu_{b_k+1}
+      \le \cdots
+      \le \mu_{N_k}, \label{eq:spectrum_ordering}
+\end{equation}
+with zero eigenspace equal to $\mathcal{H}^k$ and positive spectral gap
+$\mu_{b_k+1} > 0$. Replacing $S_k$ in \eqref{eq:primal_gep} by a completed
+sub-Laplacian $A_{k,\tau}^\up$ or $A_{k,\tau}^\down$ ($\tau > 0$) preserves the
+exact same zero eigenspace $\mathcal{H}^k$ by \eqref{eq:tau_completion_kernel},
+whereas an uncompleted sub-Laplacian has a mesh-sized zero eigenspace and is
+inefficient for extracting $\mathcal{H}^k$.
+
+\paragraph{Matrix-free forward action vs.\ shift-and-invert via the AFW matrix.}
+
+When $M_{k-1}$ is non-diagonal, one should \emph{not} feed the naive
+$2 \times 2$ mixed pencil
+\begin{equation}
+    \begin{bmatrix}
+        -M_{k-1}    & d_{k-1}^T M_k     \\
+        M_k d_{k-1} & d_k^T M_{k+1} d_k
+    \end{bmatrix}
+    \begin{bmatrix}
+        W \\
+        V
+    \end{bmatrix}
+    = \begin{bmatrix}
+          0 & 0   \\
+          0 & M_k
+      \end{bmatrix}
+    \begin{bmatrix}
+        W \\
+        V
+    \end{bmatrix}
+    \Lambda \label{eq:degenerate_mixed_pencil}
+\end{equation}
+directly into a standard symmetric GEP solver: the right-hand metric matrix
+$\operatorname{diag}(0, M_k)$ is only positive semidefinite (creating an
+eigenvalue at $\infty$ of multiplicity $N_{k-1}$) and breaks Krylov/LOBPCG
+orthogonalization. Instead, keep the eigensolver entirely in the primal space
+$C^k$ with SPD metric $M_k$, and use one of two sparse strategies:
+\begin{enumerate}
+    \item \emph{Matrix-free forward action} (e.g.\ for LOBPCG or
+          polynomial-filtered Lanczos): to evaluate $X \mapsto S_k X$ on a trial
+          block $X$, first solve the sparse SPD mass system
+          $M_{k-1} Y = d_{k-1}^T M_k X$ (via a single precomputed sparse
+          Cholesky factorization of $M_{k-1}$) and return
+          $S_k X = M_k d_{k-1} Y + d_k^T M_{k+1} d_k X$. At convergence,
+          $W = \delta_k V$ is immediately available from the last $Y$.
+    \item \emph{Sparse shift-and-invert} (ideal near zero): to compute
+          $Z = (S_k - \sigma M_k)^{-1} M_k X$ at a small nonzero shift
+          $\sigma \neq 0$, solve the single sparse symmetric $2 \times 2$ mixed
+          system
+          \begin{equation}
+              \begin{bmatrix}
+                  -M_{k-1}    & d_{k-1}^T M_k                  \\
+                  M_k d_{k-1} & d_k^T M_{k+1} d_k - \sigma M_k
+              \end{bmatrix}
+              \begin{bmatrix}
+                  Y \\
+                  Z
+              \end{bmatrix}
+              = \begin{bmatrix}
+                    0     \\
+                    M_k X
+                \end{bmatrix}
+              \label{eq:afw_shift_invert}
+          \end{equation}
+          by sparse symmetric indefinite ($LDL^T$) factorization and return $Z$,
+          requiring no inner $M_{k-1}$ solves at all.
+\end{enumerate}
+
+\subsection{Identifying and verifying the harmonic eigenspace}
+\label{sec:spectrum_harmonic}
+
+Whenever possible, determine the exact nullity $b_k$ topologically from
+\eqref{eq:cohomology_def} or \eqref{eq:direct_betti} \emph{before} calling the
+eigensolver, and request $r > b_k$ smallest eigenpairs so that both the $b_k$
+zero modes and the positive spectral gap $\mu_{b_k+1}$ are observed. Relying on
+a hard eigenvalue cutoff alone can mistake small physical eigenvalues on
+ill-conditioned or thin-neck meshes for topology.
+
+Given a candidate harmonic basis $H \in \mathbb{R}^{N_k \times b_k}$ and general
+normalized eigenpairs $(v_i, \mu_i)$ ($\|v_i\|_{M_k} = 1$), verify
+\begin{equation}
+    \frac{\|d_k H\|}{\|d_k\|}, \qquad \frac{\|d_{k-1}^T M_k H\|}{\|d_{k-1}^T M_k\|}, \qquad \|H^T M_k H
+    - I_{b_k}\|, \qquad \frac{\|S_k v_i - \mu_i M_k v_i\|}{\|S_k\| + |\mu_i|\,\|M_k\|}. \label{eq:harmonic_checks}
+\end{equation}
+Note the denominator in the eigenpair residual: one must normalize by
+\emph{matrix} norms ($\|S_k\| + |\mu_i|\,\|M_k\|$, or an estimate of
+$\mu_{\max}$), never by vector norms $\|S_k v_i\| + |\mu_i|\,\|M_k v_i\|$,
+because both $S_k v_i$ and $\mu_i M_k v_i$ vanish in exact arithmetic on the
+harmonic eigenspace ($\mu_i = 0$)!
+
+\subsection{Reverse-mode gradients of Hodge eigenproblems and degeneracy}
+\label{sec:spectrum_eig_grad}
+
+Suppose a scalar objective $\mathcal{L}$ depends on the eigenvalues $\mu_m$ and
+eigenvectors $v_m$ of a generalized eigenproblem
+\begin{equation}
+    A v_m = \mu_m M v_m, \qquad v_m^T M v_n
+          = \delta_{mn}, \label{eq:generic_gep_ad}
+\end{equation}
+where $A \in \mathbb{R}^{N \times N}$ is symmetric and
+$M \in \mathbb{R}^{N \times N}$ is SPD. Following standard reverse-mode
+conventions \cite{Giles2008}, we write an overbar for sensitivities of
+$\mathcal{L}$:
+\begin{equation}
+    \overline{\mu}_m
+    := \frac{\partial\mathcal{L}}{\partial\mu_m}, \qquad \overline{v}_m
+    := \frac{\partial\mathcal{L}}{\partial v_m}, \qquad \overline{A}_{ij}
+    := \frac{\partial\mathcal{L}}{\partial A_{ij}}, \qquad \overline{M}_{ij}
+    := \frac{\partial\mathcal{L}}{\partial M_{ij}}, \label{eq:overbar_notation}
+\end{equation}
+collect
+$\overline{\Lambda} = \operatorname{diag}(\overline{\mu}_1, \dots, \overline{\mu}_N)$
+and $\overline{V} = [\overline{v}_1 \cdots \overline{v}_N]$, and let
+$E_{ij} \in \mathbb{R}^{N \times N}$ denote the elementary matrix whose $(i,j)$
+entry is $1$ and all other entries are $0$ (so $x^T E_{ij} y = x_i y_j$).
+Because $A$ and $M$ are symmetric, any raw componentwise derivative matrix
+$G_{ij} = \partial\mathcal{L}/\partial A_{ij}$ is symmetrized via
+$\frac{1}{2}(G + G^T)$ so the returned gradient lies in the symmetric subspace.
+
+\begin{proposition}[Reverse-mode gradients of a simple symmetric GEP]
+    \label{prop:gep_reverse_grad}
+    Assume the eigenvalues of \eqref{eq:generic_gep_ad} are simple
+    ($\mu_m \neq \mu_n$ for $m \neq n$). Define the antisymmetric inverse-gap
+    matrix $F$, the projected eigenvector-gradient matrix $P$, and the
+    symmetrized metric kernel $K_{\mathrm{sym}}$ by
+    \begin{equation}
+        F_{nm} = \begin{cases}
+                     (\mu_m - \mu_n)^{-1}, & n \neq m, \\
+                     0,                    & n = m,
+                 \end{cases}
+        \qquad P = V^T \overline{V}, \qquad [K_{\mathrm{sym}}]_{nm} =
+        \begin{cases}
+            F_{nm}(\mu_m P_{nm} - \mu_n P_{mn}), & n \neq m, \\
+            P_{mm},                              & n = m.
+        \end{cases}
+        \label{eq:gep_ad_kernels}
+    \end{equation}
+    Then the symmetrized reverse-mode gradients of $\mathcal{L}$ with respect to
+    $A$ and $M$ are
+    \begin{equation}
+        \boxed{
+        \overline{A}
+        = V \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] V^T,
+        \qquad
+        \overline{M}
+        = -V \overline{\Lambda}\Lambda V^T - \frac{1}{2} V K_{\mathrm{sym}} V^T,
+    } \label{eq:gep_boxed_grads}
+    \end{equation}
+    where $\odot$ denotes the elementwise Hadamard product.
+\end{proposition}
+
+\begin{proof}
+    Differentiating $A v_m = \mu_m M v_m$ with respect to $A_{ij}$ gives
+    \[
+        (A - \mu_m M)\frac{\partial v_m}{\partial A_{ij}} = \frac{\partial\mu_m}{\partial A_{ij}} M v_m
+                                                            - E_{ij} v_m.
+    \]
+    Left-multiplying by $v_m^T$ and using $v_m^T(A - \mu_m M) = 0$ and
+    $v_m^T M v_m = 1$ yields
+    $\partial\mu_m/\partial A_{ij} = v_m^T E_{ij} v_m = v_{m,i} v_{m,j}$,
+    contributing
+    $\sum_m \overline{\mu}_m v_{m,i} v_{m,j} = [V\overline{\Lambda}V^T]_{ij}$.
+    Expanding $\partial v_m/\partial A_{ij} = \sum_n C_{nm} v_n$ in the complete
+    $M$-orthonormal eigenbasis, left-multiplying by $v_n^T$ ($n \neq m$) gives
+    $(\mu_n - \mu_m) C_{nm} = -v_n^T E_{ij} v_m$, so
+    $C_{nm} = F_{nm}(v_n^T E_{ij} v_m)$; meanwhile, differentiating
+    $v_m^T M v_m = 1$ wrt $A_{ij}$ gives
+    $2 v_m^T M (\partial v_m/\partial A_{ij}) = 0$, hence $C_{mm} = 0$. Summing
+    over $m$ gives
+    \[
+        \sum_m \overline{v}_m^T \frac{\partial v_m}{\partial A_{ij}}
+        = \sum_{m,n} v_{n,i} F_{nm} P_{nm} v_{m,j}
+        = \bigl[ V(F \odot P)V^T \bigr]_{ij},
+    \]
+    and symmetrizing
+    $\frac{1}{2}(F \odot P + (F \odot P)^T) = \frac{1}{2} F \odot (P - P^T)$
+    (using $F^T = -F$) yields $\overline{A}$.
+
+    Repeating the differentiation with respect to $M_{ij}$ gives
+    \[
+        (A - \mu_m M)\frac{\partial v_m}{\partial M_{ij}} = \frac{\partial\mu_m}{\partial M_{ij}} M v_m
+                                                            + \mu_m E_{ij} v_m.
+    \]
+    Projecting onto $v_m$ yields
+    $\partial\mu_m/\partial M_{ij} = -\mu_m v_{m,i} v_{m,j}$ (contributing
+    $-V\overline{\Lambda}\Lambda V^T$). Projecting onto $v_n$ ($n \neq m$) gives
+    $C_{nm} = -\mu_m F_{nm}(v_n^T E_{ij} v_m)$, while differentiating
+    $v_m^T M v_m = 1$ wrt $M_{ij}$ gives $2 C_{mm} + v_m^T E_{ij} v_m = 0$, so
+    $C_{mm} = -\frac{1}{2} v_{m,i} v_{m,j}$. Collecting
+    $\sum_m \overline{v}_m^T (\partial v_m/\partial M_{ij})$ and symmetrizing
+    gives $-\frac{1}{2} V K_{\mathrm{sym}} V^T$.
+\end{proof}
+
+Now specialize \eqref{eq:generic_gep_ad} to the Hodge eigenproblem
+$S_k v_m = \mu_m M_k v_m$, where $d_{k-1}, d_k$ are constant topological
+matrices and $S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k$
+depends on the three mass matrices $M_{k-1}, M_k, M_{k+1}$, while the right-hand
+GEP metric depends on $M_k$ alone. Let $\overline{S}_k$ and
+$\overline{M}_{k,\mathrm{rhs}}$ denote the two matrices computed from
+\eqref{eq:gep_boxed_grads} with $A = S_k$ and $M = M_k$.
+
+\begin{corollary}[Mass-matrix sensitivities for Hodge eigenproblems]
+    \label{cor:hodge_eig_mass_grad}
+    Let $W = \delta_k V = M_{k-1}^{-1} d_{k-1}^T M_k V$ collect the auxiliary
+    codifferentials of the eigenvectors. Pushing $\overline{S}_k$ through the
+    definition of $S_k$ gives
+    \begin{align}
+        \overline{M}_{k+1} & = d_k \overline{S}_k d_k^T = (d_k V) \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] (d_k V)^T, \label{eq:eig_grad_M_kp1}                                                                                      \\
+        \overline{M}_{k-1} & = -\delta_k \overline{S}_k \delta_k^T = -W \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] W^T, \label{eq:eig_grad_M_km1}                                                                                      \\
+        \overline{M}_k     & = \overline{S}_k (d_{k-1}\delta_k)^T + (d_{k-1}\delta_k)\overline{S}_k + \overline{M}_{k,\mathrm{rhs}} \nonumber                                                                                                                 \\
+                           & = V \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] (d_{k-1} W)^T + (d_{k-1} W) \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] V^T + \overline{M}_{k,\mathrm{rhs}}. \label{eq:eig_grad_M_k}
+    \end{align}
+    If only the first $r$ eigenpairs $U \in \mathbb{R}^{N_k \times r}$ are
+    computed by an iterative solver, restricting indices $m, n \le r$ in
+    \eqref{eq:gep_boxed_grads} and
+    \eqref{eq:eig_grad_M_kp1}--\eqref{eq:eig_grad_M_k} corresponds to replacing
+    the full sensitivities $\overline{S}_k$ and $\overline{M}_{k,\mathrm{rhs}}$
+    by their oblique subspace projections $P'\overline{S}_k P'^T$ and
+    $P'\overline{M}_{k,\mathrm{rhs}} P'^T$ with $P' = U U^T M_k$ (see
+    \cite{Kasim2020} for Krylov recovery of unresolved-mode contributions).
+\end{corollary}
+
+\begin{proof}
+    By the chain rule, the contribution of $S_k(M_{k-1}, M_k, M_{k+1})$ to the
+    $(i,j)$ entry of any mass sensitivity $\overline{M}_q$ is
+    $\sum_{a,b} [\overline{S}_k]_{ab} \, \partial[S_k]_{ab}/\partial[M_q]_{ij}$.
+    Differentiating $S_k$ entrywise using
+    $\partial(M_{k-1}^{-1})/\partial[M_{k-1}]_{ij} = -M_{k-1}^{-1} E_{ij} M_{k-1}^{-1}$
+    gives
+    \begin{align*}
+        \frac{\partial [S_k]_{ab}}{\partial [M_{k+1}]_{ij}} & = [d_k^T E_{ij} d_k]_{ab} = [d_k]_{ia} [d_k]_{jb},                                                                                            \\
+        \frac{\partial [S_k]_{ab}}{\partial [M_{k-1}]_{ij}} & = -[M_k d_{k-1} M_{k-1}^{-1} E_{ij} M_{k-1}^{-1} d_{k-1}^T M_k]_{ab} = -[\delta_k^T E_{ij} \delta_k]_{ab} = -[\delta_k]_{ia} [\delta_k]_{jb}, \\
+        \frac{\partial [S_k]_{ab}}{\partial [M_k]_{ij}}     & = [E_{ij} d_{k-1}\delta_k + \delta_k^T d_{k-1}^T E_{ij}]_{ab} = \delta_{ia} [d_{k-1}\delta_k]_{jb} + [d_{k-1}\delta_k]_{ia} \delta_{jb}.
+    \end{align*}
+    Contracting each expression with $[\overline{S}_k]_{ab}$ and substituting
+    $\delta_k V = W$ produces
+    \eqref{eq:eig_grad_M_kp1}--\eqref{eq:eig_grad_M_k}; note that all three
+    formulas remain already symmetric whenever $\overline{S}_k$ is symmetric.
+\end{proof}
+
+\paragraph{Degenerate eigenvalues and the harmonic cluster.}
+
+A crucial caveat in \Cref{prop:gep_reverse_grad} is that
+$F_{nm} = (\mu_m - \mu_n)^{-1}$ becomes singular whenever two eigenvalues
+coincide. This is an intrinsic geometric obstruction, not an algebraic accident:
+at an $m$-fold repeated eigenvalue (most notably the zero eigenspace
+$\mathcal{H}^k$ whenever $b_k \ge 2$), individual eigenvectors are determined
+only up to arbitrary orthogonal rotations $H \mapsto H Q$ ($Q \in O(b_k)$), so
+column-by-column derivatives $\partial h_i/\partial M_{pq}$ do not exist.
+Practical eigensolver wrappers sometimes regularize $F_{nm}$ via Lorentzian
+broadening $\Delta_{mn}/(\Delta_{mn}^2 + \varepsilon)$ \cite{LiaoEtAl2019} or
+zero out intra-cluster terms $F_{nm} = 0$ when $\mu_m = \mu_n$. Zeroing
+intra-cluster $F_{nm}$ is actually \emph{exact} whenever the objective
+$\mathcal{L}$ is invariant under orthogonal basis rotations $H \mapsto H Q$
+within the cluster (for instance, when $\mathcal{L}$ depends on $H$ only through
+the basis-invariant projector $P_H = H H^T M_k$), provided all modes up to the
+spectral gap $\mu_{b_k+1} > 0$ are resolved---or even better, without needing
+the rest of the spectrum at all, by differentiating through the linear nullspace
+equations as we derive next.
+
+\subsection{Reverse-mode differentiation of gauge-fixed linear solves}
+\label{sec:spectrum_gauge_ad}
+
+Suppose now that a scalar loss $\mathcal{L}(\phi)$ depends on the solution
+$\phi$ of a compatible, harmonic-gauge-fixed linear solve
+\begin{equation}
+    \underbrace{
+    \begin{bmatrix}
+        A & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    }_{=:\,\mathcal{B}}
+    \begin{bmatrix}
+        \phi    \\
+        \lambda
+    \end{bmatrix}
+    = \begin{bmatrix}
+          f \\
+          0
+      \end{bmatrix},
+    \qquad A H = 0, \qquad H^T M_k H = I_{b_k}, \label{eq:ad_forward_kkt}
+\end{equation}
+where $A$ denotes $S_k$, $A_{k,\tau}^\up$, or $A_{k,\tau}^\down$ (assumed to
+maintain constant rank locally, i.e.\ $\mu_{b_k+1} > 0$), and $f$ is compatible
+($H^T f = 0$, so $\lambda = 0$ at the forward evaluation point). Given the
+upstream gradient
+$\overline{\phi} = \partial\mathcal{L}/\partial\phi \in \mathbb{R}^{N_k}$, how
+do we compute $\overline{f}$, $\overline{A}$, and the mass sensitivities
+$\overline{M}_{k-1}, \overline{M}_k, \overline{M}_{k+1}$?
+
+One should \emph{not} backpropagate through the eigensolver that produced $H$:
+doing so would encounter $0 - 0 = 0$ gaps inside $\mathcal{H}^k$ and require
+every nonzero eigenvector of $A$ in \eqref{eq:gep_boxed_grads}! Because $\phi$
+in \eqref{eq:ad_forward_kkt} is the basis-invariant minimum-$M_k$-norm
+representative (\Cref{thm:kkt_nonsingular}), it depends only on the
+\emph{subspace} $\ker(A) = \img(H)$, whose motion is completely captured by
+differentiating $A H = 0$.
+
+\paragraph{Step 1: The adjoint KKT solve.}
+
+Define the adjoint vector $p \in \mathbb{R}^{N_k}$ and adjoint multiplier
+$\eta \in \mathbb{R}^{b_k}$ by solving one linear system with the \emph{same}
+matrix $\mathcal{B}$:
+\begin{equation}
+    \begin{bmatrix}
+        A       & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        p    \\
+        \eta
+    \end{bmatrix}
+    = \begin{bmatrix}
+          \overline{\phi} \\
+          0
+      \end{bmatrix}.
+    \label{eq:ad_adjoint_kkt}
+\end{equation}
+By \eqref{eq:kkt_multiplier_formula}, $\eta = H^T \overline{\phi}$; denote the
+resulting harmonic vector by
+\begin{equation}
+    h_\eta :=  H \eta
+           =   H H^T \overline{\phi}
+           \in \mathcal{H}^k. \label{eq:ad_h_eta_def}
+\end{equation}
+For any scalar input entry $\theta$ (whether $f_i$, $[M_k]_{ij}$, or $A_{ij}$),
+suppose differentiating \eqref{eq:ad_forward_kkt} wrt $\theta$ puts the forward
+tangent into the block form
+\begin{equation}
+    \mathcal{B} \begin{bmatrix}
+                    \partial\phi/\partial\theta    \\
+                    \partial\lambda/\partial\theta
+                \end{bmatrix}
+    = \begin{bmatrix}
+          r_1(\theta) \\
+          r_2(\theta)
+      \end{bmatrix}.
+    \label{eq:ad_generic_tangent}
+\end{equation}
+Then, because $\mathcal{B}^T = \mathcal{B}$, the chain rule immediately
+contracts \eqref{eq:ad_generic_tangent} against $(p, \eta)$ without ever
+computing $\partial\phi/\partial\theta$:
+\begin{equation}
+    \frac{\partial\mathcal{L}}{\partial\theta} = \overline{\phi}^T \frac{\partial\phi}{\partial\theta}
+                                               = \begin{bmatrix}
+                                                     \overline{\phi}^T & 0
+                                                 \end{bmatrix}
+    \begin{bmatrix}
+        \partial\phi/\partial\theta    \\
+        \partial\lambda/\partial\theta
+    \end{bmatrix}
+    = \begin{bmatrix}
+          p^T & \eta^T
+      \end{bmatrix}
+    \mathcal{B}
+    \begin{bmatrix}
+        \partial\phi/\partial\theta    \\
+        \partial\lambda/\partial\theta
+    \end{bmatrix}
+    = p^T r_1(\theta) + \eta^T r_2(\theta). \label{eq:ad_contraction_rule}
+\end{equation}
+All that remains is to read off $r_1(\theta)$ and $r_2(\theta)$ for each input!
+
+\paragraph{Step 2: Gradient with respect to $f$.}
+
+Holding $A$ and $M_k$ fixed (so $H$ is also constant) and differentiating
+$A\phi + M_k H\lambda = f$ and $H^T M_k \phi = 0$ with respect to $f_i$ gives
+$r_1(f_i) = e_i$ and $r_2(f_i) = 0$. Equation \eqref{eq:ad_contraction_rule}
+gives $\overline{f}_i = p^T e_i = p_i$, i.e.\ $\overline{f} = p$.
+
+\paragraph{Step 3: Explicit gauge-metric path with respect to $M_k$ (holding $A$
+    fixed).}
+
+Just as in \Cref{sec:spectrum_eig_grad}, $M_k$ enters \eqref{eq:ad_forward_kkt}
+in two ways: implicitly inside $A = S_k$, and explicitly as the gauge metric in
+$M_k H$ and $H^T M_k \phi = 0$. Hold $A$ fixed and differentiate
+\eqref{eq:ad_forward_kkt} wrt $[M_k]_{ij}$, using $\lambda = 0$:
+\begin{align}
+    A \frac{\partial\phi}{\partial [M_k]_{ij}} + M_k H \frac{\partial\lambda}{\partial [M_k]_{ij}}                                        & = 0  &  & \Longrightarrow \quad r_1([M_k]_{ij}) = 0, \\
+    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi + H^T E_{ij} \phi + H^T M_k \frac{\partial\phi}{\partial [M_k]_{ij}} & = 0.
+\end{align}
+Observe what happens to the first term in the second line: because $A$ is held
+fixed, $A H = 0$ gives $A(\partial H/\partial [M_k]_{ij}) = 0$, meaning every
+column of $\partial H/\partial [M_k]_{ij}$ still lies \emph{inside}
+$\ker(A) = \img(H)$, i.e.\
+$\partial H/\partial [M_k]_{ij} = H C$ for some
+$C \in \mathbb{R}^{b_k \times b_k}$. Since $H^T M_k \phi = 0$, we have
+\begin{equation}
+    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi = C^T (H^T M_k \phi)
+                                                                     = 0!
+\end{equation}
+Hence $r_2([M_k]_{ij}) = -H^T E_{ij} \phi$. Plugging $r_1 = 0$ and
+$r_2 = -H^T E_{ij}\phi$ into \eqref{eq:ad_contraction_rule} gives
+$-\eta^T H^T E_{ij}\phi = -h_{\eta,i}\phi_j$, and symmetrizing over $(i,j)$
+yields the explicit gauge-metric contribution
+\begin{equation}
+    \overline{M}_{k,\mathrm{gauge}} = -\frac{1}{2}\left( h_\eta \phi^T + \phi h_\eta^T \right). \label{eq:ad_M_gauge_term}
+\end{equation}
+
+\paragraph{Step 4: Operator path with respect to $A$ (moving nullspace).}
+
+Now hold $M_k$ and $f$ fixed and differentiate \eqref{eq:ad_forward_kkt} wrt
+$A_{ij}$ (again using $\lambda = 0$):
+\begin{align}
+    E_{ij}\phi + A\frac{\partial\phi}{\partial A_{ij}} + M_k H \frac{\partial\lambda}{\partial A_{ij}}          & = 0 &  & \Longrightarrow \quad r_1(A_{ij}) = -E_{ij}\phi,                                                                        \\
+    \left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi + H^T M_k \frac{\partial\phi}{\partial A_{ij}} & = 0 &  & \Longrightarrow \quad r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi. \label{eq:ad_r2_raw}
+\end{align}
+Here $A$ varies, so $\ker(A)$ tilts and $r_2(A_{ij})$ does \emph{not} vanish. To
+eliminate $\partial H/\partial A_{ij}$ without differentiating an eigensolver,
+introduce one auxiliary vector $w \in \mathbb{R}^{N_k}$ via the gauge-fixed
+solve
+\begin{equation}
+    \begin{bmatrix}
+        A       & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        w \\
+        0
+    \end{bmatrix}
+    = \begin{bmatrix}
+          M_k \phi \\
+          0
+      \end{bmatrix},
+    \label{eq:ad_auxiliary_w}
+\end{equation}
+which is guaranteed compatible (zero multiplier, so $A w = M_k\phi$) because
+$H^T(M_k\phi) = 0$ from \eqref{eq:ad_forward_kkt}. Differentiating $A H = 0$ wrt
+$A_{ij}$ gives $E_{ij} H + A(\partial H/\partial A_{ij}) = 0$. Substituting
+$M_k\phi = A w$ into \eqref{eq:ad_r2_raw} and using $A^T = A$ and
+$E_{ij}^T = E_{ji}$ gives
+\begin{equation}
+    r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T A w
+                = -\left( A \frac{\partial H}{\partial A_{ij}} \right)^T w
+                = (E_{ij} H)^T w
+                = H^T E_{ji} w.
+\end{equation}
+Substituting $r_1(A_{ij}) = -E_{ij}\phi$ and $r_2(A_{ij}) = H^T E_{ji} w$ into
+\eqref{eq:ad_contraction_rule} yields the unsymmetrized sensitivity
+$-p^T E_{ij}\phi + \eta^T H^T E_{ji} w = -p_i\phi_j + w_i h_{\eta,j}$, and
+symmetrizing $\frac{1}{2}(\overline{A}_{ij} + \overline{A}_{ji})$ gives the
+complete closed-form result.
+
+\begin{theorem}[Reverse-mode gradients of a compatible gauge-fixed solve]
+    \label{thm:gauge_solve_reverse_ad}
+    Let $(\phi, \lambda)$ solve \eqref{eq:ad_forward_kkt} for a compatible load
+    $f$ ($\lambda = 0$), let $(p, \eta)$ solve the adjoint KKT system
+    \eqref{eq:ad_adjoint_kkt} for upstream gradient
+    $\overline{\phi} = \partial\mathcal{L}/\partial\phi$, set
+    $h_\eta = H\eta = H H^T \overline{\phi}$, and (whenever $h_\eta \neq 0$) let
+    $w$ solve the auxiliary KKT system \eqref{eq:ad_auxiliary_w}. Then the exact
+    reverse-mode gradients with respect to $f$, $A$, and the explicit gauge
+    metric $M_k$ are
+    \begin{equation}
+        \boxed{
+    \begin{aligned}
+        \overline{f} &= p, \\
+        \overline{A} &= -\frac{1}{2}\left(p\phi^T + \phi p^T\right)
+                        + \frac{1}{2}\left(h_\eta w^T + w h_\eta^T\right), \\
+        \overline{M}_{k,\mathrm{gauge}} &= -\frac{1}{2}\left(h_\eta \phi^T + \phi h_\eta^T\right).
+    \end{aligned}
+    } \label{eq:ad_boxed_generic}
+    \end{equation}
+\end{theorem}
+
+\begin{corollary}[Simplification for gauge-invariant objectives]
+    \label{cor:gauge_invariant_ad}
+    If the objective is invariant along the harmonic space,
+    $\mathcal{L}(\phi + H z) = \mathcal{L}(\phi)$ for all
+    $z \in \mathbb{R}^{b_k}$ (for instance when $\mathcal{L}$ depends on $\phi$
+    only through $d_k\phi$ or $\delta_k\phi$), then $H^T \overline{\phi} = 0$,
+    so $\eta = 0$ and $h_\eta = 0$. In that case no auxiliary $w$-solve is
+    needed, $\overline{M}_{k,\mathrm{gauge}} = 0$, and
+    $\overline{A} = -\frac{1}{2}(p\phi^T + \phi p^T)$.
+\end{corollary}
+
+\paragraph{Step 5: Sparse mass-matrix sensitivities for AFW mixed Hodge solves.}
+
+Finally, when $A = S_k$ is solved via the sparse $3 \times 3$ AFW mixed system
+\eqref{eq:afw_harmonic_kkt}, we never form $S_k$ or the dense matrix
+$\overline{S}_k = \overline{A}$. Instead, the three $3 \times 3$ AFW solves for
+$\phi$, $p$, and $w$ automatically return their auxiliary codifferential vectors
+in the first block slot:
+\begin{equation}
+    \psi
+    = \delta_k \phi, \qquad \psi_p
+    = \delta_k p, \qquad \psi_w
+    = \delta_k w \qquad\text{(note: $w$ has RHS $(0, M_k\phi, 0)$ in \eqref{eq:afw_harmonic_kkt})}. \label{eq:ad_afw_auxiliaries}
+\end{equation}
+Pushing $\overline{S}_k = \overline{A}$ from \eqref{eq:ad_boxed_generic} through
+the exact same chain-rule formulas
+$\overline{M}_{k+1} = d_k \overline{S}_k d_k^T$,
+$\overline{M}_{k-1} = -\delta_k \overline{S}_k \delta_k^T$, and
+$\overline{M}_{k,\mathrm{lhs}} = \overline{S}_k(d_{k-1}\delta_k)^T + (d_{k-1}\delta_k)\overline{S}_k$
+of \Cref{cor:hodge_eig_mass_grad}---and using $d_k h_\eta = 0$ and
+$\delta_k h_\eta = 0$ since $h_\eta \in \mathcal{H}^k$---cancels the
+moving-nullspace term completely from both $\overline{M}_{k+1}$ and
+$\overline{M}_{k-1}$!
+
+\begin{corollary}[Sparse mass-matrix gradients for gauge-fixed Hodge solves]
+    \label{cor:afw_mass_sensitivities}
+    For $A = S_k$ with compatible load $f$, the total reverse-mode gradients
+    with respect to $M_{k+1}$, $M_{k-1}$, and $M_k$
+    ($\overline{M}_k = \overline{M}_{k,\mathrm{lhs}} + \overline{M}_{k,\mathrm{gauge}}$)
+    are given in terms of $\phi, p, h_\eta$ and the AFW auxiliary vectors
+    \eqref{eq:ad_afw_auxiliaries} by
+    \begin{equation}
+        \boxed{
+    \begin{aligned}
+        \overline{M}_{k+1}
+        &= -\frac{1}{2}\Bigl((d_k p)(d_k \phi)^T + (d_k \phi)(d_k p)^T\Bigr),
+        \\
+        \overline{M}_{k-1}
+        &= +\frac{1}{2}\Bigl(\psi_p \psi^T + \psi \psi_p^T\Bigr),
+        \\
+        \overline{M}_k
+        &= -\frac{1}{2}\Bigl(
+               p(d_{k-1}\psi)^T + (d_{k-1}\psi)p^T
+               + \phi(d_{k-1}\psi_p)^T + (d_{k-1}\psi_p)\phi^T
+           \Bigr)
+        \\
+        &\quad + \frac{1}{2}\Bigl(
+               h_\eta (d_{k-1}\psi_w - \phi)^T + (d_{k-1}\psi_w - \phi) h_\eta^T
+           \Bigr).
+    \end{aligned}
+    } \label{eq:ad_boxed_mass_grads}
+    \end{equation}
+    For $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$ (with unscaled
+    $\psi = \delta_k\phi$, $\psi_p = \delta_k p$, $\psi_w = \delta_k w$),
+    multiply $\overline{M}_{k-1}$ and every $d_{k-1}\psi_{( \cdot )}$ term in
+    $\overline{M}_k$ by $\tau$; for
+    $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply $\overline{M}_{k+1}$
+    by $\tau$.
+\end{corollary}
+
+In sparse implementations where $M_q = M_q(\theta)$ is assembled from mesh
+vertex coordinates or element material parameters $\theta$, one never
+materializes the outer products $u v^T$ in \eqref{eq:ad_boxed_mass_grads} as
+dense matrices: one evaluates $\frac{1}{2}(u_i v_j + v_i u_j)$ only on the
+sparse nonzero pattern $(i,j)$ of $M_q$ (or accumulates elementwise quadratic
+forms directly during element assembly). Note finally that
+\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities} assume a compatible
+forward problem ($\lambda = 0$) and locally constant nullity $b_k$; if
+$\lambda \neq 0$, additional derivatives of the moving oblique load projector
+\eqref{eq:kkt_projected_rhs} appear, and if a parameter-independent gauge (such
+as fixed DOF pins) is used in place of $H^T M_k \phi = 0$, the $h_\eta$
+moving-gauge corrections vanish identically.
+
+% ==============================================================================
+\section{Continuum FEEC dictionary, analytic scope, and checklist}
+\label{sec:continuum}
+% ==============================================================================
+
+Every algebraic result in
+\Cref{sec:hodge,sec:bc,sec:gauge,sec:bc_inhomogeneous,sec:spectrum} is
+self-contained on a fixed simplicial mesh. This final section connects those
+discrete objects to continuum differential forms in lowest-order FEEC, states
+precisely what lies beyond fixed-mesh linear algebra, and collects an
+implementation checklist.
+
+\subsection{Lowest-order Whitney forms and tangential trace constraints}
+\label{sec:continuum_whitney}
+
+Let $\Omega \subset \mathbb{R}^n$ be the polyhedral domain triangulated by $K$.
+For conforming lowest-order Whitney $k$-forms $\mathcal{P}_1^-\Lambda^k(K)$
+\cite{Dodziuk1976, Hiptmair2002, Arnold2018}, a discrete field
+$u_h = \sum_\sigma \phi_\sigma \lambda_\sigma$ is parameterized by its
+simplicial de Rham degrees of freedom (which serve as its basis expansion
+coefficients in the Whitney basis $\{\lambda_\sigma\}$)
+\begin{equation}
+    \phi_\sigma = \int_\sigma u_h \qquad (\text{with point evaluation } \phi_v = u_h(v) \text{ at } k = 0) \label{eq:whitney_dofs}
+\end{equation}
+for each oriented $k$-simplex $\sigma$ of $K$. Because the exterior derivative
+of a Whitney $k$-form is a Whitney $(k + 1)$-form and Stokes' theorem gives
+$\int_\tau d u_h = \int_{\partial\tau} u_h = (d_k\phi)_\tau$, the coboundary
+matrix $d_k$ represents the continuum exterior derivative \emph{exactly}, and
+the consistent mass matrix
+$[M_k]_{\sigma\sigma'} = \int_\Omega \lambda_\sigma \wedge \star \lambda_{\sigma'}$
+is the $L^2(\Omega)$ Gram matrix of the Whitney basis $\{\lambda_\sigma\}$.
+
+Let $\iota_{\Gamma_T} : \Gamma_T \hookrightarrow \Omega$ be the inclusion of the
+boundary subcomplex $\Gamma_T$, and denote the tangential trace (pullback) of a
+$k$-form by $\trt u := \iota^* u$. Because the pullback of the Whitney basis on
+$K$ to $\Gamma_T$ is precisely the unisolvent Whitney basis on $\Gamma_T$,
+\begin{equation}
+    \trt u_h
+    =                   0 \text{ pointwise on } \Gamma_T \qquad
+    \Longleftrightarrow \qquad \phi_\sigma
+    =                   0 \text{ for every } \sigma
+    \in                 B_k(\Gamma_T) \quad (Q_k^T \phi = 0). \label{eq:whitney_trace_equivalence}
+\end{equation}
+Equation \eqref{eq:whitney_trace_equivalence} is the reason the discrete
+subspace $C_\Gamma^k$ in \eqref{eq:bc_admissible_cochains} corresponds to
+vanishing tangential trace on $\Gamma_T$. For higher-order FEEC spaces
+($\mathcal{P}_r^-\Lambda^k$ with $r \ge 2$ or $\mathcal{P}_r\Lambda^k$), one
+constrains \emph{all} boundary degrees of freedom associated with simplices in
+$\Gamma_T$ (edge/face/cell moments on $\Gamma_T$), not just one number per
+simplex; once $R_k$ and $Q_k$ select those trace degrees of freedom, every
+matrix identity in this note carries over unchanged.
+
+\subsection{Green's identity, relative/absolute pairs, and natural boundary
+    loads}
+\label{sec:continuum_green}
+
+For smooth differential forms $\alpha \in \Omega^{k-1}(\bar{\Omega})$ and
+$\beta \in \Omega^k(\bar{\Omega})$, Stokes' theorem yields the
+integration-by-parts identity \cite{Schwarz1995, ArnoldFalkWinther2006}
+\begin{equation}
+    \langle d\alpha, \beta \rangle_{L^2(\Omega)} - \langle \alpha, \delta\beta \rangle_{L^2(\Omega)}
+    = \int_{\partial\Omega} \trt\alpha \wedge \trt(\star\beta)
+    = : \langle \trt\alpha, \trn\beta \rangle_{L^2(\partial\Omega)}, \label{eq:green_formula}
+\end{equation}
+where $\trn\beta$ denotes the complementary normal trace (represented via
+$\trt(\star\beta)$). In the continuum mixed system $\sigma = \delta u$ and
+$d\sigma + \delta d u = \omega$, testing against smooth $(\tau, v)$ whose
+tangential traces vanish on $\Gamma_T$ and applying \eqref{eq:green_formula}
+twice gives
+\begin{align}
+    -\langle \tau, \sigma \rangle_{L^2(\Omega)} + \langle d\tau, u \rangle_{L^2(\Omega)} & = +\langle \trt\tau, \trn u \rangle_{L^2(\Gamma_N)}, \label{eq:continuum_weak_aux}                                              \\
+    \langle d\sigma, v \rangle_{L^2(\Omega)} + \langle dv, du \rangle_{L^2(\Omega)}      & = \langle \omega, v \rangle_{L^2(\Omega)} + \langle \trt v, \trn(du) \rangle_{L^2(\Gamma_N)}. \label{eq:continuum_weak_primary}
+\end{align}
+Comparing \eqref{eq:continuum_weak_aux}--\eqref{eq:continuum_weak_primary} with
+the discrete equations
+\eqref{eq:inhom_total_aux}--\eqref{eq:inhom_total_primary} furnishes the
+complete four-condition dictionary \cite{Schwarz1995, Licht2016}:
+\begin{align}
+    \trt u & = g_{\mathrm{tan}}^k, & \trt(\delta u) & = g_{\mathrm{tan}}^{k-1} &  & \text{on }\Gamma_T \quad\text{(\emph{relative / essential pair}: data $g_T^k, g_T^{k-1}$, lifts $\phi_g, \psi_g$)}, \label{eq:continuum_relative_pair} \\
+    \trn u & = g_{\mathrm{nor}}^k, & \trn(du)       & = g_{\mathrm{nor}}^{k+1} &  & \text{on }\Gamma_N \quad\text{(\emph{absolute / natural pair}: natural boundary loads $n_\phi, n_{d\phi}$)}, \label{eq:continuum_absolute_pair}
+\end{align}
+with matching positive signs in both natural boundary loads:
+\begin{equation}
+    [n_\phi]_a
+    = +\langle \trt\lambda_a^{k-1}, g_{\mathrm{nor}}^k \rangle_{L^2(\Gamma_N)}, \qquad [n_{d\phi}]_b
+    = +\langle \trt\lambda_b^k, g_{\mathrm{nor}}^{k+1} \rangle_{L^2(\Gamma_N)}. \label{eq:continuum_natural_integrals}
+\end{equation}
+For $1$-forms in 3D ($\mathbf{u}$), relative conditions fix
+$\mathbf{u} \times \mathbf{n}$ and $\dive\mathbf{u}$ on $\Gamma_T$ (electric
+wall), while absolute conditions prescribe $\mathbf{u} \cdot \mathbf{n}$ and
+$(\curl\mathbf{u}) \times \mathbf{n}$ weakly on $\Gamma_N$ (magnetic wall).
+
+\paragraph{Continuum meaning of \Cref{prop:restrict_first}.}
+
+Equation \eqref{eq:continuum_weak_aux} also explains why the post-assembly
+principal submatrix $R_k^T S_k R_k$ differs from $S_k^\Gamma$: keeping the full
+mass matrix $M_{k-1}$ leaves test functions $\tau \in C^{k-1}(K)$ \emph{free} on
+$\Gamma_T$, which via \eqref{eq:continuum_weak_aux} imposes the natural normal
+condition $\trn u = 0$ on $\Gamma_T$ \emph{on top of} the essential tangential
+condition $\trt u = 0$ on $\Gamma_T$! That enforces full-trace homogeneous
+Dirichlet conditions ($u|_{\Gamma_T} = 0$ in all components, whose harmonic
+nullspace is generally trivial \cite{Schwarz1995}) rather than the relative
+Hodge boundary conditions $\trt u = 0$, $\trt(\delta u) = 0$ governed by
+$H^k(K, \Gamma_T)$.
+
+\subsection{Discrete algebra versus continuum convergence}
+\label{sec:continuum_scope}
+
+On a fixed mesh $K$, the following statements are unconditional theorems of
+finite-dimensional linear algebra:
+\begin{itemize}
+    \item subcomplex closure gives $d_{k+1}^\Gamma d_k^\Gamma = 0$, the
+          orthogonal Hodge decomposition \eqref{eq:bc_hodge_decomp},
+          $\dim\mathcal{H}_\Gamma^k = b_k(K, \Gamma_T)$, and the rank identities
+          \eqref{eq:bc_ranks};
+    \item KKT nonsingularity (\Cref{thm:kkt_nonsingular}), $\tau$-independent
+          sub-Laplacian completion on compatible loads
+          (\Cref{thm:tau_completion}), and sparse AFW equivalence
+          (\Cref{cor:afw_kkt_nonsingular});
+    \item affine inhomogeneous reduction
+          (\Cref{prop:inhom_mixed_reduction,cor:inhom_primal_reduction}), lift
+          independence (\Cref{prop:lift_independence}), and inhomogeneous data
+          compatibility (\Cref{prop:inhom_compatibility});
+    \item the fixed-rank reverse-mode AD identities
+          (\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities}).
+\end{itemize}
+Proving that a mesh-refinement family $\{K_h\}_{h \to 0}$ achieves
+mesh-independent inf-sup stability, $L^2$ and energy convergence rates, spectral
+convergence without spurious modes, and convergence of discrete harmonic forms
+to continuum harmonic fields requires infinite-dimensional FEEC analysis:
+Sobolev de Rham complexes $H\Lambda^k(\Omega)$ with partial boundary traces,
+bounded commuting cochain projections preserving boundary conditions, and
+discrete Poincar\'e--Friedrichs inequalities \cite{ArnoldFalkWinther2006,
+ArnoldFalkWinther2010, Arnold2018, Licht2016}. In particular, while any diagonal
+DEC Hodge star with SPD entries obeys all fixed-mesh algebra in this note,
+boundary convergence of DEC stars requires separate consistency analysis of dual
+cells truncated at $\partial K$.
+
+\subsection{Fixed-mesh implementation and regression checklist}
+\label{sec:checklist}
+
+For any mesh $K$, boundary selection, and target degree $k$:
+\begin{enumerate}
+    \item \textbf{Close $\Gamma_T$ under faces:} Take all faces of the selected
+          boundary facets so $\Gamma_T \subseteq \partial K$ is a valid
+          simplicial subcomplex, and partition simplices into $B_j(\Gamma_T)$
+          and $I_j(\Gamma_T)$ across all degrees $j$ (checking membership of
+          each simplex itself, not merely its vertices;
+          \Cref{rem:interior_chords}).
+    \item \textbf{Restrict the complex first:} Form
+          $d_j^\Gamma = R_{j+1}^T d_j R_j$ and $M_j^\Gamma = R_j^T M_j R_j$;
+          assert $\|d_{j+1}^\Gamma d_j^\Gamma\| = 0$ and verify that
+          $M_j^\Gamma$ is symmetric positive definite
+          (\Cref{prop:relative_complex,prop:restrict_first}).
+    \item \textbf{Count topology directly:} Compute
+          $b_k(K, \Gamma_T) = \dim\ker(d_k^\Gamma) - \rank(d_{k-1}^\Gamma)$ from
+          \eqref{eq:direct_betti} (cross-checking against
+          \Cref{prop:lefschetz_duality} when $K$ and $(\Gamma_T, \Gamma_N)$
+          satisfy the manifold-partition hypothesis).
+    \item \textbf{Extract and verify $H_\Gamma$:} Compute $r > b_k(K, \Gamma_T)$
+          smallest eigenpairs of $(S_k^\Gamma, M_k^\Gamma)$ via
+          \Cref{sec:spectrum_primal}, confirm a clear gap
+          $\mu_{b_k^\Gamma+1} > 0$, and check the operator-norm-scaled residuals
+          \eqref{eq:harmonic_checks}.
+    \item \textbf{Solve full or completed systems:} Assemble the $3 \times 3$
+          AFW KKT system \eqref{eq:afw_harmonic_kkt} (or
+          \eqref{eq:inhom_reduced_mixed} for inhomogeneous data; for
+          sub-Laplacians use $\tau$-completion and verify $\|\psi\| \approx 0$
+          to confirm exact/co-exact load compatibility,
+          \Cref{rem:tau_inconsistent_load}).
+    \item \textbf{Verify affine invariance and compatibility:} Check
+          $Q_k^T\phi = g_T^k$, $Q_{k-1}^T\psi = g_T^{k-1}$, and $H_\Gamma^T r_k$
+          (\eqref{eq:inhom_compatibility}); as a regression test, solve the same
+          inhomogeneous problem with two distinct random free-DOF extensions in
+          $(\phi_g, \psi_g)$ and assert that the reconstructed
+          $(\psi, \phi, \lambda)$ agree to solver tolerance
+          (\Cref{prop:lift_independence}).
+    \item \textbf{Verify reverse-mode gradients:} Compare
+          \eqref{eq:ad_boxed_mass_grads} against central finite differences
+          under random symmetric perturbations of
+          $M_{k-1}^\Gamma, M_k^\Gamma, M_{k+1}^\Gamma$ for both a
+          gauge-invariant loss ($h_\eta = 0$) and a non-gauge-invariant loss
+          ($h_\eta \neq 0$, exercising the auxiliary $w$-solve).
+\end{enumerate}
+
+Useful regression geometries include the two-edge electrode strip
+(\Cref{ex:two_edge_strip}), a 2D annulus, a 3D solid torus ($b_1 = 1, b_2 = 0$),
+a 3D spherical shell ($b_1 = 0, b_2 = 1$), and the contractible two-electrode 3D
+cylinder (\Cref{ex:cylinder_electrodes}).
+
+\begin{thebibliography}{15}
+
+    \bibitem{Arnold2018}
+    D.~N. Arnold, \emph{Finite Element Exterior Calculus}, CBMS-NSF Regional
+    Conference Series in Applied Mathematics 93, SIAM, Philadelphia, 2018.
+
+    \bibitem{ArnoldFalkWinther2006}
+    D.~N. Arnold, R.~S. Falk, and R. Winther, Finite element exterior calculus,
+    homological techniques, and applications, \emph{Acta Numerica} 15 (2006),
+    1--155.
+
+    \bibitem{ArnoldFalkWinther2010}
+    D.~N. Arnold, R.~S. Falk, and R. Winther, Finite element exterior calculus:
+    from Hodge theory to numerical stability, \emph{Bulletin of the American
+    Mathematical Society} 47 (2010), 281--354.
+
+    \bibitem{DesbrunEtAl2005}
+    M. Desbrun, A.~N. Hirani, M. Leok, and J.~E. Marsden, Discrete exterior
+    calculus, preprint (arXiv:math/0508341), 2005.
+
+    \bibitem{Dodziuk1976}
+    J. Dodziuk, Finite-difference approach to the Hodge theory of harmonic
+    forms, \emph{American Journal of Mathematics} 98 (1976), 79--104.
+
+    \bibitem{Giles2008}
+    M.~B. Giles, An extended collection of matrix derivative results for forward
+    and reverse mode algorithmic differentiation, Oxford University Computing
+    Laboratory Report NA-08/01, 2008.
+
+    \bibitem{Hatcher}
+    A. Hatcher, \emph{Algebraic Topology}, Cambridge University Press,
+    Cambridge, 2002.
+
+    \bibitem{Hirani2003}
+    A.~N. Hirani, \emph{Discrete Exterior Calculus}, Ph.D.\ thesis, California
+    Institute of Technology, Pasadena, 2003.
+
+    \bibitem{Hiptmair2002}
+    R. Hiptmair, Finite elements in computational electromagnetism, \emph{Acta
+    Numerica} 11 (2002), 237--339.
+
+    \bibitem{Kasim2020}
+    M.~F. Kasim, Derivatives of partial eigendecomposition of a real symmetric
+    matrix for degenerate cases, arXiv:2011.04366, 2020.
+
+    \bibitem{LiaoEtAl2019}
+    H.-J. Liao, J.-G. Liu, L. Wang, and T. Xiang, Differentiable programming
+    tensor networks, \emph{Physical Review X} 9 (2019), 031041.
+
+    \bibitem{Licht2016}
+    M.~W. Licht, \emph{Finite Element Exterior Calculus with Boundary
+    Conditions}, Ph.D.\ thesis, University of California, San Diego, 2016.
+
+    \bibitem{Schwarz1995}
+    G. Schwarz, \emph{Hodge Decomposition---A Method for Solving Boundary Value
+    Problems}, Lecture Notes in Mathematics 1607, Springer, Berlin, 1995.
+
+\end{thebibliography}
+
+\end{document}
