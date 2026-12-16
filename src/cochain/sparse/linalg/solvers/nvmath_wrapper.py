@@ -183,6 +183,12 @@ class _NVMathSparseSolver(BaseSparseSolver):
         self._last_b_version = b_flat._version
         self._last_trans = "N"
 
+        # An empty numpy array to hold cudss transpose setting.
+        self._solver_mode_buf = np.empty(
+            (1,),
+            dtype=cudss.get_config_param_dtype(cudss.ConfigParam.SOLVE_MODE),
+        )
+
     @staticmethod
     def _flatten_b(
         b: Float[Tensor, " r *ch"] | Float[Tensor, "b r *ch"],
@@ -266,21 +272,17 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 try:
                     # Use an undocumented cudss binding to directly set the solver
                     # to transpose mode.
-                    mode_buf = np.array(
-                        [
-                            cudss.SolveMode.TRANSPOSE
-                            if trans == "T"
-                            else cudss.SolveMode.NORMAL
-                        ],
-                        dtype=cudss.get_config_param_dtype(
-                            cudss.ConfigParam.SOLVE_MODE
-                        ),
+                    self._solver_mode_buf[0] = (
+                        cudss.SolveMode.TRANSPOSE
+                        if trans == "T"
+                        else cudss.SolveMode.NORMAL
                     )
+
                     cudss.config_set(
                         self.solver.config_ptr,
                         cudss.ConfigParam.SOLVE_MODE,
-                        mode_buf.ctypes.data,
-                        mode_buf.dtype.itemsize,
+                        self._solver_mode_buf.ctypes.data,
+                        self._solver_mode_buf.dtype.itemsize,
                     )
                     # Since setting the transpose mode directly in cudss does not
                     # affect the stored matrix A factorization, the operand does
