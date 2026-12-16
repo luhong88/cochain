@@ -116,13 +116,6 @@ class _NVMathSparseSolver(BaseSparseSolver):
                 UserWarning,
             )
 
-        if matrix_type == nvmath_sp.DirectSolverMatrixType.SYMMETRIC:
-            warnings.warn(
-                "Solving a symmetric indefinite sparse system with `DirectSolverMatrixType = 'SYMMETRIC'` "
-                "may result in severe precision drop with cuDSS backend < 1.0.0.",
-                UserWarning,
-            )
-
         self.matrix_type = matrix_type
         self.a_val = a_val
         self.a_pattern = a_pattern
