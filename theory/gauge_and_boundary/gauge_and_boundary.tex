@@ -1,19 +1,19 @@
 \documentclass[11pt,letterpaper]{article}
 
-\usepackage[T1]{fontenc}
-\usepackage{cmbright}
-
-\usepackage{amsthm}
-\usepackage{amsmath}
-\usepackage{amssymb}
 \usepackage{mathtools}
-\usepackage{bm}
+\usepackage{amsthm}
+\usepackage{unicode-math}
+
+\setmainfont{STIXTwoText}[
+    Extension      = .otf, UprightFont    = *-Regular, BoldFont       = *-Bold,
+    ItalicFont     = *-Italic, BoldItalicFont = *-BoldItalic,
+]
+\setmathfont{STIXTwoMath-Regular.otf}
 
 \usepackage[margin=1in]{geometry}
 \usepackage{microtype}
 \usepackage{hyperref}
 \usepackage{cleveref}
-\usepackage{url}
 
 \DeclareMathOperator{\rank}{rank}
 \DeclareMathOperator{\img}{img}
@@ -292,7 +292,7 @@ the corresponding vector calculus operators:
         \hline
     \end{tabular}
 \end{center}
-Here $\rot\mathbf{u} = \partial_x u_y - \partial_y u_x$ and
+Here $\rot\symbf{u} = \partial_x u_y - \partial_y u_x$ and
 $\curl_{\mathrm{2D}}\psi = (\partial_y\psi, -\partial_x\psi)^T$. This
 correspondence makes clear some terminologies used when discussing Hodge
 Laplacians; some examples in $\mathbb R^3$ include
@@ -832,17 +832,17 @@ metric dependence from the Hodge star.
     \label{rem:cont_trace_vs_proxy}
     The tangential and normal traces of a $k$-form $u$ should not be confused
     with the tangential and normal components of its vector-calculus proxy
-    $\mathbf{u}$ under the musical isomorphism. In $\mathbb{R}^3$, for a
-    $1$-form (circulation proxy $\mathbf{u}$), $\trt u$ indeed captures the
-    tangential component $\mathbf{u} \times \mathbf{n}$ (integrating
-    $\mathbf{u} \cdot \mathbf{t}$ along boundary curves). For a $2$-form (flux
-    proxy $\mathbf{u}$), however, restricting $u$ to vectors tangent to
+    $\symbf{u}$ under the musical isomorphism. In $\mathbb{R}^3$, for a $1$-form
+    (circulation proxy $\symbf{u}$), $\trt u$ indeed captures the tangential
+    component $\symbf{u} \times \symbf{n}$ (integrating
+    $\symbf{u} \cdot \symbf{t}$ along boundary curves). For a $2$-form (flux
+    proxy $\symbf{u}$), however, restricting $u$ to vectors tangent to
     $|\partial K|$ measures flux \emph{through} the boundary surface, so
     $\trt u$ corresponds to the normal vector component
-    $\mathbf{u} \cdot \mathbf{n}$, while $\trn u$ corresponds to the tangential
-    component $\mathbf{u} \times \mathbf{n}$. See
-    \Cref{tab:discrete_bc_by_degree} and \Cref{rem:form_vs_proxy_bc} for the
-    complete dictionary across dimensions and degrees.
+    $\symbf{u} \cdot \symbf{n}$, while $\trn u$ corresponds to the tangential
+    component $\symbf{u} \times \symbf{n}$. See \Cref{tab:discrete_bc_by_degree}
+    and \Cref{rem:form_vs_proxy_bc} for the complete dictionary across
+    dimensions and degrees.
 \end{remark}
 
 \paragraph{Relative (tangential) boundary conditions.}
@@ -1011,11 +1011,11 @@ $\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
     \begin{enumerate}
         \item For every $(k - 1)$-simplex $\tau$ of $K$ (when $k \ge 1$),
               \begin{equation}
-                  -\bigl[ \tilde{\mathcal{R}}_{k-1}(\star v) \bigr]_\tau + \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k(\star u) \bigr]_\tau = -\mathbf{1}_{\tau \in \partial K}(-1)^k \int_{\star_\partial \tau} \star u. \label{eq:dec_row1_flux}
+                  -\bigl[ \tilde{\mathcal{R}}_{k-1}(\star v) \bigr]_\tau + \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k(\star u) \bigr]_\tau = -\symbf{1}_{\tau \in \partial K}(-1)^k \int_{\star_\partial \tau} \star u. \label{eq:dec_row1_flux}
               \end{equation}
         \item For every $k$-simplex $\sigma$ of $K$ (when $k < n$),
               \begin{equation}
-                  \bigl[ \tilde{\mathcal{R}}_k(\star dv) \bigr]_\sigma + \bigl[ d_k^T \tilde{\mathcal{R}}_{k+1}(\star du) \bigr]_\sigma - \bigl[ \tilde{\mathcal{R}}_k(\star\omega) \bigr]_\sigma = \mathbf{1}_{\sigma \in \partial K}(-1)^k \int_{\star_\partial \sigma} \star(du). \label{eq:dec_row2_flux}
+                  \bigl[ \tilde{\mathcal{R}}_k(\star dv) \bigr]_\sigma + \bigl[ d_k^T \tilde{\mathcal{R}}_{k+1}(\star du) \bigr]_\sigma - \bigl[ \tilde{\mathcal{R}}_k(\star\omega) \bigr]_\sigma = \symbf{1}_{\sigma \in \partial K}(-1)^k \int_{\star_\partial \sigma} \star(du). \label{eq:dec_row2_flux}
               \end{equation}
     \end{enumerate}
     In both identities, each boundary dual cap carries the orientation induced
@@ -1036,7 +1036,7 @@ $\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
     Applying \Cref{lem:boundary_flux} to $\eta = \star\beta$ and substituting
     \eqref{eq:stokes_dual_cell} yields
     \begin{equation}
-        -\bigl[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \bigr]_\alpha + \bigl[ d_{j-1}^T \tilde{\mathcal{R}}_j(\star\beta) \bigr]_\alpha = -\mathbf{1}_{\alpha \in \partial K}(-1)^j \int_{\star_\partial \alpha} \star\beta. \label{eq:dec_general_codiff_flux}
+        -\bigl[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \bigr]_\alpha + \bigl[ d_{j-1}^T \tilde{\mathcal{R}}_j(\star\beta) \bigr]_\alpha = -\symbf{1}_{\alpha \in \partial K}(-1)^j \int_{\star_\partial \alpha} \star\beta. \label{eq:dec_general_codiff_flux}
     \end{equation}
     Setting $j = k$, $\beta = u$, and $\delta u = v$ gives
     \eqref{eq:dec_row1_flux}. Setting $j = k + 1$, $\beta = du$, and
@@ -1195,8 +1195,8 @@ $\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\
               $k \ge 1$) and $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$
               gives the exact weak identities
               \begin{align}
-                  -\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)}                                                          & = \mathbf{1}_{\tau \in \partial K}\,\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}, \label{eq:feec_row1_weak}       \\
-                  \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} & = \mathbf{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}. \label{eq:feec_row2_weak}
+                  -\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)}                                                          & = \symbf{1}_{\tau \in \partial K}\,\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}, \label{eq:feec_row1_weak}       \\
+                  \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} & = \symbf{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}. \label{eq:feec_row2_weak}
               \end{align}
         \item Evaluating the left-hand sides of
               \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} on Whitney
@@ -1307,8 +1307,8 @@ $\partial K$; $L_n^\up$ absent), one of the two rows is vacuous.
 \Cref{tab:discrete_bc_by_degree} spells out these discrete constraints alongside
 their continuum differential-form traces and scalar/vector-calculus proxy
 conditions (following the proxy conventions of \Cref{sec:codiff_laplacian}, with
-unit outward boundary normal $\mathbf{n}$ and, in 2D, counterclockwise unit
-boundary tangent $\mathbf{t}$).
+unit outward boundary normal $\symbf{n}$ and, in 2D, counterclockwise unit
+boundary tangent $\symbf{t}$).
 
 \begin{table}[t]
     \centering
@@ -1316,45 +1316,45 @@ boundary tangent $\mathbf{t}$).
     \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{llll}
         \hline
-        Degree \& proxy       & $\partial K$ simplices    & On $\Gamma_T$ (tangential / essential)                                        & On $\Gamma_N \setminus \Gamma_T$ (normal / natural)                \\
+        Degree \& proxy      & $\partial K$ simplices    & On $\Gamma_T$ (tangential / essential)                                       & On $\Gamma_N \setminus \Gamma_T$ (normal / natural)             \\
         \hline
-        \multicolumn{4}{l}{\textbf{General $n$-dimensional mesh ($0 \le k \le n$, primary $\phi \in C^k$, auxiliary $\psi = \delta_k\phi \in C^{k-1}$)}}                                                       \\
+        \multicolumn{4}{l}{\textbf{General $n$-dimensional mesh ($0 \le k \le n$, primary $\phi \in C^k$, auxiliary $\psi = \delta_k\phi \in C^{k-1}$)}}                                                  \\
         \hline
-        degree $k$            & $k$-simplices             & $\phi_\sigma = 0$ ($\trt u = 0 \Rightarrow \trt(du) = 0$)                     & $\phi_\sigma$ free: $\phi$-eq.\ ($\trn(du) = 0$)                   \\
-        (form $u$)            & $(k - 1)$-simplices       & $\psi_\tau = 0$ ($\trt(\delta u) = 0$)                                        & $\psi_\tau$ free: $\psi$-eq.\ ($\trn u = 0$)                       \\
+        degree $k$           & $k$-simplices             & $\phi_\sigma = 0$ ($\trt u = 0 \Rightarrow \trt(du) = 0$)                    & $\phi_\sigma$ free: $\phi$-eq.\ ($\trn(du) = 0$)                \\
+        (form $u$)           & $(k - 1)$-simplices       & $\psi_\tau = 0$ ($\trt(\delta u) = 0$)                                       & $\psi_\tau$ free: $\psi$-eq.\ ($\trn u = 0$)                    \\
         \hline
-        \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                                \\
+        \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                           \\
         \hline
-        $k = 0$               & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                        & $\phi_v$ free ($\partial_n u = 0$)                                 \\
-        (scalar $u$)          & $-1$: none                & --- ($\psi$ absent)                                                           & --- ($\psi$ absent)                                                \\
+        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\partial_n u = 0$)                              \\
+        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
         \hline
-        $k = 1$               & $1$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                         & --- ($d_1 = 0$)                                                    \\
-        (density $u$)         & $0$: vertices             & $\psi_v = 0$ ($\partial_n u = 0$)                                             & $\psi_v$ free ($u = 0$)                                            \\
+        $k = 1$              & $1$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_1 = 0$)                                                 \\
+        (density $u$)        & $0$: vertices             & $\psi_v = 0$ ($\partial_n u = 0$)                                            & $\psi_v$ free ($u = 0$)                                         \\
         \hline
-        \multicolumn{4}{l}{\textbf{2D mesh ($n = 2$; $\partial K$ has vertices and edges)}}                                                                                                                    \\
+        \multicolumn{4}{l}{\textbf{2D mesh ($n = 2$; $\partial K$ has vertices and edges)}}                                                                                                               \\
         \hline
-        $k = 0$               & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                        & $\phi_v$ free ($\grad u \cdot \mathbf{n} = 0$)                     \\
-        (scalar $u$)          & $-1$: none                & --- ($\psi$ absent)                                                           & --- ($\psi$ absent)                                                \\
+        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\grad u \cdot \symbf{n} = 0$)                   \\
+        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
         \hline
-        $k = 1$               & $1$: edges                & $\phi_e = 0$ ($\mathbf{u} \cdot \mathbf{t} = 0$)                              & $\phi_e$ free ($\rot\mathbf{u} = 0$)                               \\
-        (circ.\ $\mathbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\mathbf{u} = 0$)                                          & $\psi_v$ free ($\mathbf{u} \cdot \mathbf{n} = 0$)                  \\
+        $k = 1$              & $1$: edges                & $\phi_e = 0$ ($\symbf{u} \cdot \symbf{t} = 0$)                               & $\phi_e$ free ($\rot\symbf{u} = 0$)                             \\
+        (circ.\ $\symbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\symbf{u} = 0$)                                          & $\psi_v$ free ($\symbf{u} \cdot \symbf{n} = 0$)                 \\
         \hline
-        $k = 2$               & $2$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                         & --- ($d_2 = 0$)                                                    \\
-        (density $u$)         & $1$: edges                & $\psi_e = 0$ ($(\curl_{\mathrm{2D}} u) \cdot \mathbf{t} = -\partial_n u = 0$) & $\psi_e$ free ($u = 0$)                                            \\
+        $k = 2$              & $2$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_2 = 0$)                                                 \\
+        (density $u$)        & $1$: edges                & $\psi_e = 0$ ($(\curl_{\mathrm{2D}} u) \cdot \symbf{t} = -\partial_n u = 0$) & $\psi_e$ free ($u = 0$)                                         \\
         \hline
-        \multicolumn{4}{l}{\textbf{3D mesh ($n = 3$; $\partial K$ has vertices, edges, and triangles)}}                                                                                                        \\
+        \multicolumn{4}{l}{\textbf{3D mesh ($n = 3$; $\partial K$ has vertices, edges, and triangles)}}                                                                                                   \\
         \hline
-        $k = 0$               & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                        & $\phi_v$ free ($\grad u \cdot \mathbf{n} = 0$)                     \\
-        (scalar $u$)          & $-1$: none                & --- ($\psi$ absent)                                                           & --- ($\psi$ absent)                                                \\
+        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\grad u \cdot \symbf{n} = 0$)                   \\
+        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
         \hline
-        $k = 1$               & $1$: edges                & $\phi_e = 0$ ($\mathbf{u} \times \mathbf{n} = \mathbf{0}$)                    & $\phi_e$ free ($(\curl\mathbf{u}) \times \mathbf{n} = \mathbf{0}$) \\
-        (circ.\ $\mathbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\mathbf{u} = 0$)                                          & $\psi_v$ free ($\mathbf{u} \cdot \mathbf{n} = 0$)                  \\
+        $k = 1$              & $1$: edges                & $\phi_e = 0$ ($\symbf{u} \times \symbf{n} = \symbf{0}$)                      & $\phi_e$ free ($(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$) \\
+        (circ.\ $\symbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\symbf{u} = 0$)                                          & $\psi_v$ free ($\symbf{u} \cdot \symbf{n} = 0$)                 \\
         \hline
-        $k = 2$               & $2$: triangles            & $\phi_f = 0$ ($\mathbf{u} \cdot \mathbf{n} = 0$)                              & $\phi_f$ free ($\dive\mathbf{u} = 0$)                              \\
-        (flux $\mathbf{u}$)   & $1$: edges                & $\psi_e = 0$ ($(\curl\mathbf{u}) \times \mathbf{n} = \mathbf{0}$)             & $\psi_e$ free ($\mathbf{u} \times \mathbf{n} = \mathbf{0}$)        \\
+        $k = 2$              & $2$: triangles            & $\phi_f = 0$ ($\symbf{u} \cdot \symbf{n} = 0$)                               & $\phi_f$ free ($\dive\symbf{u} = 0$)                            \\
+        (flux $\symbf{u}$)   & $1$: edges                & $\psi_e = 0$ ($(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$)               & $\psi_e$ free ($\symbf{u} \times \symbf{n} = \symbf{0}$)        \\
         \hline
-        $k = 3$               & $3$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                         & --- ($d_3 = 0$)                                                    \\
-        (density $u$)         & $2$: triangles            & $\psi_f = 0$ ($\grad u \cdot \mathbf{n} = 0$)                                 & $\psi_f$ free ($u = 0$)                                            \\
+        $k = 3$              & $3$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_3 = 0$)                                                 \\
+        (density $u$)        & $2$: triangles            & $\psi_f = 0$ ($\grad u \cdot \symbf{n} = 0$)                                 & $\psi_f$ free ($u = 0$)                                         \\
         \hline
     \end{tabular}
     \caption{Homogeneous boundary conditions for the Hodge $k$-Laplacian
@@ -1396,9 +1396,9 @@ boundary tangent $\mathbf{t}$).
               $k = 1$ row follows the $1$-form circulation proxy of
               \Cref{sec:codiff_laplacian} ($d_1 \leftrightarrow \rot$,
               $\delta_1 \leftrightarrow -\dive$); rotating
-              $\tilde{\mathbf{u}} = \mathbf{u}^\perp$ gives the 2D
-              Raviart--Thomas edge-flux proxy, exchanging
-              $\mathbf{u} \cdot \mathbf{t} \leftrightarrow \tilde{\mathbf{u}} \cdot \mathbf{n}$
+              $\tilde{\symbf{u}} = \symbf{u}^\perp$ gives the 2D Raviart--Thomas
+              edge-flux proxy, exchanging
+              $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
               and $\dive \leftrightarrow \rot$. Finally, if one solves the
               standalone up-Laplacian $(S_k^\Gamma)^\up \phi = f$ without
               $(S_k^\Gamma)^\down$, $C^{k-1}$ does not appear so only the
@@ -2052,8 +2052,8 @@ three Hodge operators have distinct nullspaces:
     Here \emph{gauge freedom} is used in the broad linear-algebraic sense of any
     nullspace direction left undetermined by the discrete operator. In a
     physical theory (such as magnetostatics
-    $\curl\mu^{-1}\curl\mathbf{A} = \mathbf{J}$ at $k = 1$), exact shifts
-    $\phi \mapsto \phi + d_0\chi$ ($\mathbf{A} \mapsto \mathbf{A} + \grad\chi$)
+    $\curl\mu^{-1}\curl\symbf{A} = \symbf{J}$ at $k = 1$), exact shifts
+    $\phi \mapsto \phi + d_0\chi$ ($\symbf{A} \mapsto \symbf{A} + \grad\chi$)
     are pure redundancies of potential representation, whereas harmonic modes in
     $\mathcal{H}^k$ may encode physically observable global fluxes,
     circulations, or electrode potential differences that must be fixed by
@@ -2358,7 +2358,7 @@ and $S_k^\down$) for optimal solver conditioning.
     \end{equation}
     Note that $d_k\phi = d_k c$ is still unaffected by
     $e_{\mathrm{spurious}} \in \img(d_{k-1})$, so physical fluxes such as
-    $\mathbf{B} = \curl\mathbf{A}$ remain exact and $\tau$-independent, whereas
+    $\symbf{B} = \curl\symbf{A}$ remain exact and $\tau$-independent, whereas
     the potential $\phi$ itself acquires an $O(\|f_\down\|/\tau)$ exact
     component. Checking $\|d_{k-1}^T f\|$ beforehand---or checking
     $\|\psi\| = \|\delta_k\phi\| \approx 0$ after solving the mixed system
@@ -2586,11 +2586,10 @@ full-vector equations
     $\star_\partial g_{\mathrm{nor}}^k$ and
     $\star_\partial g_{\mathrm{nor}}^{k+1}$ over the boundary dual caps
     $\star_\partial\tau$ and $\star_\partial\sigma$ along $|\Gamma_N|$. For
-    $1$-forms in 3D ($\mathbf{u}$), relative conditions fix
-    $\mathbf{u} \times \mathbf{n}$ and $\dive\mathbf{u}$ on $|\Gamma_T|$
-    (electric wall), while absolute conditions prescribe
-    $\mathbf{u} \cdot \mathbf{n}$ and $(\curl\mathbf{u}) \times \mathbf{n}$
-    weakly on $|\Gamma_N|$ (magnetic wall).
+    $1$-forms in 3D ($\symbf{u}$), relative conditions fix
+    $\symbf{u} \times \symbf{n}$ and $\dive\symbf{u}$ on $|\Gamma_T|$ (electric
+    wall), while absolute conditions prescribe $\symbf{u} \cdot \symbf{n}$ and
+    $(\curl\symbf{u}) \times \symbf{n}$ weakly on $|\Gamma_N|$ (magnetic wall).
 \end{remark}
 
 \begin{proposition}[Affine reduction of the inhomogeneous mixed Hodge system]
@@ -2808,7 +2807,7 @@ At the uniform extremes, $\Gamma_T = \partial K$ has only essential lifts
 ($\phi_g, \psi_g$) and no natural boundary loads, while $\Gamma_T = \varnothing$
 has no constrained DOFs or lifts and all boundary data enter through $n_\phi$
 and $n_{d\phi}$ (recovering the classical scalar Neumann solvability condition
-$\mathbf{1}^T(f + n_{d\phi}) = 0$ at $k = 0$).
+$\symbf{1}^T(f + n_{d\phi}) = 0$ at $k = 0$).
 
 % ==============================================================================
 \section{Spectral problems and reverse-mode differentiation}
