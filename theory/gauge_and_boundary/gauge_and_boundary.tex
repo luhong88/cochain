@@ -71,21 +71,25 @@ The core algebraic development is finite-dimensional and matrix-explicit.
 \Cref{sec:hodge} introduces discrete Hodge operators, proves the
 finite-dimensional Hodge theorem, derives incidence and Laplacian rank formulas
 on two- and three-dimensional meshes, and sets up linear systems in both primal
-and mixed forms. \Cref{sec:bc} motivates tangential/normal and relative/absolute
-boundary conditions through both discrete exterior calculus (DEC) dual fluxes
-and finite element exterior calculus (FEEC) integration by parts on the
-geometric realization $|K|$, and then formalizes mixed homogeneous boundary
-conditions algebraically via a relative cochain complex, showing how boundary
-partitions govern the harmonic nullspace and why complex restriction must
-precede operator assembly. \Cref{sec:gauge} analyzes the resulting harmonic,
-exact, and co-exact gauge freedoms and constructs nonsingular gauge-fixed
-solvers. \Cref{sec:bc_inhomogeneous} reduces inhomogeneous boundary data to
-affine shifts and boundary loads on the same homogeneous operators, and
-\Cref{sec:spectrum} treats generalized eigenproblems and reverse-mode automatic
-differentiation through eigensolvers and gauge-fixed linear solves. Finally,
-\Cref{sec:continuum} delineates what lies beyond fixed-mesh linear algebra
-(analytic mesh-refinement convergence) and collects a self-contained
-implementation checklist.
+and mixed forms. \Cref{sec:bc_continuum_discretization} motivates purely
+relative (tangential) and purely absolute (normal) homogeneous boundary
+conditions by discretizing continuum differential forms on the geometric
+realization $|K|$ via both discrete exterior calculus (DEC) dual fluxes and
+finite element exterior calculus (FEEC) integration by parts, concluding with a
+terminology guide and vector-calculus proxy dictionary (readers focused solely
+on the fixed-mesh linear algebra may skip directly to \Cref{sec:bc}).
+\Cref{sec:bc} formalizes homogeneous discrete boundary conditions---generalizing
+to mixed boundary partitions---algebraically via a relative cochain complex,
+showing how boundary partitions govern the harmonic nullspace and why complex
+restriction must precede operator assembly. \Cref{sec:gauge} analyzes the
+resulting harmonic, exact, and co-exact gauge freedoms and constructs
+nonsingular gauge-fixed solvers. \Cref{sec:bc_inhomogeneous} reduces
+inhomogeneous boundary data to affine shifts and boundary loads on the same
+homogeneous operators, and \Cref{sec:spectrum} treats generalized eigenproblems
+and reverse-mode automatic differentiation through eigensolvers and gauge-fixed
+linear solves. Finally, \Cref{sec:continuum} delineates what lies beyond
+fixed-mesh linear algebra (analytic mesh-refinement convergence) and collects a
+self-contained implementation checklist.
 
 \paragraph{Note on the word ``mixed.''}
 
@@ -801,22 +805,9 @@ $\psi$.
 \end{remark}
 
 % ==============================================================================
-\section{Homogeneous boundary conditions on a simplicial mesh}
-\label{sec:bc}
-% ==============================================================================
-
-When $K$ has nonempty boundary $\partial K$, the kernels of the Hodge Laplacians
-are partly determined by the boundary conditions. In this section, we discuss
-the handling of absolute, relative, and mixed homogeneous boundary conditions on
-a cochain complex. In this context, a homogeneous boundary condition is
-represented by a coordinated restriction of the cochain groups across all
-degrees such that the restricted cochain groups still form a cochain complex;
-the results from \Cref{sec:hodge} carry over to such restricted cochain
-complexes after forming the appropriately restricted coboundary operators and
-mass matrices.
-
-\subsection{Discretization of continuum boundary conditions}
+\section{Discretization of continuum boundary conditions}
 \label{sec:bc_continuum_discretization}
+% ==============================================================================
 
 % TODO: does dim K need to match the ambient space dim? 
 % TODO: do we need to clarify whether \partial K here is combinatorial or point set topology?
@@ -825,7 +816,10 @@ helpful to start in the continuum setting with the geometric realization $|K|$,
 the underlying $n$-dimensional polyhedral domain (immersed in $\mathbb{R}^d$ for
 some $d \ge n$), and see how boundary condition specifications on $|\partial K|$
 translate into procedures for enforcing the analogous boundary conditions on
-$\partial K$.
+$\partial K$. Throughout this section, we consider purely relative (tangential)
+and purely absolute (normal) homogeneous boundary conditions applied to
+$|\partial K|$; the generalization to mixed boundary conditions is developed
+algebraically in \Cref{sec:bc}.
 
 A discussion of the continuum theory requires a different set of mathematical
 objects. Instead of a sequence of cochain groups $C^k(K)$ connected by the
@@ -853,7 +847,8 @@ discrete theories (e.g., Sobolev trace spaces, operator domains, convergence) is
 outside of the scope of this note; readers interested in this subject can refer
 to \cite{Schwarz1995, ArnoldFalkWinther2006, Arnold2018, Licht2016}.
 
-\paragraph{Tangential and normal traces.}
+\subsection{Tangential and normal traces}
+\label{sec:bc_traces}
 
 As we will show in this section, absolute and relative boundary conditions can
 be understood in terms of requirements on the tangential and normal components
@@ -1021,21 +1016,23 @@ $\delta$, $d$, and $\star$:
     the graded Leibniz rule on a $(j - 1)$-form.
 \end{proof}
 
-\paragraph{Relative (tangential) boundary conditions.}
+\subsection{Relative (tangential) boundary conditions}
+\label{sec:bc_relative_discretization}
 
-For a boundary subcomplex $\Gamma \subseteq \partial K$, the simplicial
-inclusion map $\iota_\Gamma : \Gamma \to K$ induces the cochain pullback
+For the mesh boundary subcomplex $\partial K \subseteq K$, the simplicial
+inclusion map $\iota_{\partial K} : \partial K \to K$ induces the cochain
+pullback
 \begin{equation}
-    \trt_\Gamma : C^k(K)
-    \longrightarrow C^k(\Gamma), \qquad [\trt_\Gamma\phi]_\sigma
+    \trt_{\partial K} : C^k(K)
+    \longrightarrow C^k(\partial K), \qquad [\trt_{\partial K}\phi]_\sigma
     =               \phi_\sigma \quad \forall\, \sigma
-    \in             \Gamma, \label{eq:discrete_tangential_trace}
+    \in             \partial K, \label{eq:discrete_tangential_trace}
 \end{equation}
-which defines the discrete tangential trace of $\phi$ on $\Gamma$ via
+which defines the discrete tangential trace of $\phi$ on $\partial K$ via
 elementwise restriction. A homogeneous tangential condition
-$\trt_\Gamma \phi = 0$ is therefore imposed by pinning $\phi_\sigma = 0$ on all
-$k$-simplices $\sigma \in \Gamma$. Boundary conditions that can be enforced this
-way are sometimes also known as essential boundary conditions.
+$\trt_{\partial K} \phi = 0$ is therefore imposed by pinning $\phi_\sigma = 0$
+on all $k$-simplices $\sigma \in \partial K$. Boundary conditions that can be
+enforced this way are sometimes also known as essential boundary conditions.
 
 Because the Hodge Laplacian $L_k = d_{k-1}\delta_k + \delta_{k+1}d_k$ couples
 $\phi \in C^k(K)$ to both $d_k\phi \in C^{k+1}(K)$ and
@@ -1043,15 +1040,17 @@ $\psi = \delta_k\phi \in C^{k-1}(K)$, the homogeneous tangential boundary
 condition needs to be enforced in all three cochain groups when solving
 \eqref{eq:primal_systems} or the equivalent AFW mixed system
 \eqref{eq:afw_mixed}: $\trt\psi = 0$, $\trt\phi = 0$, and $\trt d_k\phi = 0$.
-The last condition does not need to be enforced explicitly; because $\Gamma$ is
-closed under taking faces, $\trt_\Gamma \phi = 0$ automatically forces
-$\trt_\Gamma(d_k\phi) = 0$ on all $(k + 1)$-simplices of $\Gamma$. However, in
-practice, it is often more convenient to construct the boundary-restricted
-cochain complex $(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$ or
-$(C^\bullet(K,\Gamma), d^\Gamma, \star^\Gamma)$ first, so that the Hodge
-Laplacians derived from the restricted cochain complex automatically satisfy the
-homogeneous tangential boundary condition for all $k$. Because the boundary
-restriction induces relative cohomology on the restricted cochain complex (see
+The last condition does not need to be enforced explicitly; because $\partial K$
+is closed under taking faces, $\trt_{\partial K} \phi = 0$ automatically forces
+$\trt_{\partial K}(d_k\phi) = 0$ on all $(k + 1)$-simplices of $\partial K$.
+However, in practice, it is often more convenient to construct the
+boundary-restricted cochain complex
+$(C^\bullet(K,\partial K), d^{\partial K}, M^{\partial K})$ or
+$(C^\bullet(K,\partial K), d^{\partial K}, \star^{\partial K})$ first, so that
+the Hodge Laplacians derived from the restricted cochain complex automatically
+satisfy the homogeneous tangential boundary condition for all $k$. Because this
+boundary restriction induces relative cohomology on the restricted cochain
+complex (generalized to arbitrary boundary subcomplexes in
 \cref{sec:bc_relative_complex}), tangential boundary conditions are also known
 as relative boundary conditions.
 
@@ -1059,7 +1058,8 @@ Because the tangential trace is built on the inclusion map, it is purely
 topological and independent of the mass matrices; this is to be contrasted with
 the normal trace, which inherits metric dependence from the Hodge star.
 
-\paragraph{Absolute (normal) boundary conditions via DEC.}
+\subsection{Absolute (normal) boundary conditions via DEC}
+\label{sec:bc_dec_normal}
 
 Unlike the relative boundary condition, we cannot in general impose a discrete
 normal condition by pinning a set of simplices ``perpendicular'' to
@@ -1252,7 +1252,8 @@ as natural boundary conditions. Because the underlying cochain complex and its
 (absolute) cohomology remain intact, normal boundary conditions are also known
 as absolute boundary conditions.
 
-\paragraph{Absolute (normal) boundary conditions via FEEC.}
+\subsection{Absolute (normal) boundary conditions via FEEC}
+\label{sec:bc_feec_normal}
 
 In FEEC, we restrict our analysis to a finite-dimensional subspace of
 $\Omega^k(|K|)$ spanned by the Whitney $k$-form basis functions. Here, we
@@ -1575,16 +1576,15 @@ $\mathcal{P}_1^-\Lambda^\bullet(K)$.
 Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
 the DEC and FEEC normal-trace derivations
 (\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
-of homogeneous boundary conditions for the Hodge $k$-Laplacian $S_k$ in AFW
-mixed form \eqref{eq:afw_mixed} (primary $k$-cochain $\phi \in C^k$ and
-auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi \in C^{k-1}$). Suppose the
-boundary $\partial K$ is split into a constrained subcomplex
-$\Gamma_T \subseteq \partial K$ and its free complement
-$\partial K \setminus \Gamma_T$ (formalized in \Cref{sec:bc_relative_complex}).
-Every boundary $k$-simplex and every boundary $(k - 1)$-simplex is either pinned
-on $\Gamma_T$ or carries an unmodified AFW flux-balance row on
-$\partial K \setminus \Gamma_T$, never both, as summarized in
-\Cref{tab:bc_2x2_summary}.
+of purely relative and purely absolute homogeneous boundary conditions for the
+Hodge $k$-Laplacian $S_k$ in AFW mixed form \eqref{eq:afw_mixed} (primary
+$k$-cochain $\phi \in C^k$ and auxiliary $(k - 1)$-cochain
+$\psi = \delta_k\phi \in C^{k-1}$). Under purely relative conditions, boundary
+$k$- and $(k - 1)$-simplices on $\partial K$ are pinned to zero; under purely
+absolute conditions, they remain free and carry their unmodified AFW
+flux-balance rows, as summarized in \Cref{tab:bc_2x2_summary}. (In
+\Cref{sec:bc}, we combine these two prescriptions on complementary parts of
+$\partial K$ to formulate mixed boundary conditions.)
 
 \begin{table}[h]
     \centering
@@ -1592,16 +1592,17 @@ $\partial K \setminus \Gamma_T$, never both, as summarized in
     \renewcommand{\arraystretch}{1.22}
     \begin{tabular}{lll}
         \hline
-        Boundary simplices (AFW row)                      & Pinned on $\Gamma_T$ (relative/essential) & Free on $\partial K \setminus \Gamma_T$ (absolute/natural) \\
+        Boundary simplices (AFW row)                      & Pinned on $\partial K$ (relative/essential) & Free on $\partial K$ (absolute/natural)         \\
         \hline
-        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\trt u = 0 \Longrightarrow \trt(du) = 0$ & $\trn(du) = 0$                                             \\
-        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\trt(\delta u) = 0$                      & $\trn u = 0 \Longrightarrow \trn(\delta u) = 0$            \\
+        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\trt u = 0 \Longrightarrow \trt(du) = 0$   & $\trn(du) = 0$                                  \\
+        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\trt(\delta u) = 0$                        & $\trn u = 0 \Longrightarrow \trn(\delta u) = 0$ \\
         \hline
     \end{tabular}
-    \caption{Summary of homogeneous boundary conditions for the Hodge
-        $k$-Laplacian in AFW mixed form. At the endpoint degrees, one row is
-        vacuous: Row 1 is absent at $k = 0$ (no $(-1)$-simplices), and Row 2 is
-        absent at $k = n$ (no $n$-simplices in $\partial K$).}
+    \caption{Summary of purely relative and purely absolute homogeneous boundary
+        conditions for the Hodge $k$-Laplacian in AFW mixed form. At the
+        endpoint degrees, one row is vacuous: Row 1 is absent at $k = 0$ (no
+        $(-1)$-simplices), and Row 2 is absent at $k = n$ (no $n$-simplices in
+        $\partial K$).}
     \label{tab:bc_2x2_summary}
 \end{table}
 
@@ -1623,17 +1624,19 @@ literatures; \Cref{tab:bc_2x2_summary} clarifies how they relate to one another:
           (left column of \Cref{tab:bc_2x2_summary}) and normal traces are
           natural (right column).
     \item \emph{Relative vs.\ absolute} names the \emph{grade-coupled Hodge
-          pair} acting on a boundary patch: pinning both $\phi$ and
-          $\psi = \delta_k\phi$ on $\Gamma_T$ imposes the essential pair
+          pair} acting on $\partial K$: pinning both $\phi$ and
+          $\psi = \delta_k\phi$ on $\partial K$ imposes the essential pair
           $(\trt u = 0,\ \trt(\delta u) = 0)$ and yields the \emph{relative}
-          cohomology $H^k(K, \Gamma_T)$ (\Cref{sec:bc_topology}), whereas
-          leaving both free on $\partial K \setminus \Gamma_T$ imposes the
-          natural pair $(\trn u = 0,\ \trn(du) = 0)$. In the uniform extreme
-          $\Gamma_T = \varnothing$, the mesh complex is left untouched with
-          ordinary (\emph{absolute}) cohomology $H^k(K)$; notably,
-          $\Gamma_T = \varnothing$ does \emph{not} mean ``no boundary
-          condition'' on a bounded mesh, but rather homogeneous absolute
-          boundary conditions across all of $\partial K$.
+          cohomology $H^k(K, \partial K)$ (\Cref{sec:bc_topology}), whereas
+          leaving both free on $\partial K$ imposes the natural pair
+          $(\trn u = 0,\ \trn(du) = 0)$ and leaves the mesh complex untouched
+          with ordinary (\emph{absolute}) cohomology $H^k(K)$. Notably, leaving
+          all boundary DOFs free does \emph{not} mean ``no boundary condition''
+          on a bounded mesh, but rather homogeneous absolute boundary conditions
+          across all of $\partial K$. (Mixed boundary conditions imposing
+          relative conditions on a subcomplex $\Gamma_T \subseteq \partial K$
+          and absolute conditions on its complement are formalized in
+          \Cref{sec:bc}.)
     \item \emph{Dirichlet vs.\ Neumann} is classical scalar-PDE terminology
           ($u = 0$ vs.\ $\partial_n u = 0$). It aligns with relative/absolute at
           $k = 0$, \emph{reverses} at top degree $k = n$, and becomes ambiguous
@@ -1647,11 +1650,11 @@ literatures; \Cref{tab:bc_2x2_summary} clarifies how they relate to one another:
                     $\psi = \delta_n\phi$) is homogeneous Neumann
                     ($\partial_n u = 0$), while absolute (natural, leaving
                     $\psi$ free) is homogeneous Dirichlet ($u = 0$);
-              \item at intermediate degrees $0 < k < n$, each patch couples a
-                    condition on the field with a condition on its exterior
-                    derivative or codifferential (e.g.\ electric vs.\ magnetic
-                    walls in 3D), so relative/absolute (or tangential/normal) is
-                    the unambiguous terminology.
+              \item at intermediate degrees $0 < k < n$, each boundary condition
+                    couples a condition on the field with a condition on its
+                    exterior derivative or codifferential (e.g.\ electric vs.\
+                    magnetic walls in 3D), so relative/absolute (or
+                    tangential/normal) is the unambiguous terminology.
           \end{itemize}
 \end{itemize}
 
@@ -1670,7 +1673,7 @@ $\symbf{t}$).
     \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{llll}
         \hline
-        Degree \& proxy      & $\partial K$ simplices    & On $\Gamma_T$ (relative / essential)                                         & On $\partial K \setminus \Gamma_T$ (absolute / natural)         \\
+        Degree \& proxy      & $\partial K$ simplices    & Pinned on $\partial K$ (relative / essential)                                & Free on $\partial K$ (absolute / natural)                       \\
         \hline
         \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                           \\
         \hline
@@ -1708,8 +1711,9 @@ $\symbf{t}$).
     \end{tabular}
     \caption{Specialization of \Cref{tab:bc_2x2_summary} to scalar and
         vector-calculus proxy boundary conditions across 1D, 2D, and 3D meshes
-        for the Hodge $k$-Laplacian $S_k^\Gamma$ (with primary $k$-cochain
-        $\phi$ and auxiliary $(k - 1)$-cochain $\psi = \delta_k^\Gamma\phi$).}
+        for the Hodge $k$-Laplacian (with primary $k$-cochain $\phi$ and
+        auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$ in either the
+        boundary-restricted or full complex).}
     \label{tab:discrete_bc_by_degree}
 \end{table}
 
@@ -1719,15 +1723,13 @@ $\symbf{t}$).
     highlighting (expanding on \Cref{rem:cont_trace_vs_proxy}):
     \begin{enumerate}
         \item \emph{Duality across degrees:} Across every dimension $n$,
-              exchanging $k \leftrightarrow n - k$ swaps the proxy boundary
-              conditions between $\Gamma_T$ and $\partial K \setminus \Gamma_T$
-              (for example, 3D electric wall at $k = 1$ vs.\ magnetic wall at
-              $k = 2$, and Dirichlet vs.\ Neumann at $k = 0$ vs.\ $k = n$;
-              compare the resulting $2 \times 2$ Neumann and Dirichlet matrices
-              at $n = 1, k = 1$ in \Cref{ex:two_edge_strip}), mirroring
-              Poincar\'e--Lefschetz duality
-              $b_k(K, \Gamma_T) = b_{n-k}(K, \Gamma_N)$
-              (\Cref{prop:lefschetz_duality}).
+              exchanging $k \leftrightarrow n - k$ swaps the relative and
+              absolute proxy boundary conditions (for example, 3D electric wall
+              at $k = 1$ vs.\ magnetic wall at $k = 2$, and Dirichlet vs.\
+              Neumann at $k = 0$ vs.\ $k = n$; compare the resulting
+              $2 \times 2$ Neumann and Dirichlet matrices at $n = 1, k = 1$ in
+              \Cref{ex:two_edge_strip}), mirroring Poincar\'e--Lefschetz duality
+              $b_k(K, \partial K) = b_{n-k}(K)$ (\Cref{prop:lefschetz_duality}).
         \item \emph{2D edge-flux convention:} The 2D $k = 1$ row follows the
               $1$-form circulation proxy of \Cref{sec:codiff_laplacian}
               ($d_1 \leftrightarrow \rot$, $\delta_1 \leftrightarrow -\dive$);
@@ -1736,13 +1738,33 @@ $\symbf{t}$).
               $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
               and $\dive \leftrightarrow \rot$.
         \item \emph{Standalone sub-Laplacians:} If one solves the standalone
-              up-Laplacian $(S_k^\Gamma)^\up \phi = f$ without
-              $(S_k^\Gamma)^\down$, $C^{k-1}$ does not appear so only Row~2
-              ($k$-simplices) acts, whereas adding $\tau(S_k^\Gamma)^\down$ for
-              gauge completion (\Cref{sec:gauge_completion}) brings in Row~1
+              up-Laplacian $S_k^\up \phi = f$ without $S_k^\down$, $C^{k-1}$
+              does not appear so only Row~2 ($k$-simplices) acts, whereas adding
+              $\tau S_k^\down$ for gauge completion
+              (\Cref{sec:gauge_completion}) brings in Row~1
               ($(k - 1)$-simplices) as the Coulomb-gauge boundary condition.
     \end{enumerate}
 \end{remark}
+
+% ==============================================================================
+\section{Homogeneous boundary conditions on a simplicial mesh}
+\label{sec:bc}
+% ==============================================================================
+
+Building on the continuum discretization of
+\Cref{sec:bc_continuum_discretization}, we now treat homogeneous boundary
+conditions purely algebraically on a simplicial mesh $K$ with nonempty boundary
+$\partial K$. Rather than restricting to purely relative or purely absolute
+boundary conditions across all of $\partial K$, we generalize directly to
+\emph{mixed} homogeneous boundary conditions by selecting a boundary subcomplex
+$\Gamma_T \subseteq \partial K$ on which tangential (essential) conditions are
+pinned, while leaving the complementary boundary simplices free to carry natural
+normal conditions. In this framework, a homogeneous boundary condition is
+represented by a coordinated restriction of the cochain groups across all
+degrees such that the restricted cochain groups still form a cochain complex;
+the results from \Cref{sec:hodge} carry over to such restricted cochain
+complexes after forming the appropriately restricted coboundary operators and
+mass matrices, with the harmonic nullspaces governed by relative cohomology.
 
 \subsection{Boundary subcomplexes and the relative cochain complex}
 \label{sec:bc_relative_complex}
