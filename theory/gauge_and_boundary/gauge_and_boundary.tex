@@ -935,6 +935,92 @@ repeatedly in the derivations below.
     \end{equation}
 \end{theorem}
 
+With the Hodge star $\star$, the space $\Omega^k(|K|)$ carries the $L^2$ inner
+product
+\begin{equation}
+    \langle \alpha, \beta \rangle_{L^2\Omega^k(|K|)}
+    =   \int_{|K|} \alpha \wedge \star\beta \qquad \forall\, \alpha, \beta
+    \in \Omega^k(|K|). \label{eq:cont_l2_inner}
+\end{equation}
+Paralleling the discrete definition \eqref{eq:codiff_adjoint_def}, the continuum
+codifferential $\delta : \Omega^k(|K|) \to \Omega^{k-1}(|K|)$ ($1 \le k \le n$)
+is defined as the $L^2$-adjoint of the exterior derivative $d$:
+\begin{equation}
+    \langle d\alpha, u \rangle_{L^2\Omega^k(|K|)}
+    =   \langle \alpha, \delta u \rangle_{L^2\Omega^{k-1}(|K|)} \qquad \forall\, \alpha
+    \in \Omega_0^{k-1}(|K|),\ u
+    \in \Omega^k(|K|), \label{eq:cont_codiff_adjoint}
+\end{equation}
+with $\delta u = 0$ for $k = 0$; here,
+$\Omega_0^{k-1}(|K|) = \{ \alpha \in \Omega^{k-1}(|K|) : \trt\alpha = 0 \}$
+indicates the space of smooth $(k - 1)$-forms with vanishing tangential trace on
+$|\partial K|$. An analogous definition can be made for the boundary
+codifferential $\delta_\partial$ on $|\partial K|$ with respect to $d_\partial$
+and $\star_\partial$. Lastly, we record here a useful lemma that relates
+$\delta$, $d$, and $\star$:
+
+\begin{lemma}[Hodge-star identity for the continuum codifferential]
+    \label{lem:cont_codiff_star}
+    For any smooth $k$-form $u \in \Omega^k(|K|)$ ($1 \le k \le n$),
+    \begin{equation}
+        \star(\delta u) = (-1)^k d(\star u). \label{eq:cont_codiff_star}
+    \end{equation}
+    Because the sign $(-1)^k$ depends only on the form degree $k$ and not on the
+    dimension $n$ of $|K|$, the same identity holds on the $(n - 1)$-dimensional
+    boundary $|\partial K|$ for any smooth $j$-form
+    $\eta \in \Omega^j(|\partial K|)$ ($1 \le j \le n - 1$):
+    \begin{equation}
+        \star_\partial(\delta_\partial\eta) = (-1)^j d_\partial(\star_\partial\eta). \label{eq:cont_codiff_star_bd}
+    \end{equation}
+\end{lemma}
+
+\begin{proof}
+    Let $\alpha \in \Omega_0^{k-1}(|K|)$ be any smooth $(k - 1)$-form with
+    $\trt\alpha = 0$ on $|\partial K|$. Since
+    $\alpha \wedge \star u \in \Omega^{n-1}(|K|)$ and the pullback $\trt$
+    commutes with the wedge product, applying \eqref{eq:stokes_domain} from
+    \Cref{thm:stokes} to the exterior derivative product rule (i.e., the graded
+    Leibniz rule)
+    $d(\alpha \wedge \star u) = d\alpha \wedge \star u + (-1)^{k-1}\alpha \wedge d(\star u)$
+    yields
+    \begin{equation}
+        \int_{|K|} d\alpha \wedge \star u + (-1)^{k-1} \int_{|K|} \alpha \wedge d(\star u)
+        = \int_{|K|} d(\alpha \wedge \star u)
+        = \int_{|\partial K|} \trt\alpha \wedge \trt(\star u)
+        = 0.
+    \end{equation}
+    Rearranging and substituting \eqref{eq:cont_l2_inner} and
+    \eqref{eq:cont_codiff_adjoint} gives
+    \begin{equation}
+        \int_{|K|} \alpha \wedge \star(\delta u)
+        = \int_{|K|} d\alpha \wedge \star u
+        = \int_{|K|} \alpha \wedge \bigl( (-1)^k d(\star u) \bigr).
+    \end{equation}
+    Since $\star : \Omega^{k-1}(|K|) \to \Omega^{n-k+1}(|K|)$ is a pointwise
+    vector space isomorphism, we may set
+    \begin{equation}
+        w =   \star^{-1}\left( \star(\delta u) - (-1)^k d(\star u) \right)
+          \in \Omega^{k-1}(|K|),
+    \end{equation}
+    so that
+    \begin{equation}
+        \langle \alpha, w \rangle_{L^2\Omega^{k-1}(|K|)}
+        =   \int_{|K|} \alpha \wedge \star w
+        =   0 \qquad \forall\alpha
+        \in \Omega_0^{k-1}(|K|). \label{eq:alpha_w_inner_prod}
+    \end{equation}
+    Since \eqref{eq:alpha_w_inner_prod} is true for any
+    $\alpha \in \Omega_0^{k-1}(|K|)$, we can take
+    $\alpha = \varphi w \in \Omega_0^{k-1}(|K|)$ by picking a nonnegative smooth
+    scalar function $\varphi$ that vanishes on $|\partial K|$. This implies that
+    $w = 0$ on $|K|$, and applying $\star$ gives \eqref{eq:cont_codiff_star}.
+    The same argument on each boundary $(n - 1)$-simplex $F \in \partial K$
+    (applying \eqref{eq:stokes_general} on $D = F$ with $d_\partial$,
+    $\star_\partial$, and $\delta_\partial$) establishes
+    \eqref{eq:cont_codiff_star_bd}, since the sign $(-1)^j$ arises solely from
+    the graded Leibniz rule on a $(j - 1)$-form.
+\end{proof}
+
 \paragraph{Relative (tangential) boundary conditions.}
 
 For a boundary subcomplex $\Gamma \subseteq \partial K$, the simplicial
@@ -1121,10 +1207,9 @@ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
 \end{proposition}
 
 \begin{proof}
-    For any smooth $j$-form $\beta \in \Omega^j(|K|)$ ($1 \le j \le n$), the
-    continuum identity $\star(\delta\beta) = (-1)^j d(\star\beta)$ and
-    \Cref{thm:stokes} on the dual cell $\star\alpha$ of a $(j - 1)$-simplex
-    $\alpha$ give
+    For any smooth $j$-form $\beta \in \Omega^j(|K|)$ ($1 \le j \le n$),
+    applying \Cref{thm:stokes} on the dual cell $\star\alpha$ of a
+    $(j - 1)$-simplex $\alpha$ together with \Cref{lem:cont_codiff_star} gives
     \begin{equation}
         \int_{\partial( \star \alpha)} \star\beta
         = \int_{\star \alpha} d(\star\beta)
@@ -1352,13 +1437,12 @@ boundary conditions via Green's identity.
     \end{equation}
 \end{theorem}
 \begin{proof}
-    The first equality follows by applying \eqref{eq:stokes_domain} to the
-    product rule
+    Applying \eqref{eq:stokes_domain} to the graded Leibniz rule
     $d(\alpha \wedge \star\beta) = d\alpha \wedge \star\beta + (-1)^{k-1}\alpha \wedge d(\star\beta)$
-    and the identity $\star(\delta\beta) = (-1)^k d(\star\beta)$. The second
-    follows directly from \eqref{eq:cont_normal_trace} since
+    and substituting \Cref{lem:cont_codiff_star} together with
+    \eqref{eq:cont_l2_inner} yields the first equality. The second follows
+    directly from \eqref{eq:cont_normal_trace} since
     $\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}$.
-
 \end{proof}
 
 \begin{proposition}[FEEC weak identities and normal boundary conditions]
@@ -1447,18 +1531,18 @@ $\mathcal{P}_1^-\Lambda^\bullet(K)$.
     and is satisfied automatically. To see why, note that, in the continuum,
     $\trn(\delta u) = 0$ holds vacuously for $k = 0$ (where $\delta u = 0$) and
     $k = 1$ (where $\delta u$ is a $0$-form, whose normal trace vanishes
-    identically). For $k \ge 2$, combining the identity
-    $\star(\delta u) = (-1)^k d(\star u)$ with the commutation of the tangential
-    pullback $\trt$ and the exterior derivative
+    identically). For $k \ge 2$, combining \Cref{lem:cont_codiff_star} with the
+    commutation of the tangential pullback $\trt$ and the exterior derivative
     ($\trt \circ d = d_\partial \circ \trt$) yields
     \begin{equation}
         \trt\bigl( \star(\delta u) \bigr)
         = (-1)^k \trt\bigl( d(\star u) \bigr)
         = (-1)^k d_\partial\bigl( \trt(\star u) \bigr).
     \end{equation}
-    Applying $\star_\partial^{-1}$ via \eqref{eq:cont_normal_trace} and using
-    $\star_\partial(\delta_\partial\eta) = (-1)^{k-1} d_\partial(\star_\partial\eta)$
-    on the $(n - 1)$-dimensional boundary $|\partial K|$ gives
+    Applying $\star_\partial^{-1}$ via \eqref{eq:cont_normal_trace} and invoking
+    \eqref{eq:cont_codiff_star_bd} from \Cref{lem:cont_codiff_star} at degree
+    $j = k - 1$ (with $\eta = \trn u$, so $\star_\partial\eta = \trt(\star u)$)
+    gives
     \begin{equation}
         \trn(\delta u)
         = (-1)^k \star_\partial^{-1} d_\partial\left( \trt(\star u) \right)
