@@ -182,30 +182,32 @@ For any simplices $\sigma$ and $\tau$ in $K$, we use the notation
 $\tau \le \sigma$ to indicate that $\tau$ is a face of $\sigma$ (or,
 equivalently, $\sigma$ is a coface of $\tau$). A subset $\Gamma \subseteq K$ of
 simplices is called a subcomplex of $K$ if, for each simplex
-$\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$. The
-subcomplex $\Gamma$ forms a metric-augmented cochain complex structure similar
-to the full complex $K$, which we denote as
-$(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$, where $d^\Gamma$ and $M^\Gamma$
-refer to the coboundary and mass matrices restricted to the subcomplex $\Gamma$.
-More formally, let us define the restricted $k$th cochain group
+$\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$. Relative
+to a subcomplex $\Gamma \subseteq K$, we define the restricted (or relative)
+$k$th cochain group of cochains vanishing on $\Gamma$,
 \begin{equation}
-    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for } \sigma \notin \Gamma \right\}, \label{eq:restricted_cochain_group}
+    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for all } \sigma \in \Gamma \right\}, \label{eq:restricted_cochain_group}
 \end{equation}
-and the Boolean scatter matrix
+which has dimension
+$N_k^\Gamma = |\{\sigma \in K \setminus \Gamma : \dim\sigma = k\}|$ and realizes
+the relative cochain space $C^k(K, \Gamma) \cong \mathbb{R}^{N_k^\Gamma}$. Let
 \begin{equation}
-    R_k : C_\Gamma^k(K) \longrightarrow C^k(K), \label{eq:R_selector_def}
+    R_k : \mathbb{R}^{N_k^\Gamma} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
 \end{equation}
-which preserves free entries (DOFs) on $\Gamma$ and inserts zeros on
-$K \setminus \Gamma_T$. Then, the restricted coboundary and mass matrices are
-defined by
+be the Boolean scatter matrix ($R_k^T R_k = I_{N_k^\Gamma}$) that places free
+entries (DOFs) on $K \setminus \Gamma$ and inserts zeros on $\Gamma$, so that
+$\img(R_k) = C_\Gamma^k(K)$. The restricted coboundary and mass matrices are
+then defined by
 \begin{equation}
     d_k^\Gamma
     =   R_{k+1}^T d_k R_k
     \in \mathbb{R}^{N_{k+1}^\Gamma \times N_k^\Gamma}, \qquad M_k^\Gamma
     =   R_k^T M_k R_k
-    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}. \label{eq:restricted_dm}
+    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}, \label{eq:restricted_dm}
 \end{equation}
-A basic property of $R_k$ is that $R_k^T R_k = I_{N_k^\Gamma}$.
+forming the metric-augmented relative cochain complex
+$(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$ (whose well-posedness is proved in
+\Cref{prop:relative_complex}).
 
 \subsection{Codifferentials and weak Hodge Laplacians}
 \label{sec:codiff_laplacian}
@@ -728,9 +730,10 @@ and rewrite $S_k\phi = f$ as a block system
 \end{equation}
 This is called the (AFW) mixed formulation of the Hodge Laplacian $S_k$;
 sometimes also described as a saddle-point system because the negative sign on
-the (1,1) block makes the block system symmetric indefinite. We will refer to
-$\phi$ as the primary cochain solution to \eqref{eq:afw_mixed} to distinguish it
-from the auxiliary cochain $\psi$.
+the (1,1) block makes the block system symmetric indefinite (see also
+\Cref{rem:bc_variational}). We will refer to $\phi$ as the primary cochain
+solution to \eqref{eq:afw_mixed} to distinguish it from the auxiliary cochain
+$\psi$.
 
 \begin{lemma}[Equivalence and kernel of the AFW mixed matrix]
     \label{lem:afw_kernel}
@@ -936,14 +939,17 @@ repeatedly in the derivations below.
 
 For a boundary subcomplex $\Gamma \subseteq \partial K$, the simplicial
 inclusion map $\iota_\Gamma : \Gamma \to K$ induces the cochain pullback
-$\trt_\Gamma: C^k(K) \to C^k(\Gamma)$, which is defined via elementwise
-restriction $[\trt_\Gamma\phi]_\sigma = \phi_\sigma$ for all
-$\sigma \in \Gamma$. Analogous to the continuous case, this pullback defines the
-discrete tangential trace of $\phi$ on $\Gamma$. A homogeneous tangential
-condition $\trt_\Gamma \phi = 0$ is therefore imposed by pinning
-$\phi_\sigma = 0$ on all $k$-simplices $\sigma \in \Gamma$. Boundary conditions
-that can be enforced this way are sometimes also known as essential boundary
-conditions.
+\begin{equation}
+    \trt_\Gamma : C^k(K)
+    \longrightarrow C^k(\Gamma), \qquad [\trt_\Gamma\phi]_\sigma
+    =               \phi_\sigma \quad \forall\, \sigma
+    \in             \Gamma, \label{eq:discrete_tangential_trace}
+\end{equation}
+which defines the discrete tangential trace of $\phi$ on $\Gamma$ via
+elementwise restriction. A homogeneous tangential condition
+$\trt_\Gamma \phi = 0$ is therefore imposed by pinning $\phi_\sigma = 0$ on all
+$k$-simplices $\sigma \in \Gamma$. Boundary conditions that can be enforced this
+way are sometimes also known as essential boundary conditions.
 
 Because the Hodge Laplacian $L_k = d_{k-1}\delta_k + \delta_{k+1}d_k$ couples
 $\phi \in C^k(K)$ to both $d_k\phi \in C^{k+1}(K)$ and
@@ -1522,11 +1528,11 @@ literatures; \Cref{tab:bc_2x2_summary} clarifies how they relate to one another:
 \begin{itemize}
     \item \emph{Essential vs.\ natural} describes \emph{how a single condition
           is enforced algebraically} (and variationally; see
-          \Cref{sec:bc_operators_energy}): an \emph{essential} condition is
-          imposed strongly by pinning boundary DOFs to zero in the trial space
-          and dropping their equations, whereas a \emph{natural} condition
-          arises weakly by leaving boundary DOFs free and keeping their
-          unmodified flux-balance rows active with zero external boundary load.
+          \Cref{rem:bc_variational}): an \emph{essential} condition is imposed
+          strongly by pinning boundary DOFs to zero in the trial space and
+          dropping their equations, whereas a \emph{natural} condition arises
+          weakly by leaving boundary DOFs free and keeping their unmodified
+          flux-balance rows active with zero external boundary load.
     \item \emph{Tangential ($\trt$) vs.\ normal ($\trn$)} names \emph{which
           continuum differential-form trace vanishes} (\Cref{def:cont_traces}):
           for primal cochains in $C^\bullet(K)$, tangential traces are essential
@@ -1695,25 +1701,15 @@ Note that $I_k(\Gamma_T)$ contains both strictly interior $k$-simplices
 ($\sigma \notin \partial K$) and free boundary $k$-simplices on
 $\partial K \setminus \Gamma_T$ (we keep the letter $I$ only as an index-set
 symbol, reserving the word \emph{interior} strictly for simplices not in
-$\partial K$). The homogeneous admissible $k$-cochain space is
-\begin{equation}
-    C_\Gamma^k := \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for every } \sigma \in B_k(\Gamma_T) \right\}, \label{eq:bc_admissible_cochains}
-\end{equation}
-which is the concrete vector realization of the relative cochain space
-$C^k(K, \Gamma_T) \cong \mathbb{R}^{N_k^\Gamma}$. Let
-\begin{equation}
-    R_k : \mathbb{R}^{N_k^\Gamma} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
-\end{equation}
-be the Boolean scatter matrix ($R_k^T R_k = I_{N_k^\Gamma}$) that places free
-entries (DOFs) on $I_k(\Gamma_T)$ and inserts zeros on $B_k(\Gamma_T)$, so that
-$\img(R_k) = C_\Gamma^k$. Define the restricted incidence and mass matrices by
-\begin{equation}
-    d_k^\Gamma
-    =   R_{k+1}^T d_k R_k
-    \in \mathbb{R}^{N_{k+1}^\Gamma \times N_k^\Gamma}, \qquad M_k^\Gamma
-    =   R_k^T M_k R_k
-    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}. \label{eq:bc_restricted_dm}
-\end{equation}
+$\partial K$). Specializing
+\eqref{eq:restricted_cochain_group}--\eqref{eq:restricted_dm} to
+$\Gamma = \Gamma_T$, the homogeneous admissible $k$-cochain space
+$C_\Gamma^k := C_{\Gamma_T}^k(K) \cong C^k(K, \Gamma_T)$ consists of cochains
+vanishing on $B_k(\Gamma_T)$, the Boolean scatter matrix
+$R_k : \mathbb{R}^{N_k^\Gamma} \to \mathbb{R}^{N_k}$ places free entries (DOFs)
+on $I_k(\Gamma_T)$ and inserts zeros on $B_k(\Gamma_T)$ (so
+$\img(R_k) = C_\Gamma^k$), and the restricted incidence and mass matrices are
+$d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 
 \begin{proposition}[Well-posedness of the boundary-restricted complex]
     \label{prop:relative_complex}
@@ -1774,8 +1770,7 @@ $d_{k+1}^\Gamma d_k^\Gamma = 0$.
     wrong complex.
 \end{remark}
 
-\subsection{Boundary-adapted operators and the fixed/free variational picture}
-\label{sec:bc_operators_energy}
+\paragraph{Boundary-adapted operators.}
 
 Inside the relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$,
 \Cref{def:hodge_operators} defines the boundary-adapted codifferential and weak
@@ -1802,193 +1797,50 @@ AFW mixed system on the free degrees of freedom:
       \end{bmatrix}.
     \label{eq:bc_mixed_unfixed}
 \end{equation}
+As summarized in \Cref{sec:bc_summary}, the two uniform extremes
+$\Gamma_T = \partial K$ (fully relative: essential pair on all of $\partial K$)
+and $\Gamma_T = \varnothing$ (fully absolute: natural pair on all of
+$\partial K$) bracket all mixed boundary partitions.
 
-At first glance, this construction appears asymmetric on the boundary: we
-explicitly forced entries on $\Gamma_T$ to zero, while doing nothing at all to
-entries on the remaining boundary $\Gamma_N$. What boundary condition, if any,
-is being enforced on $\Gamma_N$? Answering this question---and explaining the
-standard PDE terms \emph{essential}, \emph{natural}, and \emph{first
-variation}---requires nothing beyond ordinary multivariable calculus.
-
-\paragraph{Linear systems as gradients of quadratic functions, and ``first
-    variations.''}
-
-For any symmetric matrix $A \in \mathbb{R}^{m \times m}$ and vector
-$b \in \mathbb{R}^m$, consider the scalar quadratic function
-\begin{equation}
-    E(x) = \frac{1}{2} x^T A x - b^T x. \label{eq:generic_quadratic_energy}
-\end{equation}
-Its multivariable gradient is $\nabla_x E(x) = A x - b$ (using $A^T = A$).
-Solving the linear system $A x = b$ is therefore algebraically identical to
-finding a \emph{stationary point} (critical point) where $\nabla_x E(x) = 0$;
-when $A$ is positive semidefinite, $E$ is convex and every stationary point is a
-global minimizer.
-
-Now suppose $x \in \mathbb{R}^N$ is not completely free, but is constrained to
-have certain entries pinned to zero---just like a full-mesh cochain
-$\widehat{\phi} = R_k\phi \in C_\Gamma^k$ whose entries on $B_k(\Gamma_T)$ are
-fixed to zero while its entries on $I_k(\Gamma_T)$ are free. Because we are not
-allowed to alter the pinned entries, an \emph{admissible variation} simply means
-an allowed perturbation direction $\widehat{v} = R_k v \in C_\Gamma^k$ that also
-vanishes on the pinned entries. Perturbing $\widehat{\phi}$ to
-$\widehat{\phi} + \epsilon\widehat{v}$ for a scalar $\epsilon \in \mathbb{R}$
-gives the exact Taylor expansion
-\begin{equation}
-    E(\widehat{\phi} + \epsilon\widehat{v})
-    = E(\widehat{\phi})
-      + \epsilon\,\widehat{v}^T (A\widehat{\phi} - b)
-      + \frac{1}{2}\epsilon^2\,\widehat{v}^T A \widehat{v}. \label{eq:quadratic_taylor}
-\end{equation}
-The linear-in-$\epsilon$ coefficient---equivalently, the directional derivative
-\begin{equation}
-    \left. \frac{d}{d\epsilon} E(\widehat{\phi} + \epsilon\widehat{v}) \right|_{\epsilon=0}
-    = \widehat{v}^T \nabla E(\widehat{\phi})
-    = \sum_{\sigma \in I_k(\Gamma_T)} v_\sigma \frac{\partial E}{\partial \widehat{\phi}_\sigma} \label{eq:first_variation_directional}
-\end{equation}
----is what variational calculus calls the \emph{first variation} of $E$ in
-direction $\widehat{v}$. Requiring the first variation to vanish for
-\emph{every} admissible perturbation $v \in \mathbb{R}^{N_k^\Gamma}$ simply sets
-$\partial E / \partial \widehat{\phi}_\sigma = 0$ at every \emph{free} simplex
-$\sigma \in I_k(\Gamma_T)$, while imposing \emph{no} partial-derivative equation
-at the pinned simplices $\sigma \in B_k(\Gamma_T)$ (where
-$\widehat{\phi}_\sigma = 0$ is already fixed).
-
-\paragraph{Concrete intuition at $k = 0$: why free boundary variables obey a
-    natural condition.}
-
-Before treating general degree $k$, inspect $k = 0$ on a mesh with diagonal edge
-weights $w_e = [M_1]_{ee} > 0$ (e.g.\ a resistor or spring network). Since
-$S_0 = d_0^T M_1 d_0$ and
-$(d_0\widehat{\phi})_{[i,j]} = \widehat{\phi}_j - \widehat{\phi}_i$, the
-full-mesh quadratic energy \eqref{eq:generic_quadratic_energy} is
-\begin{equation}
-    \mathcal{E}_0(\widehat{\phi})
-    = \frac{1}{2}\widehat{\phi}^T S_0 \widehat{\phi}
-      - \widehat{f}^T \widehat{\phi}
-    = \frac{1}{2}\sum_{e=[i,j] \in E} w_e(\widehat{\phi}_j - \widehat{\phi}_i)^2
-      - \sum_{i \in V} \widehat{f}_i \widehat{\phi}_i. \label{eq:k0_network_energy}
-\end{equation}
-Minimizing $\mathcal{E}_0$ over $\widehat{\phi} \in C_\Gamma^0$ divides the
-vertices into three roles:
-\begin{enumerate}
-    \item \emph{Pinned boundary vertex $i \in B_0(\Gamma_T)$:}
-          $\widehat{\phi}_i = 0$ is enforced directly by restricting the search
-          space ($\widehat{v}_i = 0$), so
-          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i$ is ignored
-          (physically, a ground terminal supplies whatever reaction current is
-          needed to maintain $\widehat{\phi}_i = 0$). Conditions imposed
-          directly on the space of variables are called \emph{essential}
-          boundary conditions (here, homogeneous Dirichlet).
-    \item \emph{Strictly interior vertex $i \notin \partial K$:}
-          $\widehat{\phi}_i$ is free, so
-          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ enforces
-          Kirchhoff's current balance
-          $\sum_{e=[i,j] \in E} w_e(\widehat{\phi}_i - \widehat{\phi}_j) = \widehat{f}_i$
-          across all surrounding interior edges.
-    \item \emph{Free boundary vertex $i \in \partial K \setminus \Gamma_T$:}
-          $\widehat{\phi}_i$ is \emph{also} a free variable in $I_0(\Gamma_T)$,
-          so $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ is enforced
-          here too. Because the sum in \eqref{eq:k0_network_energy} runs only
-          over edges inside $K$, setting
-          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ balances currents
-          strictly among mesh edges incident to $i$---meaning \emph{zero current
-          escapes across the exterior boundary} (when $\widehat{f}_i = 0$). This
-          is the discrete homogeneous Neumann (insulated-boundary) condition. It
-          was not imposed by deleting variables; it emerged automatically from
-          $\partial\mathcal{E}_0/\partial\widehat{\phi}_i = 0$ at the free
-          boundary vertex. Conditions that arise as stationarity equations of
-          free boundary variables are called \emph{natural} boundary conditions.
-\end{enumerate}
-
-\paragraph{General degree $k$: primal energy and the mixed saddle-point
-    functional.}
-
-For general degree $k$, applying \eqref{eq:generic_quadratic_energy} to the SPSD
-matrix $A = S_k^\Gamma$ and using \eqref{eq:up_down_quadratics} for the up and
-down quadratic forms immediately gives the primal energy on the free DOFs
-$\phi \in \mathbb{R}^{N_k^\Gamma}$:
-\begin{equation}
-    \mathcal{E}_\Gamma(\phi)
-    = \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
-    = \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-      + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
-      - f^T \phi, \label{eq:bc_primal_energy}
-\end{equation}
-whose gradient equation
-$\nabla_\phi \mathcal{E}_\Gamma(\phi) = S_k^\Gamma\phi - f = 0$ is precisely
-$S_k^\Gamma\phi = f$.
-
-In \eqref{eq:bc_primal_energy}, the degree-$(k - 1)$ boundary restriction is
-tucked inside
-$\delta_k^\Gamma \phi = (M_{k-1}^\Gamma)^{-1}(d_{k-1}^\Gamma)^T M_k^\Gamma \phi$.
-To make both degrees visible at once, unpack
-$\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2$ by introducing the
-auxiliary vector $\psi \in \mathbb{R}^{N_{k-1}^\Gamma}$: for any fixed $\phi$,
-the concave quadratic function
-\[
-    \psi \longmapsto -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
-                     + \langle d_{k-1}^\Gamma\psi, \phi \rangle_{M_k^\Gamma}
-         =           -\frac{1}{2}\psi^T M_{k-1}^\Gamma \psi
-                     + \psi^T (d_{k-1}^\Gamma)^T M_k^\Gamma \phi
-\]
-has gradient $-M_{k-1}^\Gamma\psi + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi$, so its
-unique maximizer is $\psi = \delta_k^\Gamma\phi$, at which its maximum value
-equals
-$-\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 + \|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 = +\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2$.
-Substituting this expression into \eqref{eq:bc_primal_energy} produces the
-two-variable quadratic functional
-\begin{equation}
-    \mathcal{L}_\Gamma(\psi, \phi)
-    = -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
-      + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
-      + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-      - f^T \phi \label{eq:bc_mixed_lagrangian}
-\end{equation}
-on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}^\Gamma} \times \mathbb{R}^{N_k^\Gamma}$
-(called a \emph{saddle-point} functional because it is concave in $\psi$ and
-convex in $\phi$). Setting both multivariable gradients
-$\nabla_\psi \mathcal{L}_\Gamma = 0$ and $\nabla_\phi \mathcal{L}_\Gamma = 0$
-reproduces the $2 \times 2$ AFW system \eqref{eq:bc_mixed_unfixed} entry for
-entry:
-\begin{equation}
-    \begin{aligned}
-        \nabla_\psi \mathcal{L}_\Gamma(\psi, \phi) & = -M_{k-1}^\Gamma \psi + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi = 0,                          \\
-        \nabla_\phi \mathcal{L}_\Gamma(\psi, \phi) & = M_k^\Gamma d_{k-1}^\Gamma \psi + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma \phi - f = 0.
-    \end{aligned}
-    \label{eq:bc_mixed_euler_lagrange}
-\end{equation}
-
-Inspecting which boundary simplices are pinned versus differentiated in
-\eqref{eq:bc_mixed_euler_lagrange} makes the complete four-condition boundary
-structure explicit:
-\begin{itemize}
-    \item \textbf{Two essential conditions on $\Gamma_T$ (constrained DOFs):}
-          Entries of $\phi$ on $B_k(\Gamma_T)$ \emph{and} entries of
-          $\psi = \delta\phi$ on $B_{k-1}(\Gamma_T)$ are fixed to zero ahead of
-          time, so no gradient equations are imposed at those simplices.
-    \item \textbf{Two natural conditions on $\Gamma_N$ (free boundary DOFs):}
-          Boundary simplices outside $\Gamma_T$ remain free DOFs in both
-          $I_{k-1}(\Gamma_T)$ and $I_k(\Gamma_T)$; enforcing
-          $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
-          $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ at those free
-          boundary simplices imposes two homogeneous flux-type boundary
-          equations along $\Gamma_N$ automatically (matching the DEC and FEEC
-          normal-trace identities of
-          \Cref{prop:dec_natural_bc,prop:feec_natural_bc}).
-\end{itemize}
-Consequently, natural boundary conditions are never implemented by deleting
-additional rows and columns: homogeneous natural conditions are already built
-into \eqref{eq:bc_mixed_unfixed}, while nonzero natural boundary loads simply
-subtract linear boundary-work terms from $\mathcal{L}_\Gamma$ on free $\Gamma_N$
-simplices, shifting the right-hand side of \eqref{eq:bc_mixed_euler_lagrange}
-(\Cref{sec:bc_inhomogeneous}).
-
-As summarized in \Cref{sec:bc_summary}, two uniform extremes bracket all choices
-of $\Gamma_T$:
-\begin{align}
-    \Gamma_T = \partial K  & \quad\text{(\emph{fully relative} boundary conditions: essential pair on all of $\partial K$)}, \\
-    \Gamma_T = \varnothing & \quad\text{(\emph{fully absolute} boundary conditions: natural pair on all of $\partial K$)}.
-\end{align}
+\begin{remark}[Variational saddle-point interpretation]
+    \label{rem:bc_variational}
+    From a variational standpoint, $S_k^\Gamma\phi = f$ is the stationarity
+    condition $\nabla_\phi \mathcal{E}_\Gamma(\phi) = 0$ of the convex primal
+    quadratic energy
+    \begin{equation}
+        \mathcal{E}_\Gamma(\phi)
+        = \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
+        = \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+          + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
+          - f^T \phi \label{eq:bc_primal_energy}
+    \end{equation}
+    over $\phi \in \mathbb{R}^{N_k^\Gamma}$. Unpacking the down-energy term via
+    the quadratic maximization identity
+    $\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 = \max_\psi \bigl( -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi\rangle_{M_k^\Gamma} \bigr)$
+    over $\psi \in \mathbb{R}^{N_{k-1}^\Gamma}$ (attained uniquely at
+    $\psi = \delta_k^\Gamma\phi$) yields the two-variable saddle-point
+    functional
+    \begin{equation}
+        \mathcal{L}_\Gamma(\psi, \phi)
+        = -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
+          + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
+          + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+          - f^T \phi, \label{eq:bc_mixed_lagrangian}
+    \end{equation}
+    which is concave in $\psi$ and convex in $\phi$, and whose Euler--Lagrange
+    equations $\nabla_\psi \mathcal{L}_\Gamma = 0$ and
+    $\nabla_\phi \mathcal{L}_\Gamma = 0$ reproduce the AFW mixed system
+    \eqref{eq:bc_mixed_unfixed} entry for entry. This also recovers the
+    classical variational meaning of \emph{essential} vs.\ \emph{natural}
+    boundary conditions: DOFs on $\Gamma_T$ are pinned in the admissible space
+    ahead of time (no stationarity equations are taken there), whereas boundary
+    DOFs on $\partial K \setminus \Gamma_T$ remain free and automatically
+    satisfy the stationarity equations
+    $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
+    $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ (matching the
+    homogeneous normal-trace flux balances of
+    \Cref{prop:dec_natural_bc,prop:feec_natural_bc}).
+\end{remark}
 
 \subsection{Restrict the complex before forming the codifferential or Laplacian}
 \label{sec:bc_restriction_warning}
