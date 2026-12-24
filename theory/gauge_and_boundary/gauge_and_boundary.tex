@@ -105,12 +105,12 @@ To avoid ambiguity, we always qualify which sense is meant.
 \label{sec:hodge}
 % ==============================================================================
 
-\subsection{Cochains, coboundaries, and mass matrices}
+\subsection{Cochains, coboundaries, mass matrices, and subcomplexes}
 \label{sec:cochains}
 
-Let $K$ be a finite, pure, and oriented simplicial complex (e.g., a triangular
-surface or a tetrahedral volume mesh). A $k$-cochain $\phi$, or a discrete
-$k$-form, is a linear functional determined by the value
+Let $K$ be a finite, pure, and oriented simplicial complex of dimension $n$
+(e.g., a triangular surface or a tetrahedral volume mesh). A $k$-cochain $\phi$,
+or a discrete $k$-form, is a linear functional determined by the value
 $\phi_\sigma \in \mathbb{R}$ it assigns to each oriented $k$-simplex $\sigma$ of
 $K$. The collection of all such cochains of a given degree $k$ forms a vector
 space $C^k(K)$ over $\mathbb R$, which is called the $k$th cochain group. If $K$
@@ -177,6 +177,35 @@ product and norm
 \end{equation}
 respectively, for any $\phi, \eta \in C^k(K)$. We will refer to this
 metric-augmented cochain complex structure as $(C^\bullet, d, M)$.
+
+For any simplices $\sigma$ and $\tau$ in $K$, we use the notation
+$\tau \le \sigma$ to indicate that $\tau$ is a face of $\sigma$ (or,
+equivalently, $\sigma$ is a coface of $\tau$). A subset $\Gamma \subseteq K$ of
+simplices is called a subcomplex of $K$ if, for each simplex
+$\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$. The
+subcomplex $\Gamma$ forms a metric-augmented cochain complex structure similar
+to the full complex $K$, which we denote as
+$(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$, where $d^\Gamma$ and $M^\Gamma$
+refer to the coboundary and mass matrices restricted to the subcomplex $\Gamma$.
+More formally, let us define the restricted $k$th cochain group
+\begin{equation}
+    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for } \sigma \notin \Gamma \right\}, \label{eq:restricted_cochain_group}
+\end{equation}
+and the Boolean scatter matrix
+\begin{equation}
+    R_k : C_\Gamma^k(K) \longrightarrow C^k(K), \label{eq:R_selector_def}
+\end{equation}
+which preserves free entries (DOFs) on $\Gamma$ and inserts zeros on
+$K \setminus \Gamma_T$. Then, the restricted coboundary and mass matrices are
+defined by
+\begin{equation}
+    d_k^\Gamma
+    =   R_{k+1}^T d_k R_k
+    \in \mathbb{R}^{N_{k+1}^\Gamma \times N_k^\Gamma}, \qquad M_k^\Gamma
+    =   R_k^T M_k R_k
+    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}. \label{eq:restricted_dm}
+\end{equation}
+A basic property of $R_k$ is that $R_k^T R_k = I_{N_k^\Gamma}$.
 
 \subsection{Codifferentials and weak Hodge Laplacians}
 \label{sec:codiff_laplacian}
@@ -633,7 +662,7 @@ $\phi \in C^k$ in either strong form or weak form:
              =                   M_k \omega. \label{eq:primal_systems}
 \end{equation}
 Here $\omega \in C^k(K)$ is a prescribed strong-form source cochain, whereas
-$f \in C^k(K)^*$ is the weak-form right-hand side called the load (vector).
+$f \in C^k(K)^*$ is the weak-form right-hand side called the (volume) load.
 
 \begin{theorem}[Solvability of Hodge Laplacian systems]
     \label{thm:solvability}
@@ -780,141 +809,192 @@ mass matrices.
 \subsection{Discretization of continuum boundary conditions}
 \label{sec:bc_continuum_discretization}
 
+% TODO: does dim K need to match the ambient space dim? 
+% TODO: do we need to clarify whether \partial K here is combinatorial or point set topology?
 To motivate the treatment of boundary conditions on a simplicial mesh $K$, it is
-helpful to start in the continuum setting on its geometric realization
-$|K| \subset \mathbb{R}^n$ (the underlying $n$-dimensional polyhedral domain,
-with boundary $|\partial K|$). No attempt is made here to treat the analytic
-theory rigorously (such as Sobolev trace spaces and operator domains); for
-rigorous treatments, see \cite{Schwarz1995, ArnoldFalkWinther2006, Arnold2018,
-Licht2016}.
+helpful to start in the continuum setting with the geometric realization $|K|$,
+the underlying $n$-dimensional polyhedral domain (immersed in $\mathbb{R}^d$ for
+some $d \ge n$), and see how boundary condition specifications on $|\partial K|$
+translate into procedures for enforcing the analogous boundary conditions on
+$\partial K$.
+
+A discussion of the continuum theory requires a different set of mathematical
+objects. Instead of a sequence of cochain groups $C^k(K)$ connected by the
+coboundary operators $d_k$, we will investigate the sequence of vector spaces
+$\Omega^k(|K|)$ of (piecewise) smooth differential $k$-forms connected by the
+exterior derivative $d$. More specifically, $\Omega^k(|K|)$ consists of
+$k$-forms $u$ that map vectors on the tangent space $T_x(|K|)$ to $\mathbb R$
+for $x \in |K|$; a $k$-form $u$ can be discretized using the de Rham map
+$\mathcal R_k: \Omega^k(|K|) \to C^k(K)$ as
+\begin{equation}
+    \phi_\sigma = [\mathcal R_k u]_\sigma = \int_\sigma u \label{eq:de_rham_map}
+\end{equation}
+which integrates $u$ over each $k$-simplex $\sigma \in K$ to produce the
+$k$-cochain $\phi$ (with pointwise evaluation $\phi_v = u(v)$ at $k = 0$). In
+addition, unlike the rest of this note, we will need to make an explicit
+notational distinction in this section between the diagonal Hodge star matrix
+$\star_k$ (from DEC) and the consistent mass matrix $M_k$ (from FEEC). The
+diagonal Hodge star matrices have a continuum counterpart, which is the Hodge
+star operator $\star: \Omega^k(|K|) \to \Omega^{n-k}(|K|)$, although the
+definition of the Hodge star operator is independent of the discrete
+primal--dual mapping interpretation of the Hodge star matrices in DEC.
+
+A fully rigorous treatment of this continuum theory and its relation to the
+discrete theories (e.g., Sobolev trace spaces, operator domains, convergence) is
+outside of the scope of this note; readers interested in this subject can refer
+to \cite{Schwarz1995, ArnoldFalkWinther2006, Arnold2018, Licht2016}.
+
+\paragraph{Tangential and normal traces.}
+
+As we will show in this section, absolute and relative boundary conditions can
+be understood in terms of requirements on the tangential and normal components
+of $k$-forms at $|\partial K|$; to discuss such components requires first
+introducing the trace operators.
 
 \begin{definition}[Tangential and normal traces]
     \label{def:cont_traces}
     Let $|K| \subset \mathbb{R}^n$ be the geometric realization of a finite,
     orientable $n$-dimensional simplicial mesh $K$ with boundary $|\partial K|$,
-    and let $\iota_\partial : |\partial K| \hookrightarrow |K|$ be the boundary
-    inclusion map. On the open facets of $|\partial K|$, the inclusion induces
-    the pullback operator
+    and let $\iota_\partial : |\partial K| \to |K|$ be the boundary inclusion
+    map. On the interior of each boundary $(n - 1)$-simplex of $|\partial K|$,
+    the inclusion induces the pullback operator
     \begin{equation}
         \iota_\partial^* : \Omega^k(|K|) \longrightarrow \Omega^k(|\partial K|),
     \end{equation}
     which restricts a smooth $k$-form $u \in \Omega^k(|K|)$ at points
     $x \in |\partial K|$ to act only on vectors in the boundary tangent space
-    $T_x(|\partial K|)$. We call this pullback the \emph{tangential trace} of
-    $u$:
+    $T_x(|\partial K|)$. We call this pullback the tangential trace of $u$:
     \begin{equation}
-        \trt u :=  \iota_\partial^* u
+        \trt u =   \iota_\partial^* u
                \in \Omega^k(|\partial K|). \label{eq:cont_tangential_trace}
     \end{equation}
-    To capture the complementary component of $u$ normal to $|\partial K|$,
-    consider the tangential trace $\trt(\star u) \in \Omega^{n-k}(|\partial K|)$
-    of the Hodge dual $(n - k)$-form $\star u$. Using the boundary Hodge star
-    $\star_\partial : \Omega^{k-1}(|\partial K|) \xrightarrow{\sim} \Omega^{n-k}(|\partial K|)$
+    The normal trace of $u$ is the complementary component of $u$ normal to
+    $|\partial K|$, and it is captured by the tangential trace
+    $\trt(\star u) \in \Omega^{n-k}(|\partial K|)$, where $\star u$ is the Hodge
+    dual $(n - k)$-form of $u$. Using the boundary Hodge star
+    $\star_\partial : \Omega^{k-1}(|\partial K|) \to \Omega^{n-k}(|\partial K|)$
     induced by the restriction of the metric to $|\partial K|$, we define the
-    \emph{normal trace} of $u$ ($1 \le k \le n$) as the $(k - 1)$-form
+    normal trace of $u$ (for $1 \le k \le n$) as the $(k - 1)$-form
     \begin{equation}
-        \trn u :=  \star_\partial^{-1}\trt(\star u)
-               \in \Omega^{k-1}(|\partial K|), \qquad\text{so that}\qquad
-                   \star_\partial (\trn u)
-               =   \trt(\star u). \label{eq:cont_normal_trace}
+        \trn u =   \star_\partial^{-1}\trt(\star u)
+               \in \Omega^{k-1}(|\partial K|). \label{eq:cont_normal_trace}
     \end{equation}
-    At $k = 0$, $\star u$ is an $n$-form whose pullback to the
-    $(n - 1)$-dimensional boundary $|\partial K|$ vanishes identically, so
-    $\trn u$ is vacuous; likewise, at $k = n$, $\trt u = 0$ identically because
-    $\Omega^n(|\partial K|) = \{0\}$.
 \end{definition}
 
-Note that $\trn u = 0$ if and only if $\trt(\star u) = 0$. Moreover, while
-$\trt u$ is purely topological (independent of the metric), $\trn u$ inherits
-metric dependence from the Hodge star.
+Note that, at $k = 0$, $\star u$ is an $n$-form whose pullback to the
+$(n - 1)$-dimensional boundary $|\partial K|$ vanishes identically, so $\trn u$
+is always zero; likewise, at $k = n$, $\trt u = 0$ identically because
+$\Omega^n(|\partial K|) = \{0\}$. In addition, since $\star_\partial$ is a
+vector space isomorphism, \eqref{eq:cont_normal_trace} implies that $\trn u = 0$
+if and only if $\trt(\star u) = 0$.
 
 \begin{remark}[Form traces vs.\ vector-calculus proxy components]
     \label{rem:cont_trace_vs_proxy}
     The tangential and normal traces of a $k$-form $u$ should not be confused
     with the tangential and normal components of its vector-calculus proxy
-    $\symbf{u}$ under the musical isomorphism. In $\mathbb{R}^3$, for a $1$-form
-    (circulation proxy $\symbf{u}$), $\trt u$ indeed captures the tangential
-    component $\symbf{u} \times \symbf{n}$ (integrating
-    $\symbf{u} \cdot \symbf{t}$ along boundary curves). For a $2$-form (flux
-    proxy $\symbf{u}$), however, restricting $u$ to vectors tangent to
-    $|\partial K|$ measures flux \emph{through} the boundary surface, so
-    $\trt u$ corresponds to the normal vector component
+    $\symbf{u}$ under the musical isomorphism. In $\mathbb{R}^3$, for a
+    $1$-form, $\trt u$ indeed corresponds to integrating
+    $\symbf{u} \cdot \symbf{t}$ along boundary curves, which gives the total
+    circulation of $\symbf{u}$ along the boundary. For a $2$-form, however,
+    restricting $u$ to vectors tangent to $|\partial K|$ measures flux through
+    the boundary surface, so $\trt u$ corresponds to the normal vector component
     $\symbf{u} \cdot \symbf{n}$, while $\trn u$ corresponds to the tangential
     component $\symbf{u} \times \symbf{n}$. See \Cref{tab:discrete_bc_by_degree}
     and \Cref{rem:form_vs_proxy_bc} for the complete dictionary across
     dimensions and degrees.
 \end{remark}
 
+We also record, without proof, the generalized Stokes' theorem, which relates
+the exterior derivative to boundary tangential traces and will be used
+repeatedly in the derivations below.
+
+\begin{theorem}[Stokes']
+    \label{thm:stokes}
+    Let $D \subseteq |K|$ be an oriented $k$-simplex of $K$, a dual $k$-cell, or
+    $|K|$ itself (with $k = n$), where $1 \le k \le n$, and equip its boundary
+    $\partial D$ with the induced orientation. Then for any smooth
+    $(k - 1)$-form $\eta$ on $D$,
+    \begin{equation}
+        \int_D d\eta = \int_{\partial D} \trt_{\partial D}\eta, \label{eq:stokes_general}
+    \end{equation}
+    where $\trt_{\partial D}\eta$ is the tangential trace of $\eta$ on
+    $\partial D$ (often written simply as $\int_{\partial D}\eta$). In
+    particular, when $D = |K|$,
+    \begin{equation}
+        \int_{|K|} d\eta =   \int_{|\partial K|} \trt\eta \qquad \forall\, \eta
+                         \in \Omega^{n-1}(|K|). \label{eq:stokes_domain}
+    \end{equation}
+\end{theorem}
+
 \paragraph{Relative (tangential) boundary conditions.}
 
-Every $k$-simplex $\sigma \in \partial K$ lies entirely within the
-$(n - 1)$-dimensional boundary (geometrically tangent to $|\partial K|$),
-whereas $k$-simplices outside $\partial K$ that meet $\partial K$ at
-lower-dimensional faces protrude into the interior of $K$. For any boundary
-subcomplex $\Gamma \subseteq \partial K$ (meaning every face of a simplex in
-$\Gamma$ also belongs to $\Gamma$), the simplicial inclusion
-$\iota_\Gamma : \Gamma \hookrightarrow K$ induces the cochain pullback
-(entrywise restriction)
-\begin{equation}
-    \trt_\Gamma : C^k(K)
-    \longrightarrow C^k(\Gamma), \qquad (\trt_\Gamma \phi)_\sigma
-    =               \phi_\sigma \quad \forall\,\sigma
-    \in             \Gamma, \label{eq:discrete_tangential_trace}
-\end{equation}
-which defines the \emph{discrete tangential trace} of $\phi$ on $\Gamma$. A
-homogeneous tangential condition $\trt_\Gamma \phi = 0$ is therefore imposed
-\emph{strongly (essentially)} simply by pinning $\phi_\sigma = 0$ on all
-$k$-simplices $\sigma \in \Gamma$.
+For a boundary subcomplex $\Gamma \subseteq \partial K$, the simplicial
+inclusion map $\iota_\Gamma : \Gamma \to K$ induces the cochain pullback
+$\trt_\Gamma: C^k(K) \to C^k(\Gamma)$, which is defined via elementwise
+restriction $[\trt_\Gamma\phi]_\sigma = \phi_\sigma$ for all
+$\sigma \in \Gamma$. Analogous to the continuous case, this pullback defines the
+discrete tangential trace of $\phi$ on $\Gamma$. A homogeneous tangential
+condition $\trt_\Gamma \phi = 0$ is therefore imposed by pinning
+$\phi_\sigma = 0$ on all $k$-simplices $\sigma \in \Gamma$. Boundary conditions
+that can be enforced this way are sometimes also known as essential boundary
+conditions.
 
-At top degree $k = n$, $\trt_\Gamma = 0$ trivially because $\partial K$ contains
-no $n$-simplices ($C^n(\Gamma) = \{0\}$). Notice two purely discrete properties
-of $\trt_\Gamma$: it is completely topological (independent of the mass matrices
-$M$), and because $\Gamma$ is closed under taking faces, $\trt_\Gamma \phi = 0$
-automatically forces $\trt_\Gamma(d_k\phi) = 0$ on all $(k + 1)$-simplices of
-$\Gamma$.
+Because the Hodge Laplacian $L_k = d_{k-1}\delta_k + \delta_{k+1}d_k$ couples
+$\phi \in C^k(K)$ to both $d_k\phi \in C^{k+1}(K)$ and
+$\psi = \delta_k\phi \in C^{k-1}(K)$, the homogeneous tangential boundary
+condition needs to be enforced in all three cochain groups when solving
+\eqref{eq:primal_systems} or the equivalent AFW mixed system
+\eqref{eq:afw_mixed}: $\trt\psi = 0$, $\trt\phi = 0$, and $\trt d_k\phi = 0$.
+The last condition does not need to be enforced explicitly; because $\Gamma$ is
+closed under taking faces, $\trt_\Gamma \phi = 0$ automatically forces
+$\trt_\Gamma(d_k\phi) = 0$ on all $(k + 1)$-simplices of $\Gamma$. However, in
+practice, it is often more convenient to construct the boundary-restricted
+cochain complex $(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$ or
+$(C^\bullet(K,\Gamma), d^\Gamma, \star^\Gamma)$ first, so that the Hodge
+Laplacians derived from the restricted cochain complex automatically satisfy the
+homogeneous tangential boundary condition for all $k$. Because the boundary
+restriction induces relative cohomology on the restricted cochain complex (see
+\cref{sec:bc_relative_complex}), tangential boundary conditions are also known
+as relative boundary conditions.
 
-Because the second-order Hodge Laplacian
-$L_k = d_{k-1}\delta_k + \delta_{k+1}d_k$ couples $\phi \in C^k(K)$ to both
-$d_k\phi \in C^{k+1}(K)$ and $\psi = \delta_k\phi \in C^{k-1}(K)$, upward
-closure from $\trt_\Gamma \phi = 0$ forces $\trt_\Gamma(d_k\phi) = 0$ but does
-\emph{not} constrain $\psi$ one degree below. Imposing homogeneous
-\emph{relative} boundary conditions on $\Gamma$ restricts the entire cochain
-complex so that $\trt_\Gamma = 0$ at every degree; for the AFW mixed system
-\eqref{eq:afw_mixed}, this pins both $\phi$ on $k$-simplices of $\Gamma$
-($\trt u = 0$) and $\psi$ on $(k - 1)$-simplices of $\Gamma$
-($\trt(\delta u) = 0$). As shown in
-\Cref{prop:dec_natural_bc,prop:feec_natural_bc}, leaving $\psi$ unpinned on
-$\Gamma$ would instead keep the degree-$(k - 1)$ flux-balance equation active
-there, inadvertently imposing $\trn u = 0$ on top of $\trt u = 0$ (see also
-\Cref{sec:bc_restriction_warning}).
+Because the tangential trace is built on the inclusion map, it is purely
+topological and independent of the mass matrices; this is to be contrasted with
+the normal trace, which inherits metric dependence from the Hodge star.
 
 \paragraph{Absolute (normal) boundary conditions via DEC.}
 
-By contrast, one cannot impose a discrete normal condition by pinning a set of
-primal $k$-simplices ``perpendicular'' to $\partial K$: orthogonality to
-$|\partial K|$ is a metric notion rather than a topological one, and on an
-unstructured mesh interior simplices touching $\partial K$ meet the boundary at
-arbitrary oblique angles. Instead, normal boundary conditions enter naturally
-through the metric-weighted coboundary transpose $d_{k-1}^T M_k$ (and
-$d_k^T M_{k+1}$).
+Unlike the relative boundary condition, we cannot in general impose a discrete
+normal condition by pinning a set of simplices ``perpendicular'' to
+$\partial K$, not least because interior simplices touching $\partial K$ meet
+the boundary at arbitrary angles on an unstructured mesh. As we will see, normal
+boundary conditions are analyzed very differently in DEC and FEEC, and we will
+develop the two theories separately; nevertheless, the two theories reach the
+same prescription for how to enforce homogeneous normal boundary conditions in
+the discrete setting.
 
-In DEC, for a $k$-form $u \in \Omega^k(|K|)$, its Hodge dual $\star u$ is an
-$(n - k)$-form. On the $(n - 1)$-dimensional boundary $|\partial K|$, the dual
-cells of dimension $n - k$ are the boundary caps of primal $(k - 1)$-simplices;
-thus the discrete normal fluxes of $u$ are naturally indexed by boundary
-$(k - 1)$-simplices $\tau \in \partial K$.
+For a $k$-form $u \in \Omega^k(|K|)$, determining its normal trace
+\eqref{eq:cont_normal_trace} requires first identifying the tangential trace of
+$\star u$, which is an $(n - k)$-form, before mapping it back to a
+$(k - 1)$-form via the inverse boundary Hodge star. In DEC, this procedure
+translates into first integrating $\star u$ via the dual de Rham map over dual
+$(n - k)$-cells at the boundary $|\partial K|$, before mapping the resulting
+dual cochain back to primal $(k - 1)$-cochains. More precisely, such boundary
+$(n - k)$-cells are what are known as the boundary dual caps
+$\star_\partial\tau$ of the primal $(k - 1)$-simplices $\tau \in \partial K$. In
+other words, the discrete normal fluxes of $u$ are naturally indexed by boundary
+$(k - 1)$-simplices in DEC.
 
 \begin{definition}[Boundary dual cap]
     \label{def:boundary_dual_cap}
     Let $\tau \in \partial K$ be a boundary $(k - 1)$-simplex ($1 \le k \le n$).
-    Its \emph{boundary dual cap}
+    Its boundary dual cap
     \begin{equation}
         \star_\partial\tau := (\star\tau) \cap |\partial K|
     \end{equation}
     is the $(n - k)$-dimensional cell formed by truncating the
-    $(n - k + 1)$-dimensional dual cell $\star\tau$ at $|\partial K|$. Its
-    dimension follows from primal--dual duality within the $(n - 1)$-dimensional
-    boundary $|\partial K|$:
+    $(n - k + 1)$-dimensional dual cell $\star\tau$ at $|\partial K|$. The
+    dimension of the boundary dual cap follows from primal--dual duality within
+    the $(n - 1)$-dimensional boundary $|\partial K|$:
     \begin{equation}
         \dim\tau + \dim(\star_\partial\tau)
         =               n - 1 \quad
@@ -924,12 +1004,10 @@ $(k - 1)$-simplices $\tau \in \partial K$.
 \end{definition}
 
 For any oriented $k$-simplex $\sigma$ and $(k - 1)$-simplex $\tau$, write
-$[\sigma : \tau] := [d_{k-1}]_{\sigma\tau} \in \{-1, 0, +1\}$ for their signed
-incidence number (nonzero iff $\tau$ is a face of $\sigma$, written
-$\tau \le \sigma$), and let
-$[\tilde{\mathcal{R}}_k \eta]_\sigma := \int_{\star \sigma} \eta$ denote the
-dual de Rham map integrating a smooth $(n - k)$-form
-$\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
+$[\sigma : \tau] = [d_{k-1}]_{\sigma\tau}$, and let
+$[\tilde{\mathcal{R}}_k \eta]_\sigma = \int_{\star \sigma} \eta$ denote the dual
+de Rham map integrating a smooth $(n - k)$-form $\eta \in \Omega^{n-k}(|K|)$
+over the dual $(n - k)$-cells $\star\sigma$ of $K$.
 
 \begin{lemma}[Dual boundary flux]
     \label{lem:boundary_flux}
@@ -937,153 +1015,249 @@ $\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
     ($1 \le k \le n$), and equip each dual cell $\star\sigma$ with the standard
     primal--dual orientation induced by the orientation of $K$. Then for every
     $(k - 1)$-simplex $\tau$ of $K$:
-    \begin{enumerate}
-        \item if $\tau \notin \partial K$ is strictly interior,
-              \begin{equation}
-                  (-1)^k \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k \eta \bigr]_\tau = \int_{\partial( \star \tau)} \eta; \label{eq:interior_flux}
-              \end{equation}
-        \item if $\tau \in \partial K$ lies on the boundary,
-              \begin{equation}
-                  (-1)^k \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k \eta \bigr]_\tau
-                  = \int_{\partial( \star \tau)} \eta
-                    - \int_{\star_\partial \tau} \eta, \label{eq:boundary_flux}
-              \end{equation}
-              where $\star_\partial\tau$ carries the orientation induced as a
-              face of $\partial(\star\tau)$.
-    \end{enumerate}
+    \begin{equation}
+        (-1)^k \left[ d_{k-1}^T \tilde{\mathcal{R}}_k \eta \right]_\tau
+        = \int_{\partial( \star \tau)} \eta
+          - \mathbb{1}_{\tau \in \partial K}\int_{\star_\partial \tau} \eta, \label{eq:interior_boundary_flux}
+    \end{equation}
+    where $\mathbb{1}_{\tau \in \partial K}$ is the indicator function that
+    evaluates to 1 if $\tau \in \partial K$ and 0 otherwise, and
+    $\star_\partial\tau$ is assumed to carry the orientation induced as a face
+    of $\partial(\star\tau)$.
 \end{lemma}
 
 \begin{proof}[Proof sketch]
     A complete combinatorial proof proceeds via the barycentric subdivision of
     $K$ \cite{Hirani2003, DesbrunEtAl2005}; here we give the geometric mechanism
-    establishing \eqref{eq:interior_flux}--\eqref{eq:boundary_flux} up to the
-    global orientation sign $(-1)^k$.
+    establishing \eqref{eq:interior_boundary_flux} up to the global orientation
+    sign $(-1)^k$.
 
-    First suppose $\tau \notin \partial K$ is strictly interior. Since
-    $[d_{k-1}^T]_{\tau\sigma} = [\sigma : \tau]$ is nonzero precisely when
-    $\tau \le \sigma$,
+    First, since $[d_{k-1}^T]_{\tau\sigma} = [\sigma : \tau]$ is nonzero only
+    when $\tau \le \sigma$,
     \begin{equation}
-        \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k \eta \bigr]_\tau
-        = \sum_{\sigma \ge \tau} [d_{k-1}^T]_{\tau\sigma} \bigl[ \tilde{\mathcal{R}}_k\eta \bigr]_\sigma
-        = \sum_{\sigma \ge \tau} [\sigma : \tau] \int_{\star \sigma} \eta.
+        \left[ d_{k-1}^T \tilde{\mathcal{R}}_k \eta \right]_\tau
+        = \sum_{\sigma \ge \tau} [d_{k-1}^T]_{\tau\sigma} \left[ \tilde{\mathcal{R}}_k\eta \right]_\sigma
+        = \sum_{\sigma \ge \tau} [\sigma : \tau] \int_{\star \sigma} \eta. \label{eq:interior_flux}
     \end{equation}
-    Duality reverses the face relation: $\tau \le \sigma$ in the primal complex
-    if and only if $\star\sigma \le \star\tau$ in the dual complex (for example,
-    in 2D, if an edge $\sigma$ is incident to a vertex $\tau$, then the dual
-    edge $\star\sigma$ is a boundary face of the dual polygon $\star\tau$).
-    Under the standard primal--dual orientation convention
-    $\operatorname{or}(\sigma) \wedge \operatorname{or}(\star\sigma) = \operatorname{or}(K)$,
-    the induced dual boundary incidence satisfies
-    $[\star\tau : \star\sigma] = (-1)^k[\sigma : \tau]$ \cite{Hirani2003}, so
-    the boundary chain of $\star\tau$ is
+
+    Suppose $\tau \notin \partial K$ is strictly interior. We claim that the
+    boundary chain of $\star\tau$ can be written as
     \begin{equation}
         \partial(\star\tau) = \sum_{\star \sigma \le \star \tau} [\star\tau : \star\sigma]\,
                               \star \sigma
                             = (-1)^k \sum_{\sigma \ge \tau} [\sigma : \tau]\,
-                              \star \sigma.
+                              \star \sigma. \label{eq:dual_boundary_chain}
     \end{equation}
-    Integrating $\eta$ over both sides yields \eqref{eq:interior_flux}.
+    This result follows from two facts. First, duality reverses the face
+    relation: $\tau \le \sigma$ in the primal complex if and only if
+    $\star\sigma \le \star\tau$ in the dual complex (for example, in 2D, if an
+    edge $\sigma$ is incident to a vertex $\tau$, then the dual edge
+    $\star\sigma$ is a boundary face of the dual polygon $\star\tau$); second,
+    under the standard primal--dual orientation convention, the induced dual
+    boundary incidence satisfies
+    $[\star\tau : \star\sigma] = (-1)^k[\sigma : \tau]$ \cite{Hirani2003}.
+    Integrating $\eta$ over both sides of \eqref{eq:dual_boundary_chain} yields
+    \begin{equation}
+        \int_{\partial( \star \tau)} \eta = (-1)^k\sum_{\sigma \ge \tau}[\sigma:\tau] \int_{\star \sigma}\eta. \label{eq:int_over_bd_star}
+    \end{equation}
+    Substituting the right-hand side of \eqref{eq:interior_flux} with
+    \eqref{eq:int_over_bd_star} gives \eqref{eq:interior_boundary_flux} for
+    $\mathbb{1}_{\tau \in \partial K} = 0$.
 
     Now suppose $\tau \in \partial K$. Then $\star\tau$ is truncated at
-    $|\partial K|$, so its algebraic boundary splits into two disjoint parts:
-    (1)~the dual faces $\star\sigma$ inside $|K|$ corresponding to primal
-    $k$-simplices $\sigma \ge \tau$ (for example, at $n = 2, k = 1$, the
-    interior and half-boundary dual edges surrounding a clipped Voronoi cell
-    $\star\tau$), and (2)~the exposed boundary cap $\star_\partial\tau$ along
-    $|\partial K|$ closing off the cell. Because $\star_\partial\tau$ does not
-    correspond to any primal $k$-simplex in $K$, it is absent from the sum
-    $(-1)^k [d_{k-1}^T \tilde{\mathcal{R}}_k \eta]_\tau$, which accounts only
-    for part~(1):
+    $|\partial K|$ and its algebraic boundary splits into two disjoint parts:
+    (1) the dual faces $\star\sigma$ inside $|K|$ corresponding to primal
+    $k$-simplices $\sigma \ge \tau$, and (2) the exposed boundary cap
+    $\star_\partial\tau$ along $|\partial K|$ closing off the cell. Therefore,
+    the boundary chain of $\star\tau$ is
     \begin{equation}
         \partial(\star\tau) = (-1)^k \sum_{\sigma \ge \tau} [\sigma : \tau]\,
                               \star \sigma
-                              + \star_\partial\tau.
+                              + \star_\partial\tau,
     \end{equation}
-    Integrating $\eta$ over both sides and subtracting
-    $\int_{\star_\partial \tau}\eta$ gives \eqref{eq:boundary_flux}.
+    and integrating $\eta$ over both sides yields
+    \begin{equation}
+        \int_{\partial( \star \tau)} \eta
+        = (-1)^k\sum_{\sigma \ge \tau}[\sigma:\tau] \int_{\star \sigma}\eta
+          + \int_{\star_\partial \tau}\eta. \label{eq:int_over_bd_star_at_bd}
+    \end{equation}
+    As before, substituting the right-hand side of \eqref{eq:interior_flux} with
+    \eqref{eq:int_over_bd_star_at_bd} gives \eqref{eq:interior_boundary_flux}
+    for $\mathbb{1}_{\tau \in \partial K} = 1$. In other words,
+    \eqref{eq:interior_boundary_flux} has an additional subtracted term when
+    $\tau \in \partial K$ because the sum
+    $(-1)^k [d_{k-1}^T \tilde{\mathcal{R}}_k \eta]_\tau$ does not account for
+    $\star_\partial\tau$, since $\star_\partial\tau$ does not correspond to any
+    primal $k$-simplex in $K$.
 \end{proof}
 
-\begin{proposition}[DEC flux balance and natural boundary conditions]
+\begin{proposition}[DEC flux balance and normal boundary conditions]
     \label{prop:dec_natural_bc}
-    Let $u \in \Omega^k(|K|)$ be a smooth $k$-form solving the Hodge Laplacian
-    system $dv + \delta(du) = \omega$ with $v = \delta u \in \Omega^{k-1}(|K|)$
-    and source $\omega \in \Omega^k(|K|)$. Then:
-    \begin{enumerate}
-        \item For every $(k - 1)$-simplex $\tau$ of $K$ (when $k \ge 1$),
-              \begin{equation}
-                  -\bigl[ \tilde{\mathcal{R}}_{k-1}(\star v) \bigr]_\tau + \bigl[ d_{k-1}^T \tilde{\mathcal{R}}_k(\star u) \bigr]_\tau = -\symbf{1}_{\tau \in \partial K}(-1)^k \int_{\star_\partial \tau} \star u. \label{eq:dec_row1_flux}
-              \end{equation}
-        \item For every $k$-simplex $\sigma$ of $K$ (when $k < n$),
-              \begin{equation}
-                  \bigl[ \tilde{\mathcal{R}}_k(\star dv) \bigr]_\sigma + \bigl[ d_k^T \tilde{\mathcal{R}}_{k+1}(\star du) \bigr]_\sigma - \bigl[ \tilde{\mathcal{R}}_k(\star\omega) \bigr]_\sigma = \symbf{1}_{\sigma \in \partial K}(-1)^k \int_{\star_\partial \sigma} \star(du). \label{eq:dec_row2_flux}
-              \end{equation}
-    \end{enumerate}
-    In both identities, each boundary dual cap carries the orientation induced
-    by the boundary of its parent dual cell.
+    Let $u \in \Omega^k(|K|)$ be a smooth $k$-form solving
+    \begin{equation}
+        dv + \delta(du) = \omega \label{eq:strong_hodge_system}
+    \end{equation}
+    with $v = \delta u \in \Omega^{k-1}(|K|)$ and source
+    $\omega \in \Omega^k(|K|)$. Then for every $(k - 1)$-simplex $\tau$ of $K$
+    (when $k \ge 1$) and every $k$-simplex $\sigma$ of $K$ (when $k < n$),
+    \begin{align}
+        -\left[ \tilde{\mathcal{R}}_{k-1}(\star v) \right]_\tau + \left[ d_{k-1}^T \tilde{\mathcal{R}}_k(\star u) \right]_\tau                                                             & = -(-1)^k \mathbb{1}_{\tau \in \partial K} \int_{\star_\partial \tau} \star u, \label{eq:dec_row1_flux}      \\
+        \left[ \tilde{\mathcal{R}}_k(\star dv) \right]_\sigma + \left[ d_k^T \tilde{\mathcal{R}}_{k+1}(\star du) \right]_\sigma - \left[ \tilde{\mathcal{R}}_k(\star\omega) \right]_\sigma & = (-1)^k \mathbb{1}_{\sigma \in \partial K} \int_{\star_\partial \sigma} \star(du), \label{eq:dec_row2_flux}
+    \end{align}
+    where each boundary dual cap carries the orientation induced by the boundary
+    of its parent dual cell.
 \end{proposition}
 
 \begin{proof}
     For any smooth $j$-form $\beta \in \Omega^j(|K|)$ ($1 \le j \le n$), the
-    continuum identity $\star(\delta\beta) = (-1)^j d(\star\beta)$ and Stokes'
-    theorem on the dual cell $\star\alpha$ of any $(j - 1)$-simplex $\alpha$
-    give
+    continuum identity $\star(\delta\beta) = (-1)^j d(\star\beta)$ and
+    \Cref{thm:stokes} on the dual cell $\star\alpha$ of a $(j - 1)$-simplex
+    $\alpha$ give
     \begin{equation}
         \int_{\partial( \star \alpha)} \star\beta
         = \int_{\star \alpha} d(\star\beta)
         = (-1)^j \int_{\star \alpha} \star(\delta\beta)
-        = (-1)^j \bigl[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \bigr]_\alpha. \label{eq:stokes_dual_cell}
+        = (-1)^j \left[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \right]_\alpha. \label{eq:stokes_dual_cell}
     \end{equation}
-    Applying \Cref{lem:boundary_flux} to $\eta = \star\beta$ and substituting
+    Applying \Cref{lem:boundary_flux} to $\eta = \star\beta$ and substituting in
     \eqref{eq:stokes_dual_cell} yields
     \begin{equation}
-        -\bigl[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \bigr]_\alpha + \bigl[ d_{j-1}^T \tilde{\mathcal{R}}_j(\star\beta) \bigr]_\alpha = -\symbf{1}_{\alpha \in \partial K}(-1)^j \int_{\star_\partial \alpha} \star\beta. \label{eq:dec_general_codiff_flux}
+        -\left[ \tilde{\mathcal{R}}_{j-1}(\star\delta\beta) \right]_\alpha + \left[ d_{j-1}^T \tilde{\mathcal{R}}_j(\star\beta) \right]_\alpha = -(-1)^j \mathbb{1}_{\alpha \in \partial K} \int_{\star_\partial \alpha} \star\beta. \label{eq:dec_general_codiff_flux}
     \end{equation}
     Setting $j = k$, $\beta = u$, and $\delta u = v$ gives
     \eqref{eq:dec_row1_flux}. Setting $j = k + 1$, $\beta = du$, and
-    substituting $\delta(du) = \omega - dv$ (together with
-    $-(-1)^{k+1} = (-1)^k$) gives \eqref{eq:dec_row2_flux}.
+    substituting in $\delta(du) = \omega - dv$ gives \eqref{eq:dec_row2_flux}.
 \end{proof}
 
 Now let $\phi = \mathcal{R}_k u \in C^k(K)$ and
-$\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ be the primal cochains obtained by
-integrating $u$ and $v = \delta u$ over primal simplices. In DEC, the diagonal
-Hodge star $M_j = \star_j$ approximates the dual de Rham map:
+$\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ be the primal cochains obtained via
+the de Rham map \eqref{eq:de_rham_map}. Because the diagonal Hodge star
+$\star_j$ approximates the dual de Rham map and
+$d_j\mathcal R_j = \mathcal R_{j+1} d$ by \Cref{thm:stokes}, we can write
 $\star_k \phi \approx \tilde{\mathcal{R}}_k(\star u)$,
 $\star_{k-1}\psi \approx \tilde{\mathcal{R}}_{k-1}(\star v)$,
 $\star_k d_{k-1}\psi \approx \tilde{\mathcal{R}}_k(\star dv)$, and
-$\star_{k+1} d_k\phi \approx \tilde{\mathcal{R}}_{k+1}(\star du)$, with volume
-load $f \approx \tilde{\mathcal{R}}_k(\star\omega)$. Substituting these
-approximations into \eqref{eq:dec_row1_flux}--\eqref{eq:dec_row2_flux} shows
-that enforcing both rows of the AFW system \eqref{eq:afw_mixed} with zero
-external boundary load at free boundary simplices $\tau, \sigma \in \partial K$
-is equivalent (up to Hodge-star discretization error) to imposing the
-homogeneous \emph{absolute} boundary pair
-$\int_{\star_\partial \tau} \star u = 0$ ($\trn u = 0$) and
-$\int_{\star_\partial \sigma} \star(du) = 0$ ($\trn(du) = 0$) naturally.
+$\star_{k+1} d_k\phi \approx \tilde{\mathcal{R}}_{k+1}(\star du)$, with the
+volume load
+$f = \star_k \mathcal R_k\omega \approx \tilde{\mathcal{R}}_k(\star\omega)$.
+Substituting these approximations into \eqref{eq:dec_row1_flux} and
+\eqref{eq:dec_row2_flux} under the condition of zero external boundary loads
+$\int_{\star_\partial \tau}\star u = 0$ (i.e., $\trn u = 0$) and
+$\int_{\star_\partial \sigma}\star(du) = 0$ (i.e., $\trn(du) = 0$) at boundary
+simplices $\tau, \sigma \in \partial K$ results in the AFW system
+\eqref{eq:afw_mixed}, up to Hodge-star discretization error. In other words,
+solving \eqref{eq:primal_systems} or \eqref{eq:afw_mixed} with the volume load
+$f$ alone automatically imposes, up to discretization error, the pair of
+homogeneous normal conditions $\trn u = 0$ and $\trn(du) = 0$, without any
+modifications to the linear systems or the underlying cochain complex. Boundary
+conditions that are automatically enforced in this way are sometimes also known
+as natural boundary conditions. Because the underlying cochain complex and its
+(absolute) cohomology remain intact, normal boundary conditions are also known
+as absolute boundary conditions.
 
 \paragraph{Absolute (normal) boundary conditions via FEEC.}
 
-In FEEC, there is no dual mesh; instead, discrete forms live in a conforming
-finite-element subspace of $\Omega^k(|K|)$. For lowest-order Whitney $k$-forms
-$\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002, Arnold2018}, a
-discrete field $u_h = \sum_\sigma \phi_\sigma \lambda_\sigma$ is parameterized
-by its simplicial de Rham degrees of freedom (which serve as its expansion
-coefficients in the Whitney basis $\{\lambda_\sigma\}$)
+In FEEC, we restrict our analysis to a finite-dimensional subspace of
+$\Omega^k(|K|)$ spanned by the Whitney $k$-form basis functions. Here, we
+consider the lowest-order Whitney $k$-forms, which spans a subspace denoted by
+$\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002, Arnold2018}; a
+Whitney basis $k$-form $\lambda_\sigma$ associated with the $k$-simplex
+$\sigma = \{v_0, \ldots, v_k\}$ is defined as
 \begin{equation}
-    \phi_\sigma = \int_\sigma u_h \qquad (\text{with point evaluation } \phi_v = u_h(v) \text{ at } k = 0) \label{eq:whitney_dofs}
+    \lambda_\sigma = k! \sum_{i=0}^{k} (-1)^i b_i\, db_0
+                     \wedge \cdots
+                     \wedge \widehat{db_i}
+                     \wedge \cdots
+                     \wedge db_k, \label{eq:whitney_k_basis}
 \end{equation}
-for each oriented $k$-simplex $\sigma$ of $K$, so that the basis satisfies the
-dual-basis (Kronecker-delta) property
-$\int_{\sigma'} \lambda_\sigma = \delta_{\sigma\sigma'}$. The consistent mass
-matrix is the $L^2(|K|)$ Gram matrix of the Whitney basis:
+where $b_i$ is the piecewise-linear barycentric coordinate function (also known
+as a hat function) associated with vertex $v_i$, and the hat notation
+$\widehat{db_i}$ indicates an omitted factor. Elements of
+$\mathcal{P}_1^-\Lambda^k(K)$ are known as discrete Whitney $k$-forms, so called
+because there is a vector space isomorphism between
+$\mathcal{P}_1^-\Lambda^k(K)$ and $C^k(K)$, and we can write a discrete $k$-form
+$u = \sum_\sigma \phi_\sigma \lambda_\sigma$, where the expansion coefficients
+$\phi_\sigma$ are obtained from the de Rham map \eqref{eq:de_rham_map} (see
+\Cref{lem:dual_whitney}). The consistent mass matrix $M_k$ is the $L^2(|K|)$
+Gram matrix of the Whitney basis,
 \begin{equation}
     [M_k]_{\sigma\sigma'}
-    := \langle \lambda_\sigma, \lambda_{\sigma'} \rangle_{L^2(|K|)}
-    =  \int_{|K|} \lambda_\sigma
-       \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
+    = \langle \lambda_\sigma, \lambda_{\sigma'} \rangle_{L^2(|K|)}
+    = \int_{|K|} \lambda_\sigma
+      \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
 \end{equation}
-We record two standard properties of Whitney forms before deriving the natural
+
+We record three standard properties of Whitney forms before deriving the normal
 boundary conditions via Green's identity.
+
+\begin{lemma}[Dual-basis property of Whitney forms]
+    \label{lem:dual_whitney}
+    Let $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$ be the lowest-order
+    Whitney $k$-form associated with an oriented $k$-simplex
+    $\sigma = \{v_0, \ldots, v_k\}$ of $K$. Then for every $k$-simplex $\sigma'$
+    of $K$,
+    \begin{equation}
+        \int_{\sigma'} \lambda_\sigma = \delta_{\sigma\sigma'},
+    \end{equation}
+    where $\delta_{\sigma\sigma'}$ is the Kronecker delta (with pointwise
+    evaluation $\lambda_\sigma(v') = \delta_{vv'}$ at $k = 0$ for vertices
+    $\sigma = \{v\}$ and $\sigma' = \{v'\}$). Consequently, the expansion
+    coefficients of any
+    $u = \sum_\sigma \phi_\sigma \lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$
+    are given by the de Rham map
+    $\phi_\sigma = [\mathcal{R}_k u]_\sigma = \int_\sigma u$.
+\end{lemma}
+
+\begin{proof}
+    For $k = 0$, $\sigma = \{v\}$ and $\lambda_\sigma = b_v$, which satisfies
+    $b_v(v') = \delta_{vv'}$ by definition of the barycentric coordinate
+    functions.
+
+    Assume now that $k \ge 1$. If $\sigma' \neq \sigma$, then $\sigma$ has at
+    least one vertex $v_j$ not belonging to $\sigma'$. Because $b_j$ is affine
+    on each simplex and vanishes at every vertex of $\sigma'$, we have
+    $b_j|_{\sigma'} = 0$ and consequently $d(b_j|_{\sigma'}) = 0$ along
+    $\sigma'$. Since every term in \eqref{eq:whitney_k_basis} contains either
+    $b_j$ or $db_j$, the restriction of $\lambda_\sigma$ to $\sigma'$ vanishes
+    identically, giving $\int_{\sigma'} \lambda_\sigma = 0$.
+
+    Now consider $\sigma' = \sigma = \{v_0, \ldots, v_k\}$. Restricting to
+    $\sigma$ (and omitting the $|_\sigma$ notation for brevity), all barycentric
+    coordinate functions associated with vertices outside $\sigma$ vanish, so
+    $\sum_{i=0}^k b_i = 1$ on $\sigma$, and differentiating along $\sigma$ gives
+    $db_0 = -\sum_{m=1}^k db_m$ on $T_x(\sigma)$. Substituting $db_0$ into each
+    $i \ge 1$ term of \eqref{eq:whitney_k_basis}, the antisymmetry property of
+    the wedge product eliminates every $m \neq i$ and leaves only $-db_i$:
+    \begin{equation}
+        (-1)^i b_i\, db_0 \wedge db_1 \wedge \cdots \wedge \widehat{db_i} \wedge \cdots \wedge db_k
+        = b_i\, db_1 \wedge \cdots \wedge db_k,
+    \end{equation}
+    Summing over all $0 \le i \le k$ and using $\sum_{i=0}^k b_i = 1$ yields
+    \begin{equation}
+        \lambda_\sigma|_\sigma = k! \left( \sum_{i=0}^k b_i \right) db_1
+                                 \wedge \cdots
+                                 \wedge db_k
+                               = k!\, db_1 \wedge \cdots \wedge db_k.
+    \end{equation}
+    The affine map
+    $(b_1, \ldots, b_k) \mapsto v_0 + \sum_{i=1}^k b_i(v_i - v_0)$ gives an
+    orientation-preserving parametrization of $\sigma$ by the standard
+    $k$-simplex
+    $\Delta^k = \{(b_1, \ldots, b_k) \in \mathbb{R}^k : b_i \ge 0,\ \sum_{i=1}^k b_i \le 1\}$,
+    whose $k$-dimensional volume is $1/k!$. Therefore,
+    \begin{equation}
+        \int_\sigma \lambda_\sigma = k! \int_{\Delta^k} db_1
+                                     \wedge \cdots
+                                     \wedge db_k
+                                   = k! \cdot \frac{1}{k!}
+                                   = 1.
+    \end{equation}
+
+    Finally, integrating $u = \sum_{\sigma'} \phi_{\sigma'} \lambda_{\sigma'}$
+    over $\sigma$ and using
+    $\int_\sigma \lambda_{\sigma'} = \delta_{\sigma'\sigma}$ yields
+    $\int_\sigma u = \phi_\sigma$.
+\end{proof}
 
 \begin{lemma}[Exterior derivative of Whitney forms]
     \label{lem:d_whitney}
@@ -1093,19 +1267,17 @@ boundary conditions via Green's identity.
         d\lambda_\tau = \sum_{\sigma \ge \tau} [\sigma : \tau]\,\lambda_\sigma.
     \end{equation}
     Consequently, for any
-    $w_h = \sum_\tau c_\tau \lambda_\tau \in \mathcal{P}_1^-\Lambda^{k-1}(K)$,
-    the exterior derivative
-    $d w_h = \sum_\sigma (d_{k-1} c)_\sigma \lambda_\sigma$ is represented
-    \emph{exactly} by the coboundary matrix $d_{k-1}$.
+    $w = \sum_\tau c_\tau \lambda_\tau \in \mathcal{P}_1^-\Lambda^{k-1}(K)$, the
+    exterior derivative $d w = \sum_\sigma [d_{k-1} c]_\sigma \lambda_\sigma$ is
+    represented exactly by the coboundary matrix $d_{k-1}$.
 \end{lemma}
 
 \begin{proof}
     The exterior derivative of a lowest-order Whitney $(k - 1)$-form lies in
     $\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Arnold2018}, so it admits
-    an expansion $d\lambda_\tau = \sum_\sigma w_\sigma \lambda_\sigma$ whose
-    coefficients are its simplicial integrals
-    $w_\sigma = \int_\sigma d\lambda_\tau$ by \eqref{eq:whitney_dofs}. By
-    Stokes' theorem,
+    an expansion $d\lambda_\tau = \sum_\sigma w_\sigma \lambda_\sigma$ with
+    $w_\sigma = \int_\sigma d\lambda_\tau$ by \Cref{lem:dual_whitney}. By
+    \Cref{thm:stokes},
     \begin{equation}
         w_\sigma
         = \int_\sigma d\lambda_\tau
@@ -1114,57 +1286,48 @@ boundary conditions via Green's identity.
         = \sum_{\tau' \le \sigma} [\sigma : \tau']\,\delta_{\tau\tau'}
         = [\sigma : \tau],
     \end{equation}
-    where $\delta_{\tau\tau'}$ is the Kronecker delta.
+    where the second-to-last equality again follows from
+    \Cref{lem:dual_whitney}.
 \end{proof}
 
-\begin{lemma}[Tangential trace of interior Whitney forms]
+\begin{lemma}[Tangential trace of Whitney forms]
     \label{lem:tr_whitney}
     Let $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$ be the Whitney $k$-form
-    basis function of a $k$-simplex $\sigma$ of $K$. If
-    $\sigma \notin \partial K$, then $\trt\lambda_\sigma = 0$ on $|\partial K|$.
+    basis function of a $k$-simplex $\sigma$ of $K$. Then
+    $\trt\lambda_\sigma = 0$ on $|\partial K|$ if and only if
+    $\sigma \notin \partial K$.
 \end{lemma}
-
 \begin{proof}
-    Let $\{v_0, \ldots, v_k\}$ be the vertices of $\sigma$, and let $b_i$ denote
-    the piecewise-linear barycentric (hat) function associated with vertex
-    $v_i$. The Whitney $k$-form is
-    \begin{equation}
-        \lambda_\sigma = k! \sum_{i=0}^{k} (-1)^i b_i\, db_0
-                         \wedge \cdots
-                         \wedge \widehat{db_i}
-                         \wedge \cdots
-                         \wedge db_k,
-    \end{equation}
-    where the hat indicates an omitted factor. Consider any boundary
-    $(n - 1)$-simplex (facet) $F \subset \partial K$. Not all vertices of
-    $\sigma$ can belong to $F$, for otherwise $\sigma$ would be a face of $F$
-    and hence $\sigma \in \partial K$, a contradiction. Choose a vertex $v_j$ of
-    $\sigma$ not lying in $F$. Because $b_j$ is affine on each simplex and
-    vanishes at every vertex of $F$, we have $b_j|_F \equiv 0$, and consequently
-    its tangential exterior derivative along $F$ also vanishes:
+    Consider the Whitney $k$-form $\lambda_\sigma$ defined by
+    \eqref{eq:whitney_k_basis} and a boundary $(n - 1)$-simplex
+    $F \in \partial K$. Suppose that $\sigma \notin \partial K$; not all
+    vertices of $\sigma$ can belong to $F$, for otherwise $\sigma$ would be a
+    face of $F$ and hence $\sigma \in \partial K$, a contradiction. Choose a
+    vertex $v_j$ of $\sigma$ not lying in $F$. Because $b_j$ is affine on each
+    simplex and vanishes at every vertex of $F$, we have $b_j|_F = 0$, and
+    consequently its tangential exterior derivative along $F$ also vanishes:
     $\trt_F(db_j) = d(b_j|_F) = 0$. Since the pullback $\trt_F$ commutes with
     the wedge product and every term in $\lambda_\sigma$ contains either $b_j$
     or $db_j$, it follows that $\trt_F\lambda_\sigma = 0$ on every boundary
-    facet $F \subset \partial K$, i.e., $\trt\lambda_\sigma = 0$ on
+    $(n - 1)$-simplex $F \in \partial K$, i.e., $\trt\lambda_\sigma = 0$ on
     $|\partial K|$.
-\end{proof}
 
-By the same reasoning, the pullback of the Whitney basis on $K$ to any boundary
-subcomplex $\Gamma \subseteq \partial K$ is precisely the unisolvent Whitney
-basis on $\Gamma$; hence for
-$u_h = \sum_\sigma \phi_\sigma\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$,
-\begin{equation}
-    \trt u_h =                   0 \text{ pointwise on } |\Gamma| \qquad
-             \Longleftrightarrow \qquad \phi_\sigma
-             =                   0 \text{ for every } k\text{-simplex } \sigma
-             \in                 \Gamma. \label{eq:whitney_trace_equivalence}
-\end{equation}
-Thus pinning boundary DOFs as in \eqref{eq:discrete_tangential_trace} enforces
-the continuum tangential trace constraint $\trt u_h = 0$ on $|\Gamma|$ exactly.
-(For higher-order FEEC spaces $\mathcal{P}_r^-\Lambda^k(K)$ with $r \ge 2$ or
-$\mathcal{P}_r\Lambda^k(K)$, one constrains all boundary degrees of freedom
-associated with simplices in $\Gamma$---edge, face, and cell moments on
-$\Gamma$---and every matrix identity in this note carries over unchanged.)
+    Conversely, suppose $\sigma \in \partial K$. Since every simplex of
+    $\partial K$ is a face of some boundary $(n - 1)$-simplex
+    $F \in \partial K$, we may choose $F \in \partial K$ with $\sigma \le F$.
+    Because each barycentric function $b_i$ is affine on $F$,
+    $\trt_F\lambda_\sigma$ is polynomial (hence continuous) on $F$. If
+    $\trt_F\lambda_\sigma = 0$ on the interior of $F$, then by continuity it
+    vanishes at every $x \in F$ on all vectors in $T_x(F)$
+    (\Cref{def:cont_traces}). Since $\sigma \le F$ and thus
+    $T_x(\sigma) \subseteq T_x(F)$ for all $x \in \sigma$, $\lambda_\sigma$
+    vanishes identically when restricted to $\sigma$ and to vectors in
+    $T_x(\sigma)$ (or pointwise at the vertex $\sigma = \{v\}$ when $k = 0$).
+    Integrating over $\sigma$ yields $\int_\sigma \lambda_\sigma = 0$ (or
+    $\lambda_\sigma(v) = 0$ for $k = 0$), contradicting the dual-basis property
+    $\int_\sigma \lambda_\sigma = 1$ (or $\lambda_\sigma(v) = 1$) of
+    \Cref{lem:dual_whitney}.
+\end{proof}
 
 \begin{theorem}[Green's identity for differential forms]
     \label{thm:green_identity}
@@ -1176,139 +1339,187 @@ $\Gamma$---and every matrix identity in this note carries over unchanged.)
         = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}. \label{eq:green_identity}
     \end{equation}
 \end{theorem}
+\begin{proof}
+    The first equality follows by applying \eqref{eq:stokes_domain} to the
+    product rule
+    $d(\alpha \wedge \star\beta) = d\alpha \wedge \star\beta + (-1)^{k-1}\alpha \wedge d(\star\beta)$
+    and the identity $\star(\delta\beta) = (-1)^k d(\star\beta)$. The second
+    follows directly from \eqref{eq:cont_normal_trace} since
+    $\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}$.
 
-The first equality in \eqref{eq:green_identity} follows by applying Stokes'
-theorem to
-$d(\alpha \wedge \star\beta) = d\alpha \wedge \star\beta - \alpha \wedge \star(\delta\beta)$
-(using $\star(\delta\beta) = (-1)^k d(\star\beta)$), and the second follows
-directly from \eqref{eq:cont_normal_trace} since
-$\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}$.
+\end{proof}
 
-\begin{proposition}[FEEC Galerkin equations and natural boundary conditions]
+\begin{proposition}[FEEC weak identities and normal boundary conditions]
     \label{prop:feec_natural_bc}
     Let $u \in \Omega^k(|K|)$ be a smooth $k$-form solving
-    $dv + \delta(du) = \omega$ with $v = \delta u \in \Omega^{k-1}(|K|)$ and
-    source $\omega \in \Omega^k(|K|)$.
-    \begin{enumerate}
-        \item Testing against the lowest-order Whitney basis functions
-              $\lambda_\tau \in \mathcal{P}_1^-\Lambda^{k-1}(K)$ (when
-              $k \ge 1$) and $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$
-              gives the exact weak identities
-              \begin{align}
-                  -\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)}                                                          & = \symbf{1}_{\tau \in \partial K}\,\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}, \label{eq:feec_row1_weak}       \\
-                  \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} & = \symbf{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}. \label{eq:feec_row2_weak}
-              \end{align}
-        \item Evaluating the left-hand sides of
-              \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} on Whitney
-              approximations
-              $u_h = \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'} \in \mathcal{P}_1^-\Lambda^k(K)$
-              and
-              $v_h = \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'} \in \mathcal{P}_1^-\Lambda^{k-1}(K)$
-              with consistent load
-              $f_\sigma := \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$
-              yields identically the two block rows of the AFW system
-              \eqref{eq:afw_mixed}:
-              \begin{align}
-                  -\langle \lambda_\tau, v_h \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u_h \rangle_{L^2(|K|)}                 & = -[M_{k-1}\psi]_\tau + [d_{k-1}^T M_k \phi]_\tau, \label{eq:feec_row1_alg}                       \\
-                  \langle \lambda_\sigma, dv_h \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du_h \rangle_{L^2(|K|)} - f_\sigma & = [M_k d_{k-1}\psi]_\sigma + [d_k^T M_{k+1} d_k \phi]_\sigma - f_\sigma. \label{eq:feec_row2_alg}
-              \end{align}
-    \end{enumerate}
+    \eqref{eq:strong_hodge_system} with $v = \delta u \in \Omega^{k-1}(|K|)$ and
+    source $\omega \in \Omega^k(|K|)$. Then for every $(k - 1)$-simplex $\tau$
+    of $K$ (when $k \ge 1$) and every $k$-simplex $\sigma$ of $K$, testing
+    against the lowest-order Whitney basis functions
+    $\lambda_\tau \in \mathcal{P}_1^-\Lambda^{k-1}(K)$ and
+    $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$ gives
+    \begin{align}
+        -\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)}                                                          & = \mathbb{1}_{\tau \in \partial K}\,\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}, \label{eq:feec_row1_weak}       \\
+        \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} & = \mathbb{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}. \label{eq:feec_row2_weak}
+    \end{align}
 \end{proposition}
 
 \begin{proof}
-    For part~(1), applying \Cref{thm:green_identity} with
-    $\alpha = \lambda_\tau$ and $\beta = u$ (so $\delta\beta = v$) gives
+    Applying \Cref{thm:green_identity} with $\alpha = \lambda_\tau$ and
+    $\beta = u$ (so $\delta\beta = v$) gives
     $-\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)} = \langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$;
     by \Cref{lem:tr_whitney}, the boundary pairing vanishes whenever
     $\tau \notin \partial K$, proving \eqref{eq:feec_row1_weak}. Likewise,
-    testing $dv + \delta(du) = \omega$ against $\lambda_\sigma$ gives
-    $\langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle \lambda_\sigma, \delta(du) \rangle_{L^2(|K|)} = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$,
-    and applying \Cref{thm:green_identity} to the
+    testing \eqref{eq:strong_hodge_system} against $\lambda_\sigma$ gives
+    $\langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle \lambda_\sigma, \delta(du) \rangle_{L^2(|K|)} = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$;
+    for $k < n$, applying \Cref{thm:green_identity} to the
     $\langle \lambda_\sigma, \delta(du) \rangle_{L^2(|K|)}$ term together with
-    \Cref{lem:tr_whitney} yields \eqref{eq:feec_row2_weak}.
-
-    For part~(2), \Cref{lem:d_whitney} and the Gram-matrix definition
-    \eqref{eq:whitney_gram_mass} give
-    \begin{align}
-        \langle d\lambda_\tau, u_h \rangle_{L^2(|K|)} & = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [\sigma'' : \tau]\,\langle \lambda_{\sigma''}, \lambda_{\sigma'} \rangle_{L^2(|K|)}\,\phi_{\sigma'} = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [d_{k-1}^T]_{\tau\sigma''}[M_k]_{\sigma''\sigma'}\phi_{\sigma'} = [d_{k-1}^T M_k \phi]_\tau, \\
-        \langle \lambda_\tau, v_h \rangle_{L^2(|K|)}  & = \sum_{\tau'} \langle \lambda_\tau, \lambda_{\tau'} \rangle_{L^2(|K|)}\,\psi_{\tau'} = [M_{k-1}\psi]_\tau,
-    \end{align}
-    establishing \eqref{eq:feec_row1_alg}. Substituting
-    $dv_h = \sum_{\sigma'} (d_{k-1}\psi)_{\sigma'}\lambda_{\sigma'}$ and
-    $du_h = \sum_\nu (d_k\phi)_\nu\lambda_\nu$ from \Cref{lem:d_whitney} into
-    $\langle \lambda_\sigma, dv_h \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du_h \rangle_{L^2(|K|)}$
-    in the same way yields
-    $[M_k d_{k-1}\psi]_\sigma + [d_k^T M_{k+1} d_k\phi]_\sigma$, establishing
-    \eqref{eq:feec_row2_alg}.
+    \Cref{lem:tr_whitney} yields \eqref{eq:feec_row2_weak}, while for $k = n$
+    both $du = 0$ and $\mathbb{1}_{\sigma \in \partial K} = 0$ hold identically.
 \end{proof}
 
-Because $\trt\lambda_\tau \neq 0$ and $\trt\lambda_\sigma \neq 0$ on
-$|\partial K|$ for boundary simplices $\tau, \sigma \in \partial K$,
-\Cref{prop:feec_natural_bc} shows that enforcing both rows of
-\eqref{eq:afw_mixed} with zero boundary load at free boundary simplices imposes
-$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)} = 0$ and
-$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$---weakly
-enforcing the exact same homogeneous \emph{absolute} boundary pair $\trn u = 0$
-and $\trn(du) = 0$ as in DEC.
-
-\subsection{Boundary subcomplexes and the relative cochain complex}
-\label{sec:bc_relative_complex}
-
-We now formalize mixed homogeneous boundary conditions purely algebraically on a
-simplicial mesh $K$ of top dimension $n$. The combinatorial boundary
-$\partial K$ of $K$ is the closure (under taking faces) of all
-$(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex.
-
-\begin{remark}[Topological boundary]
-    On a manifold-with-boundary mesh, every $(n - 1)$-simplex is incident to
-    either one or two $n$-simplices, so $\partial K$ coincides with the
-    intrinsic manifold boundary; note, however, that $\partial K$ depends purely
-    on mesh connectivity rather than on the ambient point-set topological
-    boundary when $K$ is immersed in $\mathbb{R}^d$, such as a triangle surface
-    or a self-intersecting mesh in $\mathbb{R}^3$.
-\end{remark}
-
-Choose a boundary subcomplex
+To see how \Cref{prop:feec_natural_bc} connects to the AFW mixed system
+\eqref{eq:afw_mixed}, let us approximate the smooth forms $u$ and $v$ by
+discrete Whitney forms
+$u \approx \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'} \in \mathcal{P}_1^-\Lambda^k(K)$
+and
+$v \approx \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'} \in \mathcal{P}_1^-\Lambda^{k-1}(K)$
+(with cochain coefficients $\phi = \mathcal{R}_k u \in C^k(K)$ and
+$\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ by \Cref{lem:dual_whitney}), and
+define the consistent volume load
+$f_\sigma = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$. By
+\eqref{eq:whitney_gram_mass} and \Cref{lem:d_whitney}, the two terms on the
+left-hand side of \eqref{eq:feec_row1_weak} can be approximated as
+\begin{align}
+    \langle \lambda_\tau, v \rangle_{L^2(|K|)}  & = \sum_{\tau'} \langle \lambda_\tau, \lambda_{\tau'} \rangle_{L^2(|K|)}\,\psi_{\tau'} = [M_{k-1}\psi]_\tau,                                  \\
+    \langle d\lambda_\tau, u \rangle_{L^2(|K|)} & = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [\sigma'' : \tau]\,\langle \lambda_{\sigma''}, \lambda_{\sigma'} \rangle_{L^2(|K|)}\,\phi_{\sigma'} \\
+                                                & = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [d_{k-1}^T]_{\tau\sigma''}[M_k]_{\sigma''\sigma'}\phi_{\sigma'}                                     \\
+                                                & = [d_{k-1}^T M_k \phi]_\tau.
+\end{align}
+In other words,
 \begin{equation}
-    \Gamma_T \subseteq \partial K,
+    -\langle \lambda_\tau, v \rangle_{L^2(|K|)} + \langle d\lambda_\tau, u \rangle_{L^2(|K|)}
+    = -[M_{k-1}\psi]_\tau + [d_{k-1}^T M_k \phi]_\tau. \label{eq:feec_row1_alg}
 \end{equation}
-meaning that every face of a simplex in $\Gamma_T$ also belongs to $\Gamma_T$,
-on which homogeneous relative (tangential) boundary conditions will be pinned.
-Define the complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ to
-be the closure (under taking faces) of all boundary $(n - 1)$-simplices of
-$\partial K$ that do not belong to $\Gamma_T$. Any lower-dimensional interface
-simplex in $\Gamma_T \cap \Gamma_N$ belongs to $\Gamma_T$ and is constrained
-(preserving subcomplex closure of $\Gamma_T$), while every boundary simplex in
-$\Gamma_N \setminus \Gamma_T = \partial K \setminus \Gamma_T$ remains free and
-carries homogeneous absolute (normal) flux-balance conditions.
+Similarly, substituting
+$dv = \sum_{\sigma'} [d_{k-1}\psi]_{\sigma'}\lambda_{\sigma'}$ and
+$du = \sum_\nu [d_k\phi]_\nu\lambda_\nu$ from \Cref{lem:d_whitney} into the
+second row \eqref{eq:feec_row2_weak} gives
+\begin{equation}
+    \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - f_\sigma
+    = [M_k d_{k-1}\psi]_\sigma
+      + [d_k^T M_{k+1} d_k \phi]_\sigma
+      - f_\sigma. \label{eq:feec_row2_alg}
+\end{equation}
+Setting the right-hand side of \eqref{eq:feec_row1_alg} and
+\eqref{eq:feec_row2_alg} to zero thus reproduces the AFW mixed system
+\eqref{eq:afw_mixed}. By \Cref{lem:tr_whitney}, $\trt\lambda_\tau \neq 0$ and
+$\trt\lambda_\sigma \neq 0$ on $|\partial K|$ for boundary simplices
+$\tau, \sigma \in \partial K$. Therefore, in FEEC, enforcing both rows of
+\eqref{eq:afw_mixed} with zero boundary load at boundary simplices imposes the
+same homogeneous absolute boundary pair $\trn u = 0$ and $\trn(du) = 0$ as in
+DEC, but weakly via
+$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)} = 0$ and
+$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$,
+respectively, and up to Galerkin projection error into
+$\mathcal{P}_1^-\Lambda^\bullet(K)$.
 
-Combining the DEC and FEEC analysis of \Cref{sec:bc_continuum_discretization}
-with the partition $(\Gamma_T, \Gamma_N)$ yields a coupled pair of boundary
-conditions for the Hodge $k$-Laplacian $S_k^\Gamma$ (with primary $k$-cochain
-$\phi$ and auxiliary $(k - 1)$-cochain $\psi = \delta_k^\Gamma\phi$):
+\subsection{Summary of boundary conditions, terminology, and vector-calculus
+    proxies}
+\label{sec:bc_summary}
+
+Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
+the DEC and FEEC normal-trace derivations
+(\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
+of homogeneous boundary conditions for the Hodge $k$-Laplacian $S_k$ in AFW
+mixed form \eqref{eq:afw_mixed} (primary $k$-cochain $\phi \in C^k$ and
+auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi \in C^{k-1}$). Suppose the
+boundary $\partial K$ is split into a constrained subcomplex
+$\Gamma_T \subseteq \partial K$ and its free complement
+$\partial K \setminus \Gamma_T$ (formalized in \Cref{sec:bc_relative_complex}).
+Every boundary $k$-simplex and every boundary $(k - 1)$-simplex is either pinned
+on $\Gamma_T$ or carries an unmodified AFW flux-balance row on
+$\partial K \setminus \Gamma_T$, never both, as summarized in
+\Cref{tab:bc_2x2_summary}.
+
+\begin{table}[t]
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{lll}
+        \hline
+        Boundary simplices (AFW row)                      & Pinned on $\Gamma_T$ (relative / essential)                & Free on $\partial K \setminus \Gamma_T$ (absolute / natural) \\
+        \hline
+        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\phi_\sigma = 0 \iff \trt u = 0$ (implies $\trt(du) = 0$) & Row~2 active $\iff \trn(du) = 0$                             \\
+        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\psi_\tau = 0 \iff \trt(\delta u) = 0$                    & Row~1 active $\iff \trn u = 0$                               \\
+        \hline
+    \end{tabular}
+    \caption{Compact $2 \times 2$ summary of homogeneous boundary conditions for
+        the Hodge $k$-Laplacian in AFW mixed form \eqref{eq:afw_mixed} across
+        all dimensions $n$ and degrees $0 \le k \le n$. At the endpoint degrees,
+        one row is vacuous: Row~1 is absent at $k = 0$ (no $(-1)$-simplices),
+        and Row~2 is absent at $k = n$ (no $n$-simplices in $\partial K$).}
+    \label{tab:bc_2x2_summary}
+\end{table}
+
+\paragraph{Relating the four pairs of boundary-condition terminology.}
+
+Four distinct pairs of terms recur across the PDE, FEM, and Hodge-theory
+literatures; \Cref{tab:bc_2x2_summary} clarifies how they relate to one another:
 \begin{itemize}
-    \item on \textbf{boundary $k$-simplices} ($L_k^\up$ sector): simplices in
-          $\Gamma_T$ have $\phi_\sigma = 0$ pinned ($\trt u = 0$, which also
-          forces $\trt(du) = 0$), whereas free boundary $k$-simplices in
-          $\Gamma_N \setminus \Gamma_T$ keep the second AFW row active and
-          enforce $\trn(du) = 0$ naturally;
-    \item on \textbf{boundary $(k - 1)$-simplices} ($L_k^\down$ sector):
-          simplices in $\Gamma_T$ have $\psi_\tau = 0$ pinned
-          ($\trt(\delta u) = 0$), whereas free boundary $(k - 1)$-simplices in
-          $\Gamma_N \setminus \Gamma_T$ keep the first AFW row active and
-          enforce $\trn u = 0$ naturally.
+    \item \emph{Essential vs.\ natural} describes \emph{how a single condition
+          is enforced algebraically} (and variationally; see
+          \Cref{sec:bc_operators_energy}): an \emph{essential} condition is
+          imposed strongly by pinning boundary DOFs to zero in the trial space
+          and dropping their equations, whereas a \emph{natural} condition
+          arises weakly by leaving boundary DOFs free and keeping their
+          unmodified flux-balance rows active with zero external boundary load.
+    \item \emph{Tangential ($\trt$) vs.\ normal ($\trn$)} names \emph{which
+          continuum differential-form trace vanishes} (\Cref{def:cont_traces}):
+          for primal cochains in $C^\bullet(K)$, tangential traces are essential
+          (left column of \Cref{tab:bc_2x2_summary}) and normal traces are
+          natural (right column).
+    \item \emph{Relative vs.\ absolute} names the \emph{grade-coupled Hodge
+          pair} acting on a boundary patch: pinning both $\phi$ and
+          $\psi = \delta_k\phi$ on $\Gamma_T$ imposes the essential pair
+          $(\trt u = 0,\ \trt(\delta u) = 0)$ and yields the \emph{relative}
+          cohomology $H^k(K, \Gamma_T)$ (\Cref{sec:bc_topology}), whereas
+          leaving both free on $\partial K \setminus \Gamma_T$ imposes the
+          natural pair $(\trn u = 0,\ \trn(du) = 0)$. In the uniform extreme
+          $\Gamma_T = \varnothing$, the mesh complex is left untouched with
+          ordinary (\emph{absolute}) cohomology $H^k(K)$; notably,
+          $\Gamma_T = \varnothing$ does \emph{not} mean ``no boundary
+          condition'' on a bounded mesh, but rather homogeneous absolute
+          boundary conditions across all of $\partial K$.
+    \item \emph{Dirichlet vs.\ Neumann} is classical scalar-PDE terminology
+          ($u = 0$ vs.\ $\partial_n u = 0$). It aligns with relative/absolute at
+          $k = 0$, \emph{reverses} at top degree $k = n$, and becomes ambiguous
+          at intermediate degrees $0 < k < n$:
+          \begin{itemize}
+              \item at $k = 0$ (scalar $u$, Row~1 absent), relative (essential)
+                    is homogeneous Dirichlet ($u = 0$) and absolute (natural) is
+                    homogeneous Neumann ($\partial_n u = 0$);
+              \item at $k = n$ (top-degree density $u$, Row~2 absent), $\trn u$
+                    evaluates $u$ itself, so relative (essential, pinning
+                    $\psi = \delta_n\phi$) is homogeneous Neumann
+                    ($\partial_n u = 0$), while absolute (natural, leaving
+                    $\psi$ free) is homogeneous Dirichlet ($u = 0$);
+              \item at intermediate degrees $0 < k < n$, each patch couples a
+                    condition on the field with a condition on its exterior
+                    derivative or codifferential (e.g.\ electric vs.\ magnetic
+                    walls in 3D), so relative/absolute (or tangential/normal) is
+                    the unambiguous terminology.
+          \end{itemize}
 \end{itemize}
-Notice that every boundary $k$-simplex and every boundary $(k - 1)$-simplex is
-either pinned on $\Gamma_T$ or carries a natural balance equation on
-$\Gamma_N \setminus \Gamma_T$, never both. At the endpoint degrees $k = 0$ (no
-$(-1)$-simplices; $L_0^\down$ absent) and $k = n$ (no $n$-simplices in
-$\partial K$; $L_n^\up$ absent), one of the two rows is vacuous.
 
-\Cref{tab:discrete_bc_by_degree} spells out these discrete constraints alongside
-their continuum differential-form traces and scalar/vector-calculus proxy
-conditions (following the proxy conventions of \Cref{sec:codiff_laplacian}, with
-unit outward boundary normal $\symbf{n}$ and, in 2D, counterclockwise unit
-boundary tangent $\symbf{t}$).
+\paragraph{Specialization to 1D, 2D, and 3D vector-calculus proxies.}
+
+Substituting the scalar and vector-calculus proxy identifications of
+\Cref{sec:codiff_laplacian} into the $2 \times 2$ template of
+\Cref{tab:bc_2x2_summary} immediately produces the dimension-by-dimension
+dictionary in \Cref{tab:discrete_bc_by_degree} (with unit outward boundary
+normal $\symbf{n}$ and, in 2D, counterclockwise unit boundary tangent
+$\symbf{t}$).
 
 \begin{table}[t]
     \centering
@@ -1316,12 +1527,7 @@ boundary tangent $\symbf{t}$).
     \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{llll}
         \hline
-        Degree \& proxy      & $\partial K$ simplices    & On $\Gamma_T$ (tangential / essential)                                       & On $\Gamma_N \setminus \Gamma_T$ (normal / natural)             \\
-        \hline
-        \multicolumn{4}{l}{\textbf{General $n$-dimensional mesh ($0 \le k \le n$, primary $\phi \in C^k$, auxiliary $\psi = \delta_k\phi \in C^{k-1}$)}}                                                  \\
-        \hline
-        degree $k$           & $k$-simplices             & $\phi_\sigma = 0$ ($\trt u = 0 \Rightarrow \trt(du) = 0$)                    & $\phi_\sigma$ free: $\phi$-eq.\ ($\trn(du) = 0$)                \\
-        (form $u$)           & $(k - 1)$-simplices       & $\psi_\tau = 0$ ($\trt(\delta u) = 0$)                                       & $\psi_\tau$ free: $\psi$-eq.\ ($\trn u = 0$)                    \\
+        Degree \& proxy      & $\partial K$ simplices    & On $\Gamma_T$ (relative / essential)                                         & On $\partial K \setminus \Gamma_T$ (absolute / natural)         \\
         \hline
         \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                           \\
         \hline
@@ -1357,13 +1563,10 @@ boundary tangent $\symbf{t}$).
         (density $u$)        & $2$: triangles            & $\psi_f = 0$ ($\grad u \cdot \symbf{n} = 0$)                                 & $\psi_f$ free ($u = 0$)                                         \\
         \hline
     \end{tabular}
-    \caption{Homogeneous boundary conditions for the Hodge $k$-Laplacian
-        $S_k^\Gamma$ (with primary $k$-cochain $\phi$ and auxiliary
-        $(k - 1)$-cochain $\psi = \delta_k^\Gamma\phi$) across mesh dimensions
-        $n$ and cochain degrees $k$, showing which boundary simplices are pinned
-        on $\Gamma_T$ versus left free on $\Gamma_N \setminus \Gamma_T$,
-        together with the corresponding continuum form traces and
-        scalar/vector-calculus proxy conditions.}
+    \caption{Specialization of \Cref{tab:bc_2x2_summary} to scalar and
+        vector-calculus proxy boundary conditions across 1D, 2D, and 3D meshes
+        for the Hodge $k$-Laplacian $S_k^\Gamma$ (with primary $k$-cochain
+        $\phi$ and auxiliary $(k - 1)$-cochain $\psi = \delta_k^\Gamma\phi$).}
     \label{tab:discrete_bc_by_degree}
 \end{table}
 
@@ -1372,41 +1575,62 @@ boundary tangent $\symbf{t}$).
     Three structural patterns in \Cref{tab:discrete_bc_by_degree} are worth
     highlighting (expanding on \Cref{rem:cont_trace_vs_proxy}):
     \begin{enumerate}
-        \item \emph{Top-degree densities ($k = 0$ vs.\ $k = n$):} At $k = 0$,
-              $\Gamma_T$ carries essential Dirichlet ($u = 0$) and $\Gamma_N$
-              carries natural Neumann ($\partial_n u = 0$). At top degree
-              $k = n$, $\phi$ itself has no boundary simplices in $\partial K$;
-              instead, pinning $\psi = \delta_n\phi$ on boundary
-              $(n - 1)$-simplices of $\Gamma_T$ imposes homogeneous
-              \emph{Neumann} ($\partial_n u = 0$) essentially on $\Gamma_T$,
-              whereas free boundary $(n - 1)$-simplices on
-              $\Gamma_N \setminus \Gamma_T$ impose homogeneous \emph{Dirichlet}
-              ($u = 0$) naturally on $\Gamma_N$ (compare the resulting
-              $2 \times 2$ Neumann and Dirichlet matrices at $n = 1, k = 1$ in
-              \Cref{ex:two_edge_strip}).
         \item \emph{Duality across degrees:} Across every dimension $n$,
               exchanging $k \leftrightarrow n - k$ swaps the proxy boundary
-              conditions between $\Gamma_T$ and $\Gamma_N$ (for example, 3D
-              electric wall at $k = 1$ vs.\ magnetic wall at $k = 2$, and
-              Dirichlet vs.\ Neumann at $k = 0$ vs.\ $k = n$), mirroring
+              conditions between $\Gamma_T$ and $\partial K \setminus \Gamma_T$
+              (for example, 3D electric wall at $k = 1$ vs.\ magnetic wall at
+              $k = 2$, and Dirichlet vs.\ Neumann at $k = 0$ vs.\ $k = n$;
+              compare the resulting $2 \times 2$ Neumann and Dirichlet matrices
+              at $n = 1, k = 1$ in \Cref{ex:two_edge_strip}), mirroring
               Poincar\'e--Lefschetz duality
               $b_k(K, \Gamma_T) = b_{n-k}(K, \Gamma_N)$
               (\Cref{prop:lefschetz_duality}).
-        \item \emph{2D conventions and standalone sub-Laplacians:} The 2D
-              $k = 1$ row follows the $1$-form circulation proxy of
-              \Cref{sec:codiff_laplacian} ($d_1 \leftrightarrow \rot$,
-              $\delta_1 \leftrightarrow -\dive$); rotating
-              $\tilde{\symbf{u}} = \symbf{u}^\perp$ gives the 2D Raviart--Thomas
-              edge-flux proxy, exchanging
+        \item \emph{2D edge-flux convention:} The 2D $k = 1$ row follows the
+              $1$-form circulation proxy of \Cref{sec:codiff_laplacian}
+              ($d_1 \leftrightarrow \rot$, $\delta_1 \leftrightarrow -\dive$);
+              rotating $\tilde{\symbf{u}} = \symbf{u}^\perp$ gives the 2D
+              Raviart--Thomas edge-flux proxy, exchanging
               $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
-              and $\dive \leftrightarrow \rot$. Finally, if one solves the
-              standalone up-Laplacian $(S_k^\Gamma)^\up \phi = f$ without
-              $(S_k^\Gamma)^\down$, $C^{k-1}$ does not appear so only the
-              $k$-simplex row acts, whereas adding $\tau(S_k^\Gamma)^\down$ for
-              gauge completion (\Cref{sec:gauge_completion}) brings in the
-              $(k - 1)$-simplex row as the Coulomb-gauge boundary condition.
+              and $\dive \leftrightarrow \rot$.
+        \item \emph{Standalone sub-Laplacians:} If one solves the standalone
+              up-Laplacian $(S_k^\Gamma)^\up \phi = f$ without
+              $(S_k^\Gamma)^\down$, $C^{k-1}$ does not appear so only Row~2
+              ($k$-simplices) acts, whereas adding $\tau(S_k^\Gamma)^\down$ for
+              gauge completion (\Cref{sec:gauge_completion}) brings in Row~1
+              ($(k - 1)$-simplices) as the Coulomb-gauge boundary condition.
     \end{enumerate}
 \end{remark}
+
+\subsection{Boundary subcomplexes and the relative cochain complex}
+\label{sec:bc_relative_complex}
+
+We now formalize mixed homogeneous boundary conditions purely algebraically on a
+simplicial mesh $K$ of top dimension $n$. The combinatorial boundary
+$\partial K$ of $K$ is the closure (under taking faces) of all
+$(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex.
+
+\begin{remark}[Topological boundary]
+    On a manifold-with-boundary mesh, every $(n - 1)$-simplex is incident to
+    either one or two $n$-simplices, so $\partial K$ coincides with the
+    intrinsic manifold boundary; note, however, that $\partial K$ depends purely
+    on mesh connectivity rather than on the ambient point-set topological
+    boundary when $K$ is immersed in $\mathbb{R}^d$, such as a triangle surface
+    or a self-intersecting mesh in $\mathbb{R}^3$.
+\end{remark}
+
+Choose a boundary subcomplex
+\begin{equation}
+    \Gamma_T \subseteq \partial K,
+\end{equation}
+meaning that every face of a simplex in $\Gamma_T$ also belongs to $\Gamma_T$,
+on which homogeneous relative (tangential) boundary conditions will be pinned.
+Define the complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ to
+be the closure (under taking faces) of all boundary $(n - 1)$-simplices of
+$\partial K$ that do not belong to $\Gamma_T$. Any lower-dimensional interface
+simplex in $\Gamma_T \cap \Gamma_N$ belongs to $\Gamma_T$ and is constrained
+(preserving subcomplex closure of $\Gamma_T$), while every boundary simplex in
+$\Gamma_N \setminus \Gamma_T = \partial K \setminus \Gamma_T$ remains free and
+carries homogeneous absolute (normal) flux-balance conditions.
 
 For each degree $k$, partition the $k$-simplices of $K$ into \emph{constrained}
 simplices (on $\Gamma_T$) and \emph{free} simplices (outside $\Gamma_T$):
@@ -1706,24 +1930,12 @@ subtract linear boundary-work terms from $\mathcal{L}_\Gamma$ on free $\Gamma_N$
 simplices, shifting the right-hand side of \eqref{eq:bc_mixed_euler_lagrange}
 (\Cref{sec:bc_inhomogeneous}).
 
-In Hodge theory, the coupled pair of essential conditions on
-$(\phi, \delta\phi)$ along $\Gamma_T$ is called \emph{relative} boundary
-conditions (because it yields relative cohomology $H^k(K, \Gamma_T)$ below),
-whereas the coupled pair of natural conditions along $\Gamma_N$ is called
-\emph{absolute} boundary conditions. Thus \emph{essential/natural} describes how
-an individual condition is enforced algebraically, while
-\emph{relative/absolute} names the grade-coupled Hodge pair at degree $k$. Two
-uniform extremes bracket all choices of $\Gamma_T$:
+As summarized in \Cref{sec:bc_summary}, two uniform extremes bracket all choices
+of $\Gamma_T$:
 \begin{align}
     \Gamma_T = \partial K  & \quad\text{(\emph{fully relative} boundary conditions: essential pair on all of $\partial K$)}, \\
     \Gamma_T = \varnothing & \quad\text{(\emph{fully absolute} boundary conditions: natural pair on all of $\partial K$)}.
 \end{align}
-In particular, leaving the full mesh complex untouched
-($\Gamma_T = \varnothing$) does not mean ``solving with no boundary condition''
-on a bounded mesh: it enforces homogeneous absolute boundary conditions across
-all of $\partial K$. At $k = 0$, where $\psi$ is absent, fully relative and
-fully absolute conditions are simply scalar homogeneous Dirichlet and
-homogeneous Neumann conditions.
 
 \subsection{Restrict the complex before forming the codifferential or Laplacian}
 \label{sec:bc_restriction_warning}
@@ -2544,8 +2756,9 @@ $n_{d\phi} \in \mathbb{R}^{N_k}$ acting via
 \end{equation}
 Only the free entries $R_{k-1}^T n_\phi$ and $R_k^T n_{d\phi}$ enter the reduced
 equations, though assembling $n_\phi$ and $n_{d\phi}$ in full-mesh indexing
-facet by facet is usually most convenient (see \Cref{rem:inhom_continuum_loads}
-for their continuum boundary-integral expressions).
+simplex by simplex along $\Gamma_N$ is usually most convenient (see
+\Cref{rem:inhom_continuum_loads} for their continuum boundary-integral
+expressions).
 
 Let $f \in \mathbb{R}^{N_k}$ be the assembled full-mesh volume load, let
 $H_\Gamma \in \mathbb{R}^{N_k^\Gamma \times b_k^\Gamma}$ be an
@@ -2807,7 +3020,7 @@ At the uniform extremes, $\Gamma_T = \partial K$ has only essential lifts
 ($\phi_g, \psi_g$) and no natural boundary loads, while $\Gamma_T = \varnothing$
 has no constrained DOFs or lifts and all boundary data enter through $n_\phi$
 and $n_{d\phi}$ (recovering the classical scalar Neumann solvability condition
-$\symbf{1}^T(f + n_{d\phi}) = 0$ at $k = 0$).
+$\mathbb{1}^T(f + n_{d\phi}) = 0$ at $k = 0$).
 
 % ==============================================================================
 \section{Spectral problems and reverse-mode differentiation}
@@ -3013,7 +3226,7 @@ $\frac{1}{2}(G + G^T)$ so the returned gradient lies in the symmetric subspace.
     \[
         \sum_m \overline{v}_m^T \frac{\partial v_m}{\partial A_{ij}}
         = \sum_{m,n} v_{n,i} F_{nm} P_{nm} v_{m,j}
-        = \bigl[ V(F \odot P)V^T \bigr]_{ij},
+        = \left[ V(F \odot P)V^T \right]_{ij},
     \]
     and symmetrizing
     $\frac{1}{2}(F \odot P + (F \odot P)^T) = \frac{1}{2} F \odot (P - P^T)$
@@ -3441,10 +3654,10 @@ $|\partial K_h|$.
 For any mesh $K$, boundary selection, and target degree $k$:
 \begin{enumerate}
     \item \textbf{Close $\Gamma_T$ under faces:} Take all faces of the selected
-          boundary facets so $\Gamma_T \subseteq \partial K$ is a valid
-          simplicial subcomplex, and partition simplices into $B_j(\Gamma_T)$
-          and $I_j(\Gamma_T)$ across all degrees $j$ (checking membership of
-          each simplex itself, not merely its vertices;
+          boundary $(n - 1)$-simplices so $\Gamma_T \subseteq \partial K$ is a
+          valid simplicial subcomplex, and partition simplices into
+          $B_j(\Gamma_T)$ and $I_j(\Gamma_T)$ across all degrees $j$ (checking
+          membership of each simplex itself, not merely its vertices;
           \Cref{rem:interior_chords}).
     \item \textbf{Restrict the complex first:} Form
           $d_j^\Gamma = R_{j+1}^T d_j R_j$ and $M_j^\Gamma = R_j^T M_j R_j$;
