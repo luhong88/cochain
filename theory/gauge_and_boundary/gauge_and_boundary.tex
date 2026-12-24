@@ -315,7 +315,8 @@ When the cochain complex $(C^\bullet, d, M)$ is immersed in $\mathbb R^2$ or
 $\mathbb R^3$, the standard music isomorphism allows us to identify the cochains
 with scalar/vector proxy fields and the coboundary/codifferential operators with
 the corresponding vector calculus operators:
-\begin{center}
+\begin{table}[h]
+    \centering
     \begin{tabular}{cc|cc}
         \hline
          \multicolumn{2}{c|}{Three dimensions}   &                             \multicolumn{2}{c}{Two dimensions}                             \\
@@ -326,7 +327,9 @@ the corresponding vector calculus operators:
         $d_2,\ \delta_3$ &  $\dive,\  - \grad$   &       ---        &                                   ---                                   \\
         \hline
     \end{tabular}
-\end{center}
+    \caption{Relation between cochain operators and their vector-calculus
+        proxies in $\mathbb R^2$ and $\mathbb R^3$.}
+\end{table}
 Here $\rot\symbf{u} = \partial_x u_y - \partial_y u_x$ and
 $\curl_{\mathrm{2D}}\psi = (\partial_y\psi, -\partial_x\psi)^T$. This
 correspondence makes clear some terminologies used when discussing Hodge
@@ -809,17 +812,17 @@ $\psi$.
 \label{sec:bc_continuum_discretization}
 % ==============================================================================
 
-% TODO: does dim K need to match the ambient space dim? 
-% TODO: do we need to clarify whether \partial K here is combinatorial or point set topology?
-To motivate the treatment of boundary conditions on a simplicial mesh $K$, it is
-helpful to start in the continuum setting with the geometric realization $|K|$,
-the underlying $n$-dimensional polyhedral domain (immersed in $\mathbb{R}^d$ for
-some $d \ge n$), and see how boundary condition specifications on $|\partial K|$
-translate into procedures for enforcing the analogous boundary conditions on
-$\partial K$. Throughout this section, we consider purely relative (tangential)
-and purely absolute (normal) homogeneous boundary conditions applied to
-$|\partial K|$; the generalization to mixed boundary conditions is developed
-algebraically in \Cref{sec:bc}.
+For a simplicial mesh $K$ with a boundary $\partial K$, the solutions to
+\eqref{eq:primal_systems} or \eqref{eq:afw_mixed} are not fully determined until
+a boundary condition is specified. To motivate the treatment of boundary
+conditions on $K$, it is helpful to start in the continuum setting with the
+geometric realization $|K|$, the underlying $n$-dimensional polyhedral domain
+(immersed in $\mathbb{R}^d$ for some $d \ge n$), and see how boundary condition
+specifications on $|\partial K|$ translate into procedures for enforcing the
+analogous boundary conditions on $\partial K$. Throughout this section, we
+consider purely relative (tangential) and purely absolute (normal) homogeneous
+boundary conditions applied to $|\partial K|$; the generalization to mixed
+boundary conditions is developed algebraically in \Cref{sec:bc}.
 
 A discussion of the continuum theory requires a different set of mathematical
 objects. Instead of a sequence of cochain groups $C^k(K)$ connected by the
@@ -1050,9 +1053,8 @@ $(C^\bullet(K,\partial K), d^{\partial K}, \star^{\partial K})$ first, so that
 the Hodge Laplacians derived from the restricted cochain complex automatically
 satisfy the homogeneous tangential boundary condition for all $k$. Because this
 boundary restriction induces relative cohomology on the restricted cochain
-complex (generalized to arbitrary boundary subcomplexes in
-\cref{sec:bc_relative_complex}), tangential boundary conditions are also known
-as relative boundary conditions.
+complex, tangential boundary conditions are also known as relative boundary
+conditions.
 
 Because the tangential trace is built on the inclusion map, it is purely
 topological and independent of the mass matrices; this is to be contrasted with
@@ -1413,7 +1415,7 @@ boundary conditions via Green's identity.
     Conversely, suppose $\sigma \in \partial K$. Since every simplex of
     $\partial K$ is a face of some boundary $(n - 1)$-simplex
     $F \in \partial K$, we may choose $F \in \partial K$ with $\sigma \le F$.
-    Because each barycentric function $b_i$ is affine on $F$,
+    Because each barycentric coordinate function $b_i$ is affine on $F$,
     $\trt_F\lambda_\sigma$ is polynomial (hence continuous) on $F$. If
     $\trt_F\lambda_\sigma = 0$ on the interior of $F$, then by continuity it
     vanishes at every $x \in F$ on all vectors in $T_x(F)$
@@ -1577,103 +1579,63 @@ Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
 the DEC and FEEC normal-trace derivations
 (\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
 of purely relative and purely absolute homogeneous boundary conditions for the
-Hodge $k$-Laplacian $S_k$ in AFW mixed form \eqref{eq:afw_mixed} (primary
-$k$-cochain $\phi \in C^k$ and auxiliary $(k - 1)$-cochain
-$\psi = \delta_k\phi \in C^{k-1}$). Under purely relative conditions, boundary
-$k$- and $(k - 1)$-simplices on $\partial K$ are pinned to zero; under purely
-absolute conditions, they remain free and carry their unmodified AFW
-flux-balance rows, as summarized in \Cref{tab:bc_2x2_summary}. (In
-\Cref{sec:bc}, we combine these two prescriptions on complementary parts of
-$\partial K$ to formulate mixed boundary conditions.)
+Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely relative
+conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are pinned to
+zero; under purely absolute conditions, they remain free and carry their
+unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
 
 \begin{table}[h]
     \centering
     \small
     \renewcommand{\arraystretch}{1.22}
-    \begin{tabular}{lll}
+    \begin{tabular}{l|rl|rl}
         \hline
-        Boundary simplices (AFW row)                      & Pinned on $\partial K$ (relative/essential) & Free on $\partial K$ (absolute/natural)         \\
+                                    &          \multicolumn{2}{c|}{Relative (essential)}          &                 \multicolumn{2}{c}{Absolute (natural)}                  \\
+        Form                        &            Continuum & Discrete                             &            Continuum & Discrete                                         \\
         \hline
-        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\trt u = 0 \Longrightarrow \trt(du) = 0$   & $\trn(du) = 0$                                  \\
-        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\trt(\delta u) = 0$                        & $\trn u = 0 \Longrightarrow \trn(\delta u) = 0$ \\
+        $du \in \Omega^{k+1}$       &       $\trt(du) = 0$ & implied by $\phi_\sigma = 0$         &       $\trn(du) = 0$ & $\phi_\sigma$ free ($\sigma \in C^k$, AFW row 2) \\
+        $\phantom{d}u \in \Omega^k$ &         $\trt u = 0$ & $\phi_\sigma = 0$ ($\sigma \in C^k$) &         $\trn u = 0$ & $\psi_\tau$ free ($\tau \in C^{k-1}$, AFW row 1) \\
+        $\delta u \in \Omega^{k-1}$ & $\trt(\delta u) = 0$ & $\psi_\tau = 0$ ($\tau \in C^{k-1}$) & $\trn(\delta u) = 0$ & implied by $\psi_\tau$ free                      \\
         \hline
     \end{tabular}
     \caption{Summary of purely relative and purely absolute homogeneous boundary
-        conditions for the Hodge $k$-Laplacian in AFW mixed form. At the
-        endpoint degrees, one row is vacuous: Row 1 is absent at $k = 0$ (no
-        $(-1)$-simplices), and Row 2 is absent at $k = n$ (no $n$-simplices in
-        $\partial K$).}
-    \label{tab:bc_2x2_summary}
+        conditions across the three coupled degrees of the Hodge $k$-Laplacian.}
+    \label{tab:bc_3x2_summary}
 \end{table}
 
-\paragraph{Relating the four pairs of boundary-condition terminology.}
+Notice the degree shift between the two columns of \Cref{tab:bc_3x2_summary}:
+because $\trt$ preserves form degree, pinning a $k$-simplex DOF constrains the
+$k$-form directly, whereas $\trn$ lowers form degree by one, so leaving a
+$k$-simplex DOF free constrains the $(k + 1)$-form via its AFW flux-balance row.
+In particular, the two conditions on $u$ itself live on different boundary
+simplex degrees: $\trt u = 0$ is enforced on boundary $k$-simplices
+($\phi_\sigma = 0$), while $\trn u = 0$ is enforced on boundary
+$(k - 1)$-simplices ($\psi_\tau$ free).
 
-Four distinct pairs of terms recur across the PDE, FEM, and Hodge-theory
-literatures; \Cref{tab:bc_2x2_summary} clarifies how they relate to one another:
-\begin{itemize}
-    \item \emph{Essential vs.\ natural} describes \emph{how a single condition
-          is enforced algebraically} (and variationally; see
-          \Cref{rem:bc_variational}): an \emph{essential} condition is imposed
-          strongly by pinning boundary DOFs to zero in the trial space and
-          dropping their equations, whereas a \emph{natural} condition arises
-          weakly by leaving boundary DOFs free and keeping their unmodified
-          flux-balance rows active with zero external boundary load.
-    \item \emph{Tangential ($\trt$) vs.\ normal ($\trn$)} names \emph{which
-          continuum differential-form trace vanishes} (\Cref{def:cont_traces}):
-          for primal cochains in $C^\bullet(K)$, tangential traces are essential
-          (left column of \Cref{tab:bc_2x2_summary}) and normal traces are
-          natural (right column).
-    \item \emph{Relative vs.\ absolute} names the \emph{grade-coupled Hodge
-          pair} acting on $\partial K$: pinning both $\phi$ and
-          $\psi = \delta_k\phi$ on $\partial K$ imposes the essential pair
-          $(\trt u = 0,\ \trt(\delta u) = 0)$ and yields the \emph{relative}
-          cohomology $H^k(K, \partial K)$ (\Cref{sec:bc_topology}), whereas
-          leaving both free on $\partial K$ imposes the natural pair
-          $(\trn u = 0,\ \trn(du) = 0)$ and leaves the mesh complex untouched
-          with ordinary (\emph{absolute}) cohomology $H^k(K)$. Notably, leaving
-          all boundary DOFs free does \emph{not} mean ``no boundary condition''
-          on a bounded mesh, but rather homogeneous absolute boundary conditions
-          across all of $\partial K$. (Mixed boundary conditions imposing
-          relative conditions on a subcomplex $\Gamma_T \subseteq \partial K$
-          and absolute conditions on its complement are formalized in
-          \Cref{sec:bc}.)
-    \item \emph{Dirichlet vs.\ Neumann} is classical scalar-PDE terminology
-          ($u = 0$ vs.\ $\partial_n u = 0$). It aligns with relative/absolute at
-          $k = 0$, \emph{reverses} at top degree $k = n$, and becomes ambiguous
-          at intermediate degrees $0 < k < n$:
-          \begin{itemize}
-              \item at $k = 0$ (scalar $u$, Row~1 absent), relative (essential)
-                    is homogeneous Dirichlet ($u = 0$) and absolute (natural) is
-                    homogeneous Neumann ($\partial_n u = 0$);
-              \item at $k = n$ (top-degree density $u$, Row~2 absent), $\trn u$
-                    evaluates $u$ itself, so relative (essential, pinning
-                    $\psi = \delta_n\phi$) is homogeneous Neumann
-                    ($\partial_n u = 0$), while absolute (natural, leaving
-                    $\psi$ free) is homogeneous Dirichlet ($u = 0$);
-              \item at intermediate degrees $0 < k < n$, each boundary condition
-                    couples a condition on the field with a condition on its
-                    exterior derivative or codifferential (e.g.\ electric vs.\
-                    magnetic walls in 3D), so relative/absolute (or
-                    tangential/normal) is the unambiguous terminology.
-          \end{itemize}
-\end{itemize}
+At the endpoint degrees, some conditions in \Cref{tab:bc_3x2_summary} become
+vacuous: at $k = 0$, there are no $(-1)$-simplices ($\delta u = 0$ and
+$\trn u = 0$ identically), so only the $0$-simplex boundary DOFs ($\phi_v$) are
+relevant, enforcing $\trt u = 0$ (relative) or $\trn(du) = 0$ (absolute); at
+$k = n$, there are no $n$-simplices in $\partial K$ ($du = 0$ and $\trt u = 0$
+identically), so only the $(n - 1)$-simplex boundary DOFs ($\psi_\tau$) are
+relevant, enforcing $\trt(\delta u) = 0$ (relative) or $\trn u = 0$ (absolute).
 
 \paragraph{Specialization to 1D, 2D, and 3D vector-calculus proxies.}
 
-Substituting the scalar and vector-calculus proxy identifications of
-\Cref{sec:codiff_laplacian} into the $2 \times 2$ template of
-\Cref{tab:bc_2x2_summary} immediately produces the dimension-by-dimension
+Substituting the scalar and vector proxy identifications of
+\Cref{sec:codiff_laplacian} into the discrete AFW entries of
+\Cref{tab:bc_3x2_summary} immediately produces the dimension-by-dimension
 dictionary in \Cref{tab:discrete_bc_by_degree} (with unit outward boundary
 normal $\symbf{n}$ and, in 2D, counterclockwise unit boundary tangent
 $\symbf{t}$).
 
-\begin{table}[t]
+\begin{table}[h]
     \centering
     \small
     \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{llll}
         \hline
-        Degree \& proxy      & $\partial K$ simplices    & Pinned on $\partial K$ (relative / essential)                                & Free on $\partial K$ (absolute / natural)                       \\
+        Degree \& proxy      & $\partial K$ simplices    & Pinned on $\partial K$ (relative/essential)                                  & Free on $\partial K$ (absolute/natural)                         \\
         \hline
         \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                           \\
         \hline
@@ -1709,7 +1671,7 @@ $\symbf{t}$).
         (density $u$)        & $2$: triangles            & $\psi_f = 0$ ($\grad u \cdot \symbf{n} = 0$)                                 & $\psi_f$ free ($u = 0$)                                         \\
         \hline
     \end{tabular}
-    \caption{Specialization of \Cref{tab:bc_2x2_summary} to scalar and
+    \caption{Specialization of \Cref{tab:bc_3x2_summary} to scalar and
         vector-calculus proxy boundary conditions across 1D, 2D, and 3D meshes
         for the Hodge $k$-Laplacian (with primary $k$-cochain $\phi$ and
         auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$ in either the
@@ -1745,6 +1707,24 @@ $\symbf{t}$).
               ($(k - 1)$-simplices) as the Coulomb-gauge boundary condition.
     \end{enumerate}
 \end{remark}
+
+\paragraph{Dirichlet and Neumann boundary conditions.}
+
+In the preceeding sections, we have introduced three pairs of terms for
+describing boundary conditions: essential vs. natural (how the condition is
+enforced), tangential vs. normal (which trace is specified), and relative vs.
+absolute (which cohomology is induced); these terms can be found in various
+discussions of boundary conditions across the literature on differential
+equations, finite-element methods, and Hodge theory. In classical ODE/PDE
+terminology, it is more common to refer to Dirichlet ($u = 0$) and Neumann
+($\partial_n u = 0$) boundary conditions. For $k = 0$, the Dirichlet boundary
+condition maps to the relative boundary condition and the Neumann condition maps
+to the absolute boundary condition. However, for $k = n$, the mapping is
+reversed: $\trn u = 0$ constraints the tangential trace of the $0$-form
+$\star u$, which evaluates $u$ itself, so the relative condition is Neumann
+while the absolute condition is Dirichlet. At intermediate degrees $0 < k < n$,
+the boundary conditions are enforced via conditions on the exterior derivative
+or codifferential, so the Dirichlet/Neumann distinction is not well-defined.
 
 % ==============================================================================
 \section{Homogeneous boundary conditions on a simplicial mesh}
