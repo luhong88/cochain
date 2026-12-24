@@ -608,7 +608,8 @@ three-dimensional simplices; thus
 $b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
 \eqref{eq:down_kernel_rank}, \eqref{eq:up_kernel_rank} and
 \eqref{eq:full_kernel_rank},
-\begin{center}
+\begin{table}[h]
+    \centering
     \begin{tabular}{cccc}
         \hline
         Degree  &              $\rank(S_k)$               & $\rank(S_k^\up)$ & $\rank(S_k^\down)$ \\
@@ -618,7 +619,9 @@ $b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
         $k = 2$ &               $|F| - b_2$               &       ---        &    $|F| - b_2$     \\
         \hline
     \end{tabular}
-\end{center}
+    \caption{Rank-nullity relations on a 2D mesh.}
+    \label{tab:rank_nullity_2d}
+\end{table}
 For $k = 1$, note that $|E| - b_1 = (|V| + |F|) - (b_0 + b_2)$ is a restatement
 of the Euler--Poincar\'e identity $\chi(K) = |V| - |E| + |F| = b_0 - b_1 + b_2$.
 
@@ -633,7 +636,8 @@ Now let $K$ have dimension at most three, with $N_3 = |T|$ tetrahedra. Applying
 \end{equation}
 As in the 2D case, these results, together with \eqref{eq:down_kernel_rank},
 \eqref{eq:up_kernel_rank} and \eqref{eq:full_kernel_rank}, yield
-\begin{center}
+\begin{table}[h]
+    \centering
     \begin{tabular}{cccc}
         \hline
         Degree  & $\rank(S_k)$ &    $\rank(S_k^\up)$     &   $\rank(S_k^\down)$    \\
@@ -644,7 +648,9 @@ As in the 2D case, these results, together with \eqref{eq:down_kernel_rank},
         $k = 3$ & $|T| - b_3$  &           ---           &       $|T| - b_3$       \\
         \hline
     \end{tabular}
-\end{center}
+    \caption{Rank-nullity relations on a 3D mesh.}
+    \label{tab:rank_nullity_3d}
+\end{table}
 For $k = 2$,
 $\rank(d_2) + \rank(d_1) = (|T| - b_3) + (|E| - |V| + b_0 - b_1) = |F| - b_2$ is
 again a restatement of the Euler--Poincar\'e identity
@@ -1424,6 +1430,54 @@ $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$,
 respectively, and up to Galerkin projection error into
 $\mathcal{P}_1^-\Lambda^\bullet(K)$.
 
+\begin{remark}[The normal trace of $\delta u$]
+    \label{rem:normal_trace_delta_u}
+    In the discussion of relative boundary conditions, we noted that $L_k$
+    couples three cochain degrees ($k - 1$, $k$, and $k + 1$), with $\trt u = 0$
+    automatically implying $\trt(du) = 0$; by contrast, the DEC and FEEC
+    derivations (\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) produced only
+    the pair $\trn u = 0$ and $\trn(du) = 0$, with no mention of
+    $\trn(\delta u) = 0$. This condition is, in fact, implied by $\trn u = 0$
+    and is satisfied automatically. To see why, note that, in the continuum,
+    $\trn(\delta u) = 0$ holds vacuously for $k = 0$ (where $\delta u = 0$) and
+    $k = 1$ (where $\delta u$ is a $0$-form, whose normal trace vanishes
+    identically). For $k \ge 2$, combining the identity
+    $\star(\delta u) = (-1)^k d(\star u)$ with the commutation of the tangential
+    pullback $\trt$ and the exterior derivative
+    ($\trt \circ d = d_\partial \circ \trt$) yields
+    \begin{equation}
+        \trt\bigl( \star(\delta u) \bigr)
+        = (-1)^k \trt\bigl( d(\star u) \bigr)
+        = (-1)^k d_\partial\bigl( \trt(\star u) \bigr).
+    \end{equation}
+    Applying $\star_\partial^{-1}$ via \eqref{eq:cont_normal_trace} and using
+    $\star_\partial(\delta_\partial\eta) = (-1)^{k-1} d_\partial(\star_\partial\eta)$
+    on the $(n - 1)$-dimensional boundary $|\partial K|$ gives
+    \begin{equation}
+        \trn(\delta u)
+        = (-1)^k \star_\partial^{-1} d_\partial\left( \trt(\star u) \right)
+        = -\delta_\partial(\trn u). \label{eq:normal_trace_codiff}
+    \end{equation}
+    Hence $\trn u = 0$ automatically forces $\trn(\delta u) = 0$, mirroring how
+    $\trt(du) = d_\partial(\trt u)$ makes $\trt(du) = 0$ an automatic
+    consequence of $\trt u = 0$. Lastly, to see how $\trn(\delta u) = 0$ is
+    enforced discretely in the AFW mixed system, left-multiply the first row of
+    \eqref{eq:afw_mixed}, $M_{k-1}\psi = d_{k-1}^T M_k\phi$ (or
+    $\star_{k-1}\psi = d_{k-1}^T \star_k \phi$ in DEC), by $d_{k-2}^T$,
+    \begin{equation}
+        d_{k-2}^T M_{k-1}\psi = d_{k-2}^T d_{k-1}^T M_k\phi = 0 \qquad (k \ge 2)
+    \end{equation}
+    where the second equality follows from the cochain-complex identity
+    $d_{k-1} d_{k-2} = 0$. For any boundary $(k - 2)$-simplex
+    $\rho \in \partial K$, comparing this identity with
+    \eqref{eq:dec_general_codiff_flux} at $j = k - 1$ (with $\beta = v$ and
+    $\delta v = 0$) in DEC, or with \Cref{thm:green_identity} tested against
+    $\lambda_\rho$ in FEEC (giving
+    $\langle d\lambda_\rho, v \rangle_{L^2(|K|)} = \langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)}$),
+    shows that the discrete normal flux of $\delta u$ vanishes automatically up
+    to discretization/projection error.
+\end{remark}
+
 \subsection{Summary of boundary conditions, terminology, and vector-calculus
     proxies}
 \label{sec:bc_summary}
@@ -1442,23 +1496,22 @@ on $\Gamma_T$ or carries an unmodified AFW flux-balance row on
 $\partial K \setminus \Gamma_T$, never both, as summarized in
 \Cref{tab:bc_2x2_summary}.
 
-\begin{table}[t]
+\begin{table}[h]
     \centering
     \small
     \renewcommand{\arraystretch}{1.22}
     \begin{tabular}{lll}
         \hline
-        Boundary simplices (AFW row)                      & Pinned on $\Gamma_T$ (relative / essential)                & Free on $\partial K \setminus \Gamma_T$ (absolute / natural) \\
+        Boundary simplices (AFW row)                      & Pinned on $\Gamma_T$ (relative/essential) & Free on $\partial K \setminus \Gamma_T$ (absolute/natural) \\
         \hline
-        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\phi_\sigma = 0 \iff \trt u = 0$ (implies $\trt(du) = 0$) & Row~2 active $\iff \trn(du) = 0$                             \\
-        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\psi_\tau = 0 \iff \trt(\delta u) = 0$                    & Row~1 active $\iff \trn u = 0$                               \\
+        $k$-simplices ($\phi$, Row~2 / $L_k^\up$)         & $\trt u = 0 \Longrightarrow \trt(du) = 0$ & $\trn(du) = 0$                                             \\
+        $(k - 1)$-simplices ($\psi$, Row~1 / $L_k^\down$) & $\trt(\delta u) = 0$                      & $\trn u = 0 \Longrightarrow \trn(\delta u) = 0$            \\
         \hline
     \end{tabular}
-    \caption{Compact $2 \times 2$ summary of homogeneous boundary conditions for
-        the Hodge $k$-Laplacian in AFW mixed form \eqref{eq:afw_mixed} across
-        all dimensions $n$ and degrees $0 \le k \le n$. At the endpoint degrees,
-        one row is vacuous: Row~1 is absent at $k = 0$ (no $(-1)$-simplices),
-        and Row~2 is absent at $k = n$ (no $n$-simplices in $\partial K$).}
+    \caption{Summary of homogeneous boundary conditions for the Hodge
+        $k$-Laplacian in AFW mixed form. At the endpoint degrees, one row is
+        vacuous: Row 1 is absent at $k = 0$ (no $(-1)$-simplices), and Row 2 is
+        absent at $k = n$ (no $n$-simplices in $\partial K$).}
     \label{tab:bc_2x2_summary}
 \end{table}
 
