@@ -1598,8 +1598,8 @@ unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
         $\delta u \in \Omega^{k-1}$ & $\trt(\delta u) = 0$ & $\psi_\tau = 0$ ($\tau \in C^{k-1}$) & $\trn(\delta u) = 0$ & implied by $\psi_\tau$ free                      \\
         \hline
     \end{tabular}
-    \caption{Summary of purely relative and purely absolute homogeneous boundary
-        conditions across the three coupled degrees of the Hodge $k$-Laplacian.}
+    \caption{Summary of relative and absolute homogeneous boundary conditions
+        across the three coupled degrees of the Hodge $k$-Laplacian.}
     \label{tab:bc_3x2_summary}
 \end{table}
 
@@ -1632,50 +1632,45 @@ $\symbf{t}$).
 \begin{table}[h]
     \centering
     \small
-    \renewcommand{\arraystretch}{1.16}
-    \begin{tabular}{llll}
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{lcll}
         \hline
-        Degree \& proxy      & $\partial K$ simplices    & Pinned on $\partial K$ (relative/essential)                                  & Free on $\partial K$ (absolute/natural)                         \\
+        Hodge system \& proxy                                                          & $\partial K$ DOF & Relative (DOF $= 0$)                                          & Absolute (DOF free)                             \\
         \hline
-        \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                           \\
+        \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                                             \\
         \hline
-        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\partial_n u = 0$)                              \\
-        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
+        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\partial_n u = 0$                              \\
         \hline
-        $k = 1$              & $1$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_1 = 0$)                                                 \\
-        (density $u$)        & $0$: vertices             & $\psi_v = 0$ ($\partial_n u = 0$)                                            & $\psi_v$ free ($u = 0$)                                         \\
+        $L_1$ (density $u$)                                                            &     $\psi_v$     & $\partial_n u = 0$                                            & $u = 0$                                         \\
         \hline
-        \multicolumn{4}{l}{\textbf{2D mesh ($n = 2$; $\partial K$ has vertices and edges)}}                                                                                                               \\
+        \multicolumn{4}{l}{\textbf{2D mesh ($n = 2$; $\partial K$ has vertices and edges)}}                                                                                                                                 \\
         \hline
-        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\grad u \cdot \symbf{n} = 0$)                   \\
-        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
+        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
         \hline
-        $k = 1$              & $1$: edges                & $\phi_e = 0$ ($\symbf{u} \cdot \symbf{t} = 0$)                               & $\phi_e$ free ($\rot\symbf{u} = 0$)                             \\
-        (circ.\ $\symbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\symbf{u} = 0$)                                          & $\psi_v$ free ($\symbf{u} \cdot \symbf{n} = 0$)                 \\
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)} &     $\phi_e$     & $\symbf{u} \cdot \symbf{t} = 0$                               & $\rot\symbf{u} = 0$                             \\
+                                                                                       &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
         \hline
-        $k = 2$              & $2$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_2 = 0$)                                                 \\
-        (density $u$)        & $1$: edges                & $\psi_e = 0$ ($(\curl_{\mathrm{2D}} u) \cdot \symbf{t} = -\partial_n u = 0$) & $\psi_e$ free ($u = 0$)                                         \\
+        $L_2$ (density $u$)                                                            &     $\psi_e$     & $(\curl_{\mathrm{2D}} u) \cdot \symbf{t} = -\partial_n u = 0$ & $u = 0$                                         \\
         \hline
-        \multicolumn{4}{l}{\textbf{3D mesh ($n = 3$; $\partial K$ has vertices, edges, and triangles)}}                                                                                                   \\
+        \multicolumn{4}{l}{\textbf{3D mesh ($n = 3$; $\partial K$ has vertices, edges, and triangles)}}                                                                                                                     \\
         \hline
-        $k = 0$              & $0$: vertices             & $\phi_v = 0$ ($u = 0$)                                                       & $\phi_v$ free ($\grad u \cdot \symbf{n} = 0$)                   \\
-        (scalar $u$)         & $-1$: none                & --- ($\psi$ absent)                                                          & --- ($\psi$ absent)                                             \\
+        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
         \hline
-        $k = 1$              & $1$: edges                & $\phi_e = 0$ ($\symbf{u} \times \symbf{n} = \symbf{0}$)                      & $\phi_e$ free ($(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$) \\
-        (circ.\ $\symbf{u}$) & $0$: vertices             & $\psi_v = 0$ ($\dive\symbf{u} = 0$)                                          & $\psi_v$ free ($\symbf{u} \cdot \symbf{n} = 0$)                 \\
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)} &     $\phi_e$     & $\symbf{u} \times \symbf{n} = \symbf{0}$                      & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$ \\
+                                                                                       &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
         \hline
-        $k = 2$              & $2$: triangles            & $\phi_f = 0$ ($\symbf{u} \cdot \symbf{n} = 0$)                               & $\phi_f$ free ($\dive\symbf{u} = 0$)                            \\
-        (flux $\symbf{u}$)   & $1$: edges                & $\psi_e = 0$ ($(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$)               & $\psi_e$ free ($\symbf{u} \times \symbf{n} = \symbf{0}$)        \\
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_2$ (flux $\symbf{u}$)}        &     $\phi_t$     & $\symbf{u} \cdot \symbf{n} = 0$                               & $\dive\symbf{u} = 0$                            \\
+                                                                                       &     $\psi_e$     & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$               & $\symbf{u} \times \symbf{n} = \symbf{0}$        \\
         \hline
-        $k = 3$              & $3$: none in $\partial K$ & --- ($\phi$ has no $\partial K$ DOFs)                                        & --- ($d_3 = 0$)                                                 \\
-        (density $u$)        & $2$: triangles            & $\psi_f = 0$ ($\grad u \cdot \symbf{n} = 0$)                                 & $\psi_f$ free ($u = 0$)                                         \\
+        $L_3$ (density $u$)                                                            &     $\psi_t$     & $\grad u \cdot \symbf{n} = 0$                                 & $u = 0$                                         \\
         \hline
     \end{tabular}
     \caption{Specialization of \Cref{tab:bc_3x2_summary} to scalar and
         vector-calculus proxy boundary conditions across 1D, 2D, and 3D meshes
-        for the Hodge $k$-Laplacian (with primary $k$-cochain $\phi$ and
-        auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$ in either the
-        boundary-restricted or full complex).}
+        for the Hodge $k$-Laplacian $L_k$ (with primary $k$-cochain $\phi$ and
+        auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$; subscripts $v$, $e$,
+        and $t$ index boundary vertices, edges, and triangles, respectively, and
+        vacuous endpoint rows at $k = 0$ and $k = n$ are omitted).}
     \label{tab:discrete_bc_by_degree}
 \end{table}
 
