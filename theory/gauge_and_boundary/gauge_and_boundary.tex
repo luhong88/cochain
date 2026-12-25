@@ -12,6 +12,7 @@
 
 \usepackage[margin=1in]{geometry}
 \usepackage{microtype}
+\usepackage[table]{xcolor}
 \usepackage{hyperref}
 \usepackage{cleveref}
 
@@ -1571,6 +1572,102 @@ $\mathcal{P}_1^-\Lambda^\bullet(K)$.
     to discretization/projection error.
 \end{remark}
 
+\subsection{Boundary conditions on sub-Laplacian systems}
+\label{sec:bc_sublaplacians}
+
+The preceding derivations treated the full Hodge $k$-Laplacian
+$L_k = L_k^\down + L_k^\up$, which couples $C^k(K)$ to both $C^{k-1}(K)$ and
+$C^{k+1}(K)$ and therefore enforces two independent boundary conditions on
+$|\partial K|$---one associated with boundary $k$-simplices and one with
+boundary $(k - 1)$-simplices. Many applications, however, solve a standalone
+sub-Laplacian system, such as the up-Laplacian $S_k^\up\phi = f$ (e.g., 3D
+magnetostatics $\curl(\curl\symbf{u}) = \symbf{f}$ at $k = 1$) or the
+down-Laplacian $S_k^\down\phi = f$ (e.g., $-\grad(\dive\symbf{u}) = \symbf{f}$
+at $k = 1$, or top-degree $L_n = L_n^\down$). Omitting one sub-Laplacian does
+not simply drop the $(k - 1)$- or $(k + 1)$-form boundary condition while
+leaving both boundary conditions on $u$ intact: because $\trt$ preserves form
+degree whereas $\trn$ lowers form degree by one, $L_k^\up$ and $L_k^\down$ each
+control a different half of the boundary conditions---including opposite traces
+of $u$ itself.
+
+\paragraph{Standalone up-Laplacian ($S_k^\up\phi = f$).}
+
+In the standalone up-Laplacian system $S_k^\up\phi = d_k^T M_{k+1} d_k \phi = f$
+(discretizing $\delta(du) = \omega$), the cochain group $C^{k-1}(K)$ and
+auxiliary variable $\psi$ do not appear; in terms of the AFW mixed system
+\eqref{eq:afw_mixed}, Row~1 is absent and only the $(2, 2)$ block of Row~2
+remains. Repeating the FEEC integration by parts \eqref{eq:feec_row2_weak} (or
+the DEC flux balance \eqref{eq:dec_row2_flux}) without the $dv$ term yields, for
+every $k$-simplex $\sigma$ of $K$ ($k < n$),
+\begin{equation}
+    \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} = \mathbb{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}.
+\end{equation}
+Accordingly, leaving boundary $k$-simplices free imposes \emph{only} the natural
+condition $\trn(du) = 0$; neither $\trn u = 0$ nor $\trn(\delta u) = 0$ is
+enforced. Conversely, pinning $\phi_\sigma = 0$ on boundary $k$-simplices
+$\sigma \in \partial K$ imposes the essential condition $\trt u = 0$ (which
+automatically implies $\trt(du) = 0$), while leaving $\trt(\delta u)$
+unconstrained.
+
+This behavior is a direct consequence of the exact gauge freedom of $L_k^\up$
+($\ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$ by
+\Cref{lem:sublaplacian_ranks}). Under natural boundary conditions, shifting a
+solution by any exact $k$-form $u \mapsto u + d\alpha$ leaves $du$ unchanged
+while shifting $\trn u$ by $\trn(d\alpha)$; because $\alpha$ is unconstrained on
+$|\partial K|$, $\trn(d\alpha)$ can be prescribed arbitrarily on $|\partial K|$,
+so $\delta(du) = \omega$ alone cannot constrain $\trn u$. For example, in 3D
+magnetostatics $\curl(\curl\symbf{u}) = \symbf{f}$ with free boundary edges,
+only $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$ is enforced, whereas adding
+$\nabla\alpha$ shifts $\symbf{u} \cdot \symbf{n}$ by $\partial_n\alpha$ without
+changing $\curl\symbf{u}$. Adding a gauge-completion term $\tau S_k^\down$
+(\Cref{sec:gauge_completion}) restores AFW Row~1 and simultaneously supplies the
+interior gauge condition and the missing normal boundary condition $\trn u = 0$
+(e.g., $\symbf{u} \cdot \symbf{n} = 0$).
+
+\paragraph{Standalone down-Laplacian ($S_k^\down\phi = f$).}
+
+In the standalone down-Laplacian mixed system \eqref{eq:down_mixed}
+(discretizing $d(\delta u) = \omega$ via $v = \delta u$ and $dv = \omega$), the
+$(2, 2)$ block $d_k^T M_{k+1} d_k$ is omitted, leaving AFW Row~1
+($-M_{k-1}\psi + d_{k-1}^T M_k \phi = 0$) coupled to the simplified Row~2
+($M_k d_{k-1}\psi = f$). Because Row~2 contains no $\delta(du)$ term, testing
+$dv = \omega$ against $\lambda_\sigma$ requires no integration by parts and
+introduces no boundary term on $|\partial K|$, so $\trn(du) = 0$ is \emph{not}
+enforced. Only Row~1 carries a boundary pairing (\eqref{eq:dec_row1_flux} in DEC
+or \eqref{eq:feec_row1_weak} in FEEC): leaving boundary $(k - 1)$-simplices
+$\tau \in \partial K$ free imposes $\trn u = 0$, which automatically implies
+$\trn(\delta u) = 0$ by \Cref{rem:normal_trace_delta_u}. Conversely, pinning
+$\psi_\tau = 0$ on boundary $(k - 1)$-simplices imposes the essential condition
+$\trt(\delta u) = 0$.
+
+By the dual co-exact gauge freedom of $L_k^\down$
+($\ker(S_k^\down) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$ by
+\Cref{lem:sublaplacian_ranks}), shifting $u \mapsto u + \delta\beta$ leaves
+$\delta u$ invariant while shifting $\trt u$ by $\trt(\delta\beta)$ on
+$|\partial K|$ (for example, adding $\curl\symbf{w}$ in 3D
+$-\grad(\dive\symbf{u}) = \symbf{f}$ leaves $\dive\symbf{u}$ unchanged while
+shifting $\symbf{u} \times \symbf{n}$ arbitrarily). Consequently, the operator
+$d(\delta u)$ itself does not require a boundary condition on $\trt u$ or
+$\trt(du)$. Note, however, that if one assembles $(S_k^\Gamma)^\down$ on the
+full relative cochain complex $C^\bullet(K, \partial K)$ (\Cref{sec:bc}),
+boundary $k$-simplices are pinned alongside boundary $(k - 1)$-simplices; this
+additionally restricts the trial space to $\trt u = 0$ (trimming the co-exact
+gauge freedom along $|\partial K|$), whereas the differential operator $d\delta$
+itself acts on the boundary solely through $\psi_\tau$.
+
+\paragraph{Partition of the full Hodge Laplacian boundary conditions.}
+
+Together, the two sub-Laplacians partition the boundary conditions of the full
+Hodge Laplacian summarized in \Cref{tab:bc_3x2_summary} diagonally rather than
+row by row: $L_k^\up$ governs every condition controlled by boundary
+$k$-simplices ($\phi_\sigma = 0 \Rightarrow \trt u = 0$ and $\trt(du) = 0$;
+$\phi_\sigma$ free $\Rightarrow \trn(du) = 0$), while $L_k^\down$ governs every
+condition controlled by boundary $(k - 1)$-simplices
+($\psi_\tau = 0 \Rightarrow \trt(\delta u) = 0$; $\psi_\tau$ free
+$\Rightarrow \trn u = 0$ and $\trn(\delta u) = 0$). In particular, the two
+traces of $u$ itself belong to opposite sub-Laplacians: $\trt u = 0$ is
+controlled by $L_k^\up$, whereas $\trn u = 0$ is controlled by $L_k^\down$.
+
 \subsection{Summary of boundary conditions, terminology, and vector-calculus
     proxies}
 \label{sec:bc_summary}
@@ -1590,16 +1687,19 @@ unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
     \renewcommand{\arraystretch}{1.22}
     \begin{tabular}{l|rl|rl}
         \hline
-                                    &          \multicolumn{2}{c|}{Relative (essential)}          &                 \multicolumn{2}{c}{Absolute (natural)}                  \\
-        Form                        &            Continuum & Discrete                             &            Continuum & Discrete                                         \\
+                                    &                             \multicolumn{2}{c|}{Relative (essential)}                             &                                    \multicolumn{2}{c}{Absolute (natural)}                                     \\
+        Form                        &                               Continuum & Discrete                                                &                               Continuum & Discrete                                                            \\
         \hline
-        $du \in \Omega^{k+1}$       &       $\trt(du) = 0$ & implied by $\phi_\sigma = 0$         &       $\trn(du) = 0$ & $\phi_\sigma$ free ($\sigma \in C^k$, AFW row 2) \\
-        $\phantom{d}u \in \Omega^k$ &         $\trt u = 0$ & $\phi_\sigma = 0$ ($\sigma \in C^k$) &         $\trn u = 0$ & $\psi_\tau$ free ($\tau \in C^{k-1}$, AFW row 1) \\
-        $\delta u \in \Omega^{k-1}$ & $\trt(\delta u) = 0$ & $\psi_\tau = 0$ ($\tau \in C^{k-1}$) & $\trn(\delta u) = 0$ & implied by $\psi_\tau$ free                      \\
+        $du \in \Omega^{k+1}$       &                          $\trt(du) = 0$ & implied by $\phi_\sigma = 0$                            &                          $\trn(du) = 0$ & $\phi_\sigma$ free ($\sigma \in C^k$, AFW row 2)                    \\
+        $\phantom{d}u \in \Omega^k$ &                            $\trt u = 0$ & $\phi_\sigma = 0$ ($\sigma \in C^k$)                    &         \cellcolor{gray!12}$\trn u = 0$ & \cellcolor{gray!12}$\psi_\tau$ free ($\tau \in C^{k-1}$, AFW row 1) \\
+        $\delta u \in \Omega^{k-1}$ & \cellcolor{gray!12}$\trt(\delta u) = 0$ & \cellcolor{gray!12}$\psi_\tau = 0$ ($\tau \in C^{k-1}$) & \cellcolor{gray!12}$\trn(\delta u) = 0$ & \cellcolor{gray!12}implied by $\psi_\tau$ free                      \\
         \hline
     \end{tabular}
     \caption{Summary of relative and absolute homogeneous boundary conditions
-        across the three coupled degrees of the Hodge $k$-Laplacian.}
+        across the three coupled degrees of the Hodge $k$-Laplacian. Unshaded
+        entries are governed by the up-Laplacian $L_k^\up$ (boundary
+        $k$-simplices, $\phi_\sigma$), while shaded entries are governed by the
+        down-Laplacian $L_k^\down$ (boundary $(k - 1)$-simplices, $\psi_\tau$).}
     \label{tab:bc_3x2_summary}
 \end{table}
 
@@ -1694,12 +1794,16 @@ $\symbf{t}$).
               Raviart--Thomas edge-flux proxy, exchanging
               $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
               and $\dive \leftrightarrow \rot$.
-        \item \emph{Standalone sub-Laplacians:} If one solves the standalone
-              up-Laplacian $S_k^\up \phi = f$ without $S_k^\down$, $C^{k-1}$
-              does not appear so only Row~2 ($k$-simplices) acts, whereas adding
-              $\tau S_k^\down$ for gauge completion
-              (\Cref{sec:gauge_completion}) brings in Row~1
-              ($(k - 1)$-simplices) as the Coulomb-gauge boundary condition.
+        \item \emph{Standalone sub-Laplacians:} As shown in
+              \Cref{sec:bc_sublaplacians}, each two-row entry of
+              \Cref{tab:discrete_bc_by_degree} splits cleanly across the two
+              sub-Laplacians: a standalone up-Laplacian $S_k^\up\phi = f$
+              activates only the $\phi$ row ($k$-simplices), whereas a
+              standalone down-Laplacian $S_k^\down\phi = f$ activates only the
+              $\psi$ row ($(k - 1)$-simplices). In particular, adding
+              $\tau S_k^\down$ to $S_k^\up$ for gauge completion
+              (\Cref{sec:gauge_completion}) brings in the $\psi$ row as the
+              Coulomb-gauge boundary condition.
     \end{enumerate}
 \end{remark}
 
