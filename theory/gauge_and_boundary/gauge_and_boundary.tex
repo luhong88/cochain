@@ -1255,6 +1255,43 @@ as natural boundary conditions. Because the underlying cochain complex and its
 (absolute) cohomology remain intact, normal boundary conditions are also known
 as absolute boundary conditions.
 
+\begin{remark}[Relative vs.\ absolute conditions from DEC dual flux balance]
+    \label{rem:dec_essential_vs_natural}
+    Although \Cref{prop:dec_natural_bc} was derived to explain homogeneous
+    absolute (natural) boundary conditions, the flux-balance identities
+    \eqref{eq:dec_row1_flux}--\eqref{eq:dec_row2_flux} also clarify how relative
+    (essential) boundary conditions behave in DEC. Each row of the AFW system
+    \eqref{eq:afw_mixed} enforces Stokes' theorem on a dual cell ($\star\tau$ in
+    row~1 and $\star\sigma$ in row~2). At an interior simplex
+    ($\tau, \sigma \notin \partial K$), the dual cell is completely enclosed
+    inside $|K|$ and carries no boundary cap; at a boundary simplex
+    ($\tau, \sigma \in \partial K$), the dual cell is truncated at
+    $|\partial K|$ and exposes a boundary dual cap ($\star_\partial\tau$ or
+    $\star_\partial\sigma$), giving a complementary binary choice:
+    \begin{itemize}
+        \item \emph{Absolute (natural):} Keeping the boundary unknowns
+              $\psi_\tau$ and $\phi_\sigma$ free and retaining the flux-balance
+              rows on the truncated dual cells $\star\tau$ and $\star\sigma$
+              with zero external boundary load forces the exposed cap fluxes
+              $\int_{\star_\partial \tau}\star u$ and
+              $\int_{\star_\partial \sigma}\star(du)$ to vanish, imposing
+              $\trn u = 0$ and $\trn(du) = 0$.
+        \item \emph{Relative (essential):} Pinning $\psi_\tau = 0$ and
+              $\phi_\sigma = 0$ on $\partial K$ imposes $\trt(\delta u) = 0$ and
+              $\trt u = 0$ directly on the primal boundary simplices. Then, when
+              forming the linear system, we eliminate the rows and columns
+              involving boundary simplices. While the flux-balance identities
+              \eqref{eq:dec_row1_flux} and \eqref{eq:dec_row2_flux} still hold
+              at $\tau, \sigma \in \partial K$, but their right-hand-side normal
+              cap fluxes $\int_{\star_\partial \tau}\star u$ and
+              $\int_{\star_\partial \sigma}\star(du)$ are left as unknowns and
+              do not appear in the restricted linear system.
+    \end{itemize}
+    Thus, keeping vs.\ discarding the truncated boundary dual cells acts as a
+    switch between zeroing the normal cap fluxes and pinning the primal
+    tangential values while releasing the normal fluxes.
+\end{remark}
+
 \subsection{Absolute (normal) boundary conditions via FEEC}
 \label{sec:bc_feec_normal}
 
@@ -1572,114 +1609,123 @@ $\mathcal{P}_1^-\Lambda^\bullet(K)$.
     to discretization/projection error.
 \end{remark}
 
+\begin{remark}[Relative vs.\ absolute conditions from the FEEC weak identities]
+    \label{rem:feec_essential_vs_natural}
+    Although \Cref{prop:feec_natural_bc} was derived to explain homogeneous
+    absolute (natural) boundary conditions, the same weak identities
+    \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} also clarify how
+    relative (essential) boundary conditions operate in a Galerkin
+    discretization. Recall that in a weak formulation, the \emph{trial space} is
+    the finite-dimensional space of candidate solutions from which the discrete
+    unknowns $u$ and $v$ are expanded, whereas the \emph{test space} is the
+    space of weighting functions ($\lambda_\tau$ and $\lambda_\sigma$) against
+    which the PDE is integrated to form the discrete equations; in a Galerkin
+    discretization, the trial and test spaces coincide. Each boundary pairing on
+    the right-hand
+    side---$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ in
+    \eqref{eq:feec_row1_weak} and
+    $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ in
+    \eqref{eq:feec_row2_weak}---vanishes in one of two complementary ways:
+    \begin{itemize}
+        \item \emph{Absolute (natural):} Keeping the boundary Whitney basis
+              functions ($\tau, \sigma \in \partial K$) in the trial and test
+              spaces preserves nonzero tangential traces $\trt\lambda_\tau$ and
+              $\trt\lambda_\sigma$ (\Cref{lem:tr_whitney}), so setting the
+              right-hand sides of
+              \eqref{eq:feec_row1_alg}--\eqref{eq:feec_row2_alg} to zero weakly
+              forces $\trn u = 0$ and $\trn(du) = 0$.
+        \item \emph{Relative (essential):} Removing the boundary Whitney basis
+              functions (pinning $\psi_\tau = 0$ and $\phi_\sigma = 0$ on
+              $\partial K$) restricts both the trial and test spaces to
+              $\operatorname{span}\{\lambda_\alpha : \alpha \notin \partial K\}$.
+              By \Cref{lem:tr_whitney}, this simultaneously enforces
+              $\trt(\delta u) = 0$ and $\trt u = 0$ strongly on the trial
+              functions while making $\trt\lambda_\tau = 0$ and
+              $\trt\lambda_\sigma = 0$ on every remaining test function; the
+              boundary pairings on the right-hand sides of
+              \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} therefore
+              vanish identically \emph{without} constraining $\trn u$ or
+              $\trn(du)$.
+    \end{itemize}
+    In short, each boundary pairing in \Cref{prop:feec_natural_bc} acts as a
+    binary switch (mirroring the dual-cell switch of
+    \Cref{rem:dec_essential_vs_natural} in DEC): keeping the boundary basis
+    functions enforces the normal trace weakly, whereas removing them enforces
+    the tangential trace strongly and releases the normal trace.
+\end{remark}
+
 \subsection{Boundary conditions on sub-Laplacian systems}
 \label{sec:bc_sublaplacians}
 
 The preceding derivations treated the full Hodge $k$-Laplacian
-$L_k = L_k^\down + L_k^\up$, which couples $C^k(K)$ to both $C^{k-1}(K)$ and
-$C^{k+1}(K)$ and therefore enforces two independent boundary conditions on
-$|\partial K|$---one associated with boundary $k$-simplices and one with
-boundary $(k - 1)$-simplices. Many applications, however, solve a standalone
-sub-Laplacian system, such as the up-Laplacian $S_k^\up\phi = f$ (e.g., 3D
-magnetostatics $\curl(\curl\symbf{u}) = \symbf{f}$ at $k = 1$) or the
-down-Laplacian $S_k^\down\phi = f$ (e.g., $-\grad(\dive\symbf{u}) = \symbf{f}$
-at $k = 1$, or top-degree $L_n = L_n^\down$). Omitting one sub-Laplacian does
-not simply drop the $(k - 1)$- or $(k + 1)$-form boundary condition while
-leaving both boundary conditions on $u$ intact: because $\trt$ preserves form
-degree whereas $\trn$ lowers form degree by one, $L_k^\up$ and $L_k^\down$ each
-control a different half of the boundary conditions---including opposite traces
-of $u$ itself.
+$S_k = S_k^\down + S_k^\up$. Here, we consider the boundary conditions on the
+down and up sub-Laplacian systems; for simplicity, the following analysis is
+restricted to the FEEC weak identities
+(\Cref{prop:feec_natural_bc,rem:feec_essential_vs_natural}), though analogous
+DEC flux-balance arguments
+(\Cref{prop:dec_natural_bc,rem:dec_essential_vs_natural}) yield the same
+conclusions.
 
 \paragraph{Standalone up-Laplacian ($S_k^\up\phi = f$).}
 
-In the standalone up-Laplacian system $S_k^\up\phi = d_k^T M_{k+1} d_k \phi = f$
-(discretizing $\delta(du) = \omega$), the cochain group $C^{k-1}(K)$ and
-auxiliary variable $\psi$ do not appear; in terms of the AFW mixed system
-\eqref{eq:afw_mixed}, Row~1 is absent and only the $(2, 2)$ block of Row~2
-remains. Repeating the FEEC integration by parts \eqref{eq:feec_row2_weak} (or
-the DEC flux balance \eqref{eq:dec_row2_flux}) without the $dv$ term yields, for
-every $k$-simplex $\sigma$ of $K$ ($k < n$),
+In the standalone up-Laplacian system
+$S_k^\up\phi = d_k^T M_{k+1} d_k \phi = f$, which discretizes
+$\delta(du) = \omega$, the cochain group $C^{k-1}(K)$ and auxiliary variable
+$\psi$ do not appear. Row 1 of the AFW mixed system \eqref{eq:afw_mixed} is
+absent for an up-Laplacian system and only the $(2, 2)$ block of row 2 remains;
+therefore, the first identity \eqref{eq:feec_row1_weak} of
+\Cref{prop:feec_natural_bc} does not apply, while testing $\delta(du) = \omega$
+against $\lambda_\sigma$ without the $dv$ term yields, for every $k$-simplex
+$\sigma$ with $k < n$,
 \begin{equation}
     \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} = \mathbb{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}.
 \end{equation}
-Accordingly, leaving boundary $k$-simplices free imposes \emph{only} the natural
-condition $\trn(du) = 0$; neither $\trn u = 0$ nor $\trn(\delta u) = 0$ is
-enforced. Conversely, pinning $\phi_\sigma = 0$ on boundary $k$-simplices
-$\sigma \in \partial K$ imposes the essential condition $\trt u = 0$ (which
-automatically implies $\trt(du) = 0$), while leaving $\trt(\delta u)$
-unconstrained.
-
-This behavior is a direct consequence of the exact gauge freedom of $L_k^\up$
-($\ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$ by
-\Cref{lem:sublaplacian_ranks}). Under natural boundary conditions, shifting a
-solution by any exact $k$-form $u \mapsto u + d\alpha$ leaves $du$ unchanged
-while shifting $\trn u$ by $\trn(d\alpha)$; because $\alpha$ is unconstrained on
-$|\partial K|$, $\trn(d\alpha)$ can be prescribed arbitrarily on $|\partial K|$,
-so $\delta(du) = \omega$ alone cannot constrain $\trn u$. For example, in 3D
-magnetostatics $\curl(\curl\symbf{u}) = \symbf{f}$ with free boundary edges,
-only $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$ is enforced, whereas adding
-$\nabla\alpha$ shifts $\symbf{u} \cdot \symbf{n}$ by $\partial_n\alpha$ without
-changing $\curl\symbf{u}$. Adding a gauge-completion term $\tau S_k^\down$
-(\Cref{sec:gauge_completion}) restores AFW Row~1 and simultaneously supplies the
-interior gauge condition and the missing normal boundary condition $\trn u = 0$
-(e.g., $\symbf{u} \cdot \symbf{n} = 0$).
+Therefore, by \Cref{rem:feec_essential_vs_natural}, leaving $\phi_\sigma$ free
+on the boundary enforces $\trn(du) = 0$, whereas pinning $\phi_\sigma = 0$
+removes the boundary $\lambda_\sigma$ basis function and imposes $\trt u = 0$
+(which implies $\trt(du) = 0$); neither the absolute $\trn u = 0$ (and
+$\trn(\delta u) = 0$) nor the relative $\trt(\delta u) = 0$ conditions are
+enforced because the boundary term
+$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ is absent. The
+fact that $\trn u$ is unconstrained under absolute boundary conditions can also
+be understood through the (exact) gauge freedom of $S_k^\up$. By
+\Cref{lem:sublaplacian_ranks},
+$\ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$; shifting a solution
+by any exact $k$-form $u \mapsto u + d\alpha$ leaves $du$ unchanged while
+shifting $\trn u$ by an arbitrary $\trn(d\alpha)$.
 
 \paragraph{Standalone down-Laplacian ($S_k^\down\phi = f$).}
 
-In the standalone down-Laplacian mixed system \eqref{eq:down_mixed}
-(discretizing $d(\delta u) = \omega$ via $v = \delta u$ and $dv = \omega$), the
-$(2, 2)$ block $d_k^T M_{k+1} d_k$ is omitted, leaving AFW Row~1
-($-M_{k-1}\psi + d_{k-1}^T M_k \phi = 0$) coupled to the simplified Row~2
-($M_k d_{k-1}\psi = f$). Because Row~2 contains no $\delta(du)$ term, testing
-$dv = \omega$ against $\lambda_\sigma$ requires no integration by parts and
-introduces no boundary term on $|\partial K|$, so $\trn(du) = 0$ is \emph{not}
-enforced. Only Row~1 carries a boundary pairing (\eqref{eq:dec_row1_flux} in DEC
-or \eqref{eq:feec_row1_weak} in FEEC): leaving boundary $(k - 1)$-simplices
-$\tau \in \partial K$ free imposes $\trn u = 0$, which automatically implies
-$\trn(\delta u) = 0$ by \Cref{rem:normal_trace_delta_u}. Conversely, pinning
-$\psi_\tau = 0$ on boundary $(k - 1)$-simplices imposes the essential condition
-$\trt(\delta u) = 0$.
-
-By the dual co-exact gauge freedom of $L_k^\down$
-($\ker(S_k^\down) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$ by
-\Cref{lem:sublaplacian_ranks}), shifting $u \mapsto u + \delta\beta$ leaves
-$\delta u$ invariant while shifting $\trt u$ by $\trt(\delta\beta)$ on
-$|\partial K|$ (for example, adding $\curl\symbf{w}$ in 3D
-$-\grad(\dive\symbf{u}) = \symbf{f}$ leaves $\dive\symbf{u}$ unchanged while
-shifting $\symbf{u} \times \symbf{n}$ arbitrarily). Consequently, the operator
-$d(\delta u)$ itself does not require a boundary condition on $\trt u$ or
-$\trt(du)$. Note, however, that if one assembles $(S_k^\Gamma)^\down$ on the
-full relative cochain complex $C^\bullet(K, \partial K)$ (\Cref{sec:bc}),
-boundary $k$-simplices are pinned alongside boundary $(k - 1)$-simplices; this
-additionally restricts the trial space to $\trt u = 0$ (trimming the co-exact
-gauge freedom along $|\partial K|$), whereas the differential operator $d\delta$
-itself acts on the boundary solely through $\psi_\tau$.
-
-\paragraph{Partition of the full Hodge Laplacian boundary conditions.}
-
-Together, the two sub-Laplacians partition the boundary conditions of the full
-Hodge Laplacian summarized in \Cref{tab:bc_3x2_summary} diagonally rather than
-row by row: $L_k^\up$ governs every condition controlled by boundary
-$k$-simplices ($\phi_\sigma = 0 \Rightarrow \trt u = 0$ and $\trt(du) = 0$;
-$\phi_\sigma$ free $\Rightarrow \trn(du) = 0$), while $L_k^\down$ governs every
-condition controlled by boundary $(k - 1)$-simplices
-($\psi_\tau = 0 \Rightarrow \trt(\delta u) = 0$; $\psi_\tau$ free
-$\Rightarrow \trn u = 0$ and $\trn(\delta u) = 0$). In particular, the two
-traces of $u$ itself belong to opposite sub-Laplacians: $\trt u = 0$ is
-controlled by $L_k^\up$, whereas $\trn u = 0$ is controlled by $L_k^\down$.
+In the standalone down-Laplacian mixed system \eqref{eq:down_mixed}, which
+discretizes $d(\delta u) = \omega$ with $v = \delta u$ and $dv = \omega$, the
+AFW $(2, 2)$ block $d_k^T M_{k+1} d_k$ is omitted, leaving row 1 of the AFW
+system ($-M_{k-1}\psi + d_{k-1}^T M_k \phi = 0$) coupled to the simplified row 2
+($M_k d_{k-1}\psi = f$). Therefore, although \eqref{eq:feec_row1_weak} still
+applies, testing $dv = \omega$ against $\lambda_\sigma$ gives
+\begin{equation}
+    \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} \label{eq:feec_row2_weak_down_only}
+\end{equation}
+without invoking \Cref{thm:green_identity} or adding a boundary term, since row
+2 does not contain $\delta(du)$. Therefore, by
+\Cref{rem:feec_essential_vs_natural}, leaving $\psi_\tau$ free on the boundary
+enforces $\trn u = 0$ (which implies $\trn(\delta u) = 0$), whereas pinning
+$\psi_\tau = 0$ removes the boundary $\lambda_\tau$ basis functions and imposes
+$\trt(\delta u) = 0$; neither the absolute $\trn(du) = 0$ nor the relative
+$\trt u = 0$ (and $\trt(du) = 0$) conditions are enforced because the boundary
+term $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ is
+absent. However, that if one assembles $(S_k^\Gamma)^\down$ on the relative
+cochain complex, boundary $k$-simplices are pinned alongside boundary
+$(k - 1)$-simplices, which additionally restricts the trial space to
+$\trt u = 0$. The fact that $\trt u$ is unconstrained under relative boundary
+conditions can also be understood through the (coexact) gauge freedom of
+$S_k^\down$. By \Cref{lem:sublaplacian_ranks},
+$\ker(S_k^\down) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$; shifting a
+solution by any coexact $k$-form $u \mapsto u + \delta\beta$ leaves $\delta u$
+unchanged while shifting $\trt u$ by an arbitrary $\trt(\delta\beta)$.
 
 \subsection{Summary of boundary conditions, terminology, and vector-calculus
     proxies}
 \label{sec:bc_summary}
-
-Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
-the DEC and FEEC normal-trace derivations
-(\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
-of purely relative and purely absolute homogeneous boundary conditions for the
-Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely relative
-conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are pinned to
-zero; under purely absolute conditions, they remain free and carry their
-unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
 
 \begin{table}[h]
     \centering
@@ -1697,28 +1743,47 @@ unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
     \end{tabular}
     \caption{Summary of relative and absolute homogeneous boundary conditions
         across the three coupled degrees of the Hodge $k$-Laplacian. Unshaded
-        entries are governed by the up-Laplacian $L_k^\up$ (boundary
-        $k$-simplices, $\phi_\sigma$), while shaded entries are governed by the
-        down-Laplacian $L_k^\down$ (boundary $(k - 1)$-simplices, $\psi_\tau$).}
+        entries are governed by the up-Laplacian, while shaded entries are
+        governed by the down-Laplacian.}
     \label{tab:bc_3x2_summary}
 \end{table}
 
-Notice the degree shift between the two columns of \Cref{tab:bc_3x2_summary}:
-because $\trt$ preserves form degree, pinning a $k$-simplex DOF constrains the
-$k$-form directly, whereas $\trn$ lowers form degree by one, so leaving a
-$k$-simplex DOF free constrains the $(k + 1)$-form via its AFW flux-balance row.
-In particular, the two conditions on $u$ itself live on different boundary
-simplex degrees: $\trt u = 0$ is enforced on boundary $k$-simplices
-($\phi_\sigma = 0$), while $\trn u = 0$ is enforced on boundary
-$(k - 1)$-simplices ($\psi_\tau$ free).
-
-At the endpoint degrees, some conditions in \Cref{tab:bc_3x2_summary} become
-vacuous: at $k = 0$, there are no $(-1)$-simplices ($\delta u = 0$ and
-$\trn u = 0$ identically), so only the $0$-simplex boundary DOFs ($\phi_v$) are
-relevant, enforcing $\trt u = 0$ (relative) or $\trn(du) = 0$ (absolute); at
-$k = n$, there are no $n$-simplices in $\partial K$ ($du = 0$ and $\trt u = 0$
-identically), so only the $(n - 1)$-simplex boundary DOFs ($\psi_\tau$) are
-relevant, enforcing $\trt(\delta u) = 0$ (relative) or $\trn u = 0$ (absolute).
+Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
+the DEC and FEEC normal-trace derivations
+(\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
+of purely relative and purely absolute homogeneous boundary conditions for the
+Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely relative
+conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are pinned to
+zero; under purely absolute conditions, they remain free and carry their
+unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
+There are three structural patterns in \Cref{tab:bc_3x2_summary} that are worth
+highlighting:
+\begin{enumerate}
+    \item The degree shift between the two columns of \Cref{tab:bc_3x2_summary}:
+          because $\trt$ preserves form degree, pinning a $k$-simplex DOF
+          constrains the $k$-form directly, whereas $\trn$ lowers form degree by
+          one, so leaving a $k$-simplex DOF free constrains the $(k + 1)$-form
+          via its AFW flux-balance row. In particular, the two conditions on $u$
+          itself live on different boundary simplex degrees: $\trt u = 0$ is
+          enforced on boundary $k$-simplices ($\phi_\sigma = 0$), while
+          $\trn u = 0$ is enforced on boundary $(k - 1)$-simplices ($\psi_\tau$
+          free).
+    \item Vacuous conditions at the endpoint degrees: at $k = 0$, there are no
+          $(-1)$-simplices ($\delta u = 0$ and $\trn u = 0$ identically), so
+          only the $0$-simplex boundary DOFs ($\phi_v$) are relevant, enforcing
+          $\trt u = 0$ (relative) or $\trn(du) = 0$ (absolute); at $k = n$,
+          there are no $n$-simplices in $\partial K$ ($du = 0$ and $\trt u = 0$
+          identically), so only the $(n - 1)$-simplex boundary DOFs
+          ($\psi_\tau$) are relevant, enforcing $\trt(\delta u) = 0$ (relative)
+          or $\trn u = 0$ (absolute).
+    \item Diagonal partitioning by sub-Laplacians: $S_k^\up$ governs every
+          condition controlled by boundary $k$-simplices ($\phi_\sigma = 0$
+          $\phi_\sigma$ free), while $S_k^\down$ governs every condition
+          controlled by boundary $(k - 1)$-simplices ($\psi_\tau = 0$ and
+          $\trn(\delta u) = 0$). In particular, the two traces of $u$ itself
+          belong to opposite sub-Laplacians: $\trt u = 0$ is controlled by
+          $S_k^\up$, whereas $\trn u = 0$ is controlled by $S_k^\down$.
+\end{enumerate}
 
 \paragraph{Specialization to 1D, 2D, and 3D vector-calculus proxies.}
 
