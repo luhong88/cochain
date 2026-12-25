@@ -1080,8 +1080,9 @@ primal simplices via the de Rham map $\mathcal{R}_k$ \eqref{eq:de_rham_map},
 while dual fluxes are obtained by integrating Hodge-dual forms over dual cells.
 At the boundary $|\partial K|$, dual cells are truncated and expose boundary
 faces whose fluxes encode the normal traces of $u$ and $du$; as we show below,
-retaining or discarding these truncated boundary dual cells switches between
-normal and tangential boundary conditions.
+keeping the boundary primal unknowns free alongside these truncated dual-cell
+equations, or pinning them and discarding the corresponding dual-cell rows,
+switches between normal and tangential boundary conditions.
 
 \paragraph{Dual flux balance.}
 
@@ -1259,13 +1260,13 @@ Each row of \eqref{eq:dec_row1_alg} and \eqref{eq:dec_row2_alg} enforces
 \Cref{thm:stokes} on a dual cell ($\star\tau$ in row~1 and $\star\sigma$ in
 row~2). At an interior simplex, the dual cell is completely enclosed inside
 $|K|$ and carries no boundary cap, so the right-hand side vanishes identically.
-At a boundary simplex $\tau$ or $\sigma \in \partial K$, the dual cell is
+At a boundary simplex $\tau$ and $\sigma \in \partial K$, the dual cell is
 truncated at $|\partial K|$ and exposes a boundary dual cap, presenting two
 complementary ways to specify the discrete system.
 
 One approach is to keep the boundary unknowns $\psi_\tau$ and $\phi_\sigma$ free
-and retaining the unmodified AFW rows \eqref{eq:dec_row1_alg} and
-\eqref{eq:dec_row2_alg} with zero external boundary load reproduces
+and retain the unmodified AFW rows \eqref{eq:dec_row1_alg} and
+\eqref{eq:dec_row2_alg} with zero external boundary load; this reproduces
 \eqref{eq:afw_mixed} directly and forces the exposed cap fluxes
 $\int_{\star_\partial \tau}\star u$ and $\int_{\star_\partial \sigma}\star(du)$
 to vanish up to Hodge-star discretization error. Since $\trn\beta = 0$ if and
@@ -1276,7 +1277,7 @@ $\trn(\delta u) = 0$ is also enforced discretely: for $k \ge 2$,
 left-multiplying the first row $\star_{k-1}\psi = d_{k-1}^T \star_k \phi$ by
 $d_{k-2}^T$ gives
 \begin{equation}
-    d_{k-2}^T \star_{k-1} \psi = d_{k-2}^T d_{k-1}^T \star_k \phi = 0
+    d_{k-2}^T \star_{k-1} \psi = d_{k-2}^T d_{k-1}^T \star_k \phi = 0,
 \end{equation}
 where the second equality follows from $d_{k-1} d_{k-2} = 0$. Comparing this
 equation with \eqref{eq:dec_general_codiff_flux} at $j = k - 1$ (with
@@ -1306,14 +1307,15 @@ $\tau, \sigma \in \partial K$, but it does leave the exposed normal cap fluxes
 $\int_{\star_\partial \tau}\star u$ and $\int_{\star_\partial \sigma}\star(du)$
 as unconstrained unknowns rather than forcing them to zero (e.g., even if
 $\phi_\sigma = 0$ for all $\sigma \in \partial K$,
-$[d_{k-1}^T \star_k \phi]_\tau$ is not necessarily zero). Because this boundary
+$[d_{k-1}^T \star_k \phi]_\tau$ is not necessarily zero because interior cofaces
+$\sigma \ge \tau$ can carry nonzero $\phi_\sigma$). Because this boundary
 restriction induces relative cohomology on $C^\bullet(K, \partial K)$,
-tangential boundary conditions are also known as \emph{relative} boundary
-conditions.
+tangential boundary conditions are also known as relative boundary conditions.
 
-Thus, in DEC, keeping versus discarding the truncated boundary dual cells acts
-as a binary switch between zeroing the normal cap fluxes (absolute conditions)
-and pinning the primal boundary values while releasing the normal fluxes
+Thus, at each boundary simplex in DEC, keeping the boundary primal unknowns free
+alongside their truncated dual-cell rows zeroes the exposed normal cap fluxes
+(absolute conditions), whereas pinning the boundary primal values and dropping
+those rows enforces the tangential traces while releasing the normal fluxes
 (relative conditions). Notice also that pinning primal boundary simplices is
 purely topological and independent of the Hodge star, whereas normal boundary
 conditions inherit metric dependence from the dual cells and $\star_k$.
@@ -1591,31 +1593,36 @@ vanish identically by \Cref{lem:tr_whitney}. At boundary simplices
 $\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ in
 \eqref{eq:feec_row1_weak} and
 $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ in
-\eqref{eq:feec_row2_weak} vanishes in one of the following two complementary
-ways.
+\eqref{eq:feec_row2_weak} vanish in one of the following two complementary ways.
 
-First, we can keep the boundary Whitney basis functions associated with $\tau$
-and $\sigma \in \partial K$ in both the trial and test spaces (which preserves
-the nonzero tangential traces $\trt\lambda_\tau$ and $\trt\lambda_\sigma$ by
-\Cref{lem:tr_whitney}), but weakly enforce the homogeneous normal boundary
-conditions $\trn u = 0$ and $\trn(du) = 0$, up to Galerkin projection error into
-$\mathcal{P}_1^-\Lambda^\bullet(K)$, by requiring
+First, when the continuum solution satisfies the homogeneous normal boundary
+conditions $\trn u = 0$ and $\trn(du) = 0$ on $|\partial K|$, the boundary
+pairings on the right-hand sides of \eqref{eq:feec_row1_weak} and
+\eqref{eq:feec_row2_weak} vanish even when we keep the boundary Whitney basis
+functions ($\tau, \sigma \in \partial K$, where
+$\trt\lambda_\tau, \trt\lambda_\sigma \neq 0$ by \Cref{lem:tr_whitney}) in both
+the trial and test spaces. Substituting the discrete Whitney expansions
+\eqref{eq:feec_row1_alg} and \eqref{eq:feec_row2_alg} therefore reproduces the
+unmodified AFW mixed system \eqref{eq:afw_mixed} with volume load $f$ alone. In
+the discrete setting, because the retained boundary test functions carry nonzero
+tangential traces on $|\partial K|$, solving \eqref{eq:afw_mixed} enforces the
+normal conditions $\trn u = 0$ and $\trn(du) = 0$ weakly via
 $\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)} = 0$ and
-$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$. This
-setup then forces the left-hand sides \eqref{eq:feec_row1_alg} and
-\eqref{eq:feec_row2_alg} to zero and reproduces the unmodified AFW mixed system
-\eqref{eq:afw_mixed} with volume load $f$. Just as in DEC, the automatic
-condition $\trn(\delta u) = 0$ holds discretely as well: for $k \ge 2$, testing
-\Cref{thm:green_identity} against $\lambda_\rho$ for boundary $(k - 2)$-simplex
-$\rho$ gives
+$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$, up to
+Galerkin projection error into $\mathcal{P}_1^-\Lambda^\bullet(K)$. Just as in
+DEC, the automatic condition $\trn(\delta u) = 0$ holds discretely as well: for
+$k \ge 2$, applying \Cref{thm:green_identity} with $\alpha = \lambda_\rho$ for a
+boundary $(k - 2)$-simplex $\rho \in \partial K$ and $\beta = v = \delta u$ (so
+$\delta v = \delta^2 u = 0$) gives
 \begin{equation}
-    \langle d\lambda_\rho, v \rangle_{L^2(|K|)} = \langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)},
+    \langle d\lambda_\rho, v \rangle_{L^2(|K|)} = \langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)}.
 \end{equation}
-The left-hand side of this equation is equivalent to $d_{k-2}^TM_{k-1}\psi$,
-which is required by the AFW system to be zero, because left-multiplying the
-first AFW row $M_{k-1}\psi = d_{k-1}^T M_k\phi$ by $d_{k-2}^T$ gives
+In the Whitney basis, the left-hand side of this equation equals
+$[d_{k-2}^T M_{k-1}\psi]_\rho$, which is forced to zero by the AFW system
+because left-multiplying the first AFW row $M_{k-1}\psi = d_{k-1}^T M_k\phi$ by
+$d_{k-2}^T$ gives
 \begin{equation}
-    d_{k-2}^TM_{k-1}\psi = (d_{k-2}^Td_{k-1}^T)M_k\phi = 0.
+    d_{k-2}^T M_{k-1}\psi = (d_{k-2}^T d_{k-1}^T)M_k\phi = 0.
 \end{equation}
 Therefore, the AFW system enforces $\trn(\delta u) = 0$ weakly by enforcing
 $\langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)} = 0$. In
@@ -1629,16 +1636,17 @@ $\operatorname{span}\{\lambda_\alpha : \alpha \notin \partial K\}$ by removing
 the boundary Whitney basis functions from both the trial and test spaces; this
 is equivalent to pinning $\psi_\tau = 0$ and $\phi_\sigma = 0$ on $\partial K$
 and assembling the AFW system on the boundary-restricted complex
-$(C^\bullet(K, \partial K), d^{\partial K}, M^{\partial K})$. The trial space
-restriction enforces the homogeneous tangential boundary conditions
-$\trt(\delta u) = 0$ and $\trt u = 0$ strongly (with $\trt(du) = 0$ implied
-automatically); the test space restriction makes $\trt\lambda_\tau = 0$ and
-$\trt\lambda_\sigma = 0$ on every remaining test function by
-\Cref{lem:tr_whitney}, and thus the boundary pairings on the right-hand sides of
-\eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak} vanish identically
-without constraining $\trn u$ or $\trn(du)$. In variational terminology,
-boundary conditions imposed strongly by restricting the admissible trial and
-test spaces ahead of time are called essential boundary conditions.
+$(C^\bullet(K, \partial K), d^{\partial K}, M^{\partial K})$. By
+\Cref{lem:tr_whitney}, the trial space restriction enforces the homogeneous
+tangential boundary conditions $\trt(\delta u) = 0$ and $\trt u = 0$ strongly
+(with $\trt(du) = 0$ implied automatically), while the test space restriction
+makes $\trt\lambda_\tau = 0$ and $\trt\lambda_\sigma = 0$ on every remaining
+test function; the boundary pairings on the right-hand sides of
+\eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak} therefore vanish
+identically without constraining $\trn u$ or $\trn(du)$. In variational
+terminology, boundary conditions imposed strongly by restricting the admissible
+trial and test spaces ahead of time are called \emph{essential} boundary
+conditions.
 
 In short, each boundary pairing in \Cref{prop:feec_weak_identities} acts as a
 binary switch mirroring the truncated dual-cell switch of \Cref{sec:bc_dec}:
@@ -1830,9 +1838,9 @@ $\symbf{t}$).
     \label{tab:discrete_bc_by_degree}
 \end{table}
 
-\begin{remark}[Proxy dictionary, duality, and sub-Laplacians]
+\begin{remark}[Proxy dictionary and duality]
     \label{rem:form_vs_proxy_bc}
-    Three structural patterns in \Cref{tab:discrete_bc_by_degree} are worth
+    Two structural patterns in \Cref{tab:discrete_bc_by_degree} are worth
     highlighting (expanding on \Cref{rem:cont_trace_vs_proxy}):
     \begin{enumerate}
         \item \emph{Duality across degrees:} Across every dimension $n$,
