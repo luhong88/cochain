@@ -851,8 +851,10 @@ discrete theories (e.g., Sobolev trace spaces, operator domains, convergence) is
 outside of the scope of this note; readers interested in this subject can refer
 to \cite{Schwarz1995, ArnoldFalkWinther2006, Arnold2018, Licht2016}.
 
-\subsection{Tangential and normal traces}
+\subsection{Continuum traces and Hodge boundary conditions}
 \label{sec:bc_traces}
+
+\paragraph{Trace operators.}
 
 As we will show in this section, absolute and relative boundary conditions can
 be understood in terms of requirements on the tangential and normal components
@@ -933,6 +935,8 @@ repeatedly in the derivations below.
                          \in \Omega^{n-1}(|K|). \label{eq:stokes_domain}
     \end{equation}
 \end{theorem}
+
+\paragraph{Continuum codifferential.}
 
 With the Hodge star $\star$, the space $\Omega^k(|K|)$ carries the $L^2$ inner
 product
@@ -1020,70 +1024,74 @@ $\delta$, $d$, and $\star$:
     the graded Leibniz rule on a $(j - 1)$-form.
 \end{proof}
 
-\subsection{Relative (tangential) boundary conditions}
-\label{sec:bc_relative_discretization}
+\paragraph{Continuum Hodge boundary-value problem.}
 
-For the mesh boundary subcomplex $\partial K \subseteq K$, the simplicial
-inclusion map $\iota_{\partial K} : \partial K \to K$ induces the cochain
-pullback
+For a smooth source $\omega \in \Omega^k(|K|)$, the continuum Hodge
+$k$-Laplacian equation $d\delta u + \delta d u = \omega$ can be written in mixed
+form (mirroring the discrete AFW system \eqref{eq:afw_mixed}) as
 \begin{equation}
-    \trt_{\partial K} : C^k(K)
-    \longrightarrow C^k(\partial K), \qquad [\trt_{\partial K}\phi]_\sigma
-    =               \phi_\sigma \quad \forall\, \sigma
-    \in             \partial K, \label{eq:discrete_tangential_trace}
+    v = \delta u, \qquad dv + \delta(du) = \omega \label{eq:strong_hodge_system}
 \end{equation}
-which defines the discrete tangential trace of $\phi$ on $\partial K$ via
-elementwise restriction. A homogeneous tangential condition
-$\trt_{\partial K} \phi = 0$ is therefore imposed by pinning $\phi_\sigma = 0$
-on all $k$-simplices $\sigma \in \partial K$. Boundary conditions that can be
-enforced this way are sometimes also known as essential boundary conditions.
+for $u \in \Omega^k(|K|)$ and $v \in \Omega^{k-1}(|K|)$. Because
+\eqref{eq:strong_hodge_system} couples $u$ to both $du \in \Omega^{k+1}(|K|)$
+and $v = \delta u \in \Omega^{k-1}(|K|)$, homogeneous boundary conditions on
+$|\partial K|$ constrain all three coupled degrees via one of two complementary
+trace families:
+\begin{itemize}
+    \item Tangential boundary conditions: $\trt u = 0$ and $\trt(\delta u) = 0$
+          on $|\partial K|$, with $\trt(du) = 0$ implied automatically.
+    \item Normal boundary conditions: $\trn u = 0$ and $\trn(du) = 0$ on
+          $|\partial K|$, with $\trn(\delta u) = 0$ implied automatically.
+\end{itemize}
+In each family, the third condition is an automatic consequence of the
+corresponding trace condition on $u$. Because the boundary pullback
+$\trt = \iota_\partial^*$ commutes with the exterior derivative (i.e.,
+$\trt(du) = d_\partial(\trt u)$), imposing $\trt u = 0$ automatically forces
+$\trt(du) = 0$. Symmetrically, imposing $\trn u = 0$ automatically forces
+$\trn(\delta u) = 0$: this holds vacuously at $k = 0$ (where $\delta u = 0$) and
+$k = 1$ (where $\delta u$ is a $0$-form, whose normal trace vanishes
+identically), while for $k \ge 2$, combining \Cref{lem:cont_codiff_star} with
+$\trt \circ \, d = d_\partial \circ \trt$ yields
+\begin{equation}
+    \trt\bigl( \star(\delta u) \bigr)
+    = (-1)^k \trt\bigl( d(\star u) \bigr)
+    = (-1)^k d_\partial\bigl( \trt(\star u) \bigr),
+\end{equation}
+and applying $\star_\partial^{-1}$ via \eqref{eq:cont_normal_trace} together
+with \eqref{eq:cont_codiff_star_bd} at degree $j = k - 1$ (with $\eta = \trn u$,
+so $\star_\partial\eta = \trt(\star u)$) gives
+\begin{equation}
+    \trn(\delta u) = (-1)^k
+                     \star_\partial^{-1} d_\partial\bigl( \trt(\star u) \bigr)
+                   = -\delta_\partial(\trn u). \label{eq:normal_trace_codiff}
+\end{equation}
 
-Because the Hodge Laplacian $L_k = d_{k-1}\delta_k + \delta_{k+1}d_k$ couples
-$\phi \in C^k(K)$ to both $d_k\phi \in C^{k+1}(K)$ and
-$\psi = \delta_k\phi \in C^{k-1}(K)$, the homogeneous tangential boundary
-condition needs to be enforced in all three cochain groups when solving
-\eqref{eq:primal_systems} or the equivalent AFW mixed system
-\eqref{eq:afw_mixed}: $\trt\psi = 0$, $\trt\phi = 0$, and $\trt d_k\phi = 0$.
-The last condition does not need to be enforced explicitly; because $\partial K$
-is closed under taking faces, $\trt_{\partial K} \phi = 0$ automatically forces
-$\trt_{\partial K}(d_k\phi) = 0$ on all $(k + 1)$-simplices of $\partial K$.
-However, in practice, it is often more convenient to construct the
-boundary-restricted cochain complex
-$(C^\bullet(K,\partial K), d^{\partial K}, M^{\partial K})$ or
-$(C^\bullet(K,\partial K), d^{\partial K}, \star^{\partial K})$ first, so that
-the Hodge Laplacians derived from the restricted cochain complex automatically
-satisfy the homogeneous tangential boundary condition for all $k$. Because this
-boundary restriction induces relative cohomology on the restricted cochain
-complex, tangential boundary conditions are also known as relative boundary
-conditions.
+In the next two subsections, we discretize \eqref{eq:strong_hodge_system} via
+DEC and FEEC. Although the two frameworks handle boundary terms very
+differently, both arrive at the same discrete prescription for enforcing
+homogeneous tangential and normal boundary conditions on the AFW system
+\eqref{eq:afw_mixed}.
 
-Because the tangential trace is built on the inclusion map, it is purely
-topological and independent of the mass matrices; this is to be contrasted with
-the normal trace, which inherits metric dependence from the Hodge star.
+\subsection{Discretization via DEC}
+\label{sec:bc_dec}
 
-\subsection{Absolute (normal) boundary conditions via DEC}
-\label{sec:bc_dec_normal}
+In DEC, primal cochains are obtained by integrating differential forms over
+primal simplices via the de Rham map $\mathcal{R}_k$ \eqref{eq:de_rham_map},
+while dual fluxes are obtained by integrating Hodge-dual forms over dual cells.
+At the boundary $|\partial K|$, dual cells are truncated and expose boundary
+faces whose fluxes encode the normal traces of $u$ and $du$; as we show below,
+retaining or discarding these truncated boundary dual cells switches between
+normal and tangential boundary conditions.
 
-Unlike the relative boundary condition, we cannot in general impose a discrete
-normal condition by pinning a set of simplices ``perpendicular'' to
-$\partial K$, not least because interior simplices touching $\partial K$ meet
-the boundary at arbitrary angles on an unstructured mesh. As we will see, normal
-boundary conditions are analyzed very differently in DEC and FEEC, and we will
-develop the two theories separately; nevertheless, the two theories reach the
-same prescription for how to enforce homogeneous normal boundary conditions in
-the discrete setting.
+\paragraph{Dual flux balance.}
 
-For a $k$-form $u \in \Omega^k(|K|)$, determining its normal trace
-\eqref{eq:cont_normal_trace} requires first identifying the tangential trace of
-$\star u$, which is an $(n - k)$-form, before mapping it back to a
-$(k - 1)$-form via the inverse boundary Hodge star. In DEC, this procedure
-translates into first integrating $\star u$ via the dual de Rham map over dual
-$(n - k)$-cells at the boundary $|\partial K|$, before mapping the resulting
-dual cochain back to primal $(k - 1)$-cochains. More precisely, such boundary
-$(n - k)$-cells are what are known as the boundary dual caps
-$\star_\partial\tau$ of the primal $(k - 1)$-simplices $\tau \in \partial K$. In
-other words, the discrete normal fluxes of $u$ are naturally indexed by boundary
-$(k - 1)$-simplices in DEC.
+For a $k$-form $u \in \Omega^k(|K|)$, its normal trace
+\eqref{eq:cont_normal_trace} is determined by the tangential trace of the
+$(n - k)$-form $\star u$ on $|\partial K|$. In DEC, integrating $\star u$ over
+the $(n - k)$-dimensional faces of the dual complex lying along $|\partial K|$
+naturally indexes the discrete normal fluxes of $u$ by boundary
+$(k - 1)$-simplices $\tau \in \partial K$, via their boundary dual caps
+$\star_\partial\tau$.
 
 \begin{definition}[Boundary dual cap]
     \label{def:boundary_dual_cap}
@@ -1192,13 +1200,10 @@ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
     primal $k$-simplex in $K$.
 \end{proof}
 
-\begin{proposition}[DEC flux balance and normal boundary conditions]
-    \label{prop:dec_natural_bc}
-    Let $u \in \Omega^k(|K|)$ be a smooth $k$-form solving
-    \begin{equation}
-        dv + \delta(du) = \omega \label{eq:strong_hodge_system}
-    \end{equation}
-    with $v = \delta u \in \Omega^{k-1}(|K|)$ and source
+\begin{proposition}[DEC dual flux-balance identities]
+    \label{prop:dec_flux_balance}
+    Let $u \in \Omega^k(|K|)$ and $v = \delta u \in \Omega^{k-1}(|K|)$ be smooth
+    forms solving \eqref{eq:strong_hodge_system} with source
     $\omega \in \Omega^k(|K|)$. Then for every $(k - 1)$-simplex $\tau$ of $K$
     (when $k \ge 1$) and every $k$-simplex $\sigma$ of $K$ (when $k < n$),
     \begin{align}
@@ -1233,71 +1238,94 @@ Now let $\phi = \mathcal{R}_k u \in C^k(K)$ and
 $\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ be the primal cochains obtained via
 the de Rham map \eqref{eq:de_rham_map}. Because the diagonal Hodge star
 $\star_j$ approximates the dual de Rham map and
-$d_j\mathcal R_j = \mathcal R_{j+1} d$ by \Cref{thm:stokes}, we can write
+$d_j\mathcal{R}_j = \mathcal{R}_{j+1} d$ by \Cref{thm:stokes}, we have
 $\star_k \phi \approx \tilde{\mathcal{R}}_k(\star u)$,
 $\star_{k-1}\psi \approx \tilde{\mathcal{R}}_{k-1}(\star v)$,
 $\star_k d_{k-1}\psi \approx \tilde{\mathcal{R}}_k(\star dv)$, and
-$\star_{k+1} d_k\phi \approx \tilde{\mathcal{R}}_{k+1}(\star du)$, with the
-volume load
-$f = \star_k \mathcal R_k\omega \approx \tilde{\mathcal{R}}_k(\star\omega)$.
+$\star_{k+1} d_k\phi \approx \tilde{\mathcal{R}}_{k+1}(\star du)$, with volume
+load
+$f = \star_k \mathcal{R}_k\omega \approx \tilde{\mathcal{R}}_k(\star\omega)$.
 Substituting these approximations into \eqref{eq:dec_row1_flux} and
-\eqref{eq:dec_row2_flux} under the condition of zero external boundary loads
-$\int_{\star_\partial \tau}\star u = 0$ (i.e., $\trn u = 0$) and
-$\int_{\star_\partial \sigma}\star(du) = 0$ (i.e., $\trn(du) = 0$) at boundary
-simplices $\tau, \sigma \in \partial K$ results in the AFW system
-\eqref{eq:afw_mixed}, up to Hodge-star discretization error. In other words,
-solving \eqref{eq:primal_systems} or \eqref{eq:afw_mixed} with the volume load
-$f$ alone automatically imposes, up to discretization error, the pair of
-homogeneous normal conditions $\trn u = 0$ and $\trn(du) = 0$, without any
-modifications to the linear systems or the underlying cochain complex. Boundary
-conditions that are automatically enforced in this way are sometimes also known
-as natural boundary conditions. Because the underlying cochain complex and its
-(absolute) cohomology remain intact, normal boundary conditions are also known
-as absolute boundary conditions.
+\eqref{eq:dec_row2_flux} yields the boundary-augmented AFW equations (up to
+Hodge-star discretization error):
+\begin{align}
+    -\left[ \star_{k-1}\psi \right]_\tau + \left[ d_{k-1}^T \star_k \phi \right]_\tau                       & \approx -(-1)^k \mathbb{1}_{\tau \in \partial K} \int_{\star_\partial \tau} \star u, \label{eq:dec_row1_alg}      \\
+    \left[ \star_k d_{k-1}\psi \right]_\sigma + \left[ d_k^T \star_{k+1} d_k \phi \right]_\sigma - f_\sigma & \approx (-1)^k \mathbb{1}_{\sigma \in \partial K} \int_{\star_\partial \sigma} \star(du). \label{eq:dec_row2_alg}
+\end{align}
 
-\begin{remark}[Relative vs.\ absolute conditions from DEC dual flux balance]
-    \label{rem:dec_essential_vs_natural}
-    Although \Cref{prop:dec_natural_bc} was derived to explain homogeneous
-    absolute (natural) boundary conditions, the flux-balance identities
-    \eqref{eq:dec_row1_flux}--\eqref{eq:dec_row2_flux} also clarify how relative
-    (essential) boundary conditions behave in DEC. Each row of the AFW system
-    \eqref{eq:afw_mixed} enforces Stokes' theorem on a dual cell ($\star\tau$ in
-    row~1 and $\star\sigma$ in row~2). At an interior simplex
-    ($\tau, \sigma \notin \partial K$), the dual cell is completely enclosed
-    inside $|K|$ and carries no boundary cap; at a boundary simplex
-    ($\tau, \sigma \in \partial K$), the dual cell is truncated at
-    $|\partial K|$ and exposes a boundary dual cap ($\star_\partial\tau$ or
-    $\star_\partial\sigma$), giving a complementary binary choice:
-    \begin{itemize}
-        \item \emph{Absolute (natural):} Keeping the boundary unknowns
-              $\psi_\tau$ and $\phi_\sigma$ free and retaining the flux-balance
-              rows on the truncated dual cells $\star\tau$ and $\star\sigma$
-              with zero external boundary load forces the exposed cap fluxes
-              $\int_{\star_\partial \tau}\star u$ and
-              $\int_{\star_\partial \sigma}\star(du)$ to vanish, imposing
-              $\trn u = 0$ and $\trn(du) = 0$.
-        \item \emph{Relative (essential):} Pinning $\psi_\tau = 0$ and
-              $\phi_\sigma = 0$ on $\partial K$ imposes $\trt(\delta u) = 0$ and
-              $\trt u = 0$ directly on the primal boundary simplices. Then, when
-              forming the linear system, we eliminate the rows and columns
-              involving boundary simplices. While the flux-balance identities
-              \eqref{eq:dec_row1_flux} and \eqref{eq:dec_row2_flux} still hold
-              at $\tau, \sigma \in \partial K$, but their right-hand-side normal
-              cap fluxes $\int_{\star_\partial \tau}\star u$ and
-              $\int_{\star_\partial \sigma}\star(du)$ are left as unknowns and
-              do not appear in the restricted linear system.
-    \end{itemize}
-    Thus, keeping vs.\ discarding the truncated boundary dual cells acts as a
-    switch between zeroing the normal cap fluxes and pinning the primal
-    tangential values while releasing the normal fluxes.
-\end{remark}
+\paragraph{Tangential and normal boundary conditions.}
 
-\subsection{Absolute (normal) boundary conditions via FEEC}
-\label{sec:bc_feec_normal}
+Each row of \eqref{eq:dec_row1_alg} and \eqref{eq:dec_row2_alg} enforces
+\Cref{thm:stokes} on a dual cell ($\star\tau$ in row~1 and $\star\sigma$ in
+row~2). At an interior simplex, the dual cell is completely enclosed inside
+$|K|$ and carries no boundary cap, so the right-hand side vanishes identically.
+At a boundary simplex $\tau$ or $\sigma \in \partial K$, the dual cell is
+truncated at $|\partial K|$ and exposes a boundary dual cap, presenting two
+complementary ways to specify the discrete system.
+
+One approach is to keep the boundary unknowns $\psi_\tau$ and $\phi_\sigma$ free
+and retaining the unmodified AFW rows \eqref{eq:dec_row1_alg} and
+\eqref{eq:dec_row2_alg} with zero external boundary load reproduces
+\eqref{eq:afw_mixed} directly and forces the exposed cap fluxes
+$\int_{\star_\partial \tau}\star u$ and $\int_{\star_\partial \sigma}\star(du)$
+to vanish up to Hodge-star discretization error. Since $\trn\beta = 0$ if and
+only if $\trt(\star\beta) = 0$, this imposes the homogeneous normal boundary
+conditions $\trn u = 0$ and $\trn(du) = 0$ without modifying the linear system
+or the underlying cochain complex. Moreover, the automatic condition
+$\trn(\delta u) = 0$ is also enforced discretely: for $k \ge 2$,
+left-multiplying the first row $\star_{k-1}\psi = d_{k-1}^T \star_k \phi$ by
+$d_{k-2}^T$ gives
+\begin{equation}
+    d_{k-2}^T \star_{k-1} \psi = d_{k-2}^T d_{k-1}^T \star_k \phi = 0
+\end{equation}
+where the second equality follows from $d_{k-1} d_{k-2} = 0$. Comparing this
+equation with \eqref{eq:dec_general_codiff_flux} at $j = k - 1$ (with
+$\beta = v$ and $\delta v = 0$) shows that the discrete boundary cap flux
+$\int_{\star_\partial \rho}\star(\delta u)$ is forced to be zero on every
+boundary $(k - 2)$-simplex $\rho \in \partial K$ up to discretization error.
+Because the full cochain complex $(C^\bullet(K), d, \star)$ and its (absolute)
+cohomology remain intact, normal boundary conditions are also known as absolute
+boundary conditions.
+
+The complementary choice is to prescribe the primal boundary values directly via
+the tangential boundary conditions and release the normal cap fluxes. Under the
+de Rham map \eqref{eq:de_rham_map}, the homogeneous tangential trace conditions
+$\trt u = 0$ and $\trt(\delta u) = 0$ on $|\partial K|$ force
+$\phi_\sigma = \int_\sigma u = 0$ and $\psi_\tau = \int_\tau v = 0$ on all
+boundary simplices $\sigma, \tau \in \partial K$. Because $\partial K$ is closed
+under taking faces, pinning $\phi_\sigma = 0$ on $\partial K$ automatically
+forces $[d_k\phi]_\nu = 0$ on all boundary $(k + 1)$-simplices
+$\nu \in \partial K$, reflecting the implied condition $\trt(du) = 0$. When
+forming the discrete linear system, we eliminate the pinned boundary columns and
+drop the flux-balance rows at $\tau, \sigma \in \partial K$, which is equivalent
+to assembling the AFW system on the boundary-restricted cochain complex
+$(C^\bullet(K, \partial K), d^{\partial K}, \star^{\partial K})$ of
+\eqref{eq:restricted_dm}. This procedure does not invalidate the flux-balance
+identities \eqref{eq:dec_row1_flux} and \eqref{eq:dec_row2_flux} on
+$\tau, \sigma \in \partial K$, but it does leave the exposed normal cap fluxes
+$\int_{\star_\partial \tau}\star u$ and $\int_{\star_\partial \sigma}\star(du)$
+as unconstrained unknowns rather than forcing them to zero (e.g., even if
+$\phi_\sigma = 0$ for all $\sigma \in \partial K$,
+$[d_{k-1}^T \star_k \phi]_\tau$ is not necessarily zero). Because this boundary
+restriction induces relative cohomology on $C^\bullet(K, \partial K)$,
+tangential boundary conditions are also known as \emph{relative} boundary
+conditions.
+
+Thus, in DEC, keeping versus discarding the truncated boundary dual cells acts
+as a binary switch between zeroing the normal cap fluxes (absolute conditions)
+and pinning the primal boundary values while releasing the normal fluxes
+(relative conditions). Notice also that pinning primal boundary simplices is
+purely topological and independent of the Hodge star, whereas normal boundary
+conditions inherit metric dependence from the dual cells and $\star_k$.
+
+\subsection{Discretization via FEEC}
+\label{sec:bc_feec}
+
+\paragraph{Whitney forms and weak identities.}
 
 In FEEC, we restrict our analysis to a finite-dimensional subspace of
 $\Omega^k(|K|)$ spanned by the Whitney $k$-form basis functions. Here, we
-consider the lowest-order Whitney $k$-forms, which spans a subspace denoted by
+consider the lowest-order Whitney $k$-forms, which span a subspace denoted by
 $\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002, Arnold2018}; a
 Whitney basis $k$-form $\lambda_\sigma$ associated with the $k$-simplex
 $\sigma = \{v_0, \ldots, v_k\}$ is defined as
@@ -1325,8 +1353,8 @@ Gram matrix of the Whitney basis,
       \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
 \end{equation}
 
-We record three standard properties of Whitney forms before deriving the normal
-boundary conditions via Green's identity.
+We record three standard properties of Whitney forms before deriving the FEEC
+equivalent of \Cref{prop:dec_flux_balance} via Green's identity.
 
 \begin{lemma}[Dual-basis property of Whitney forms]
     \label{lem:dual_whitney}
@@ -1486,13 +1514,13 @@ boundary conditions via Green's identity.
     $\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}$.
 \end{proof}
 
-\begin{proposition}[FEEC weak identities and normal boundary conditions]
-    \label{prop:feec_natural_bc}
-    Let $u \in \Omega^k(|K|)$ be a smooth $k$-form solving
-    \eqref{eq:strong_hodge_system} with $v = \delta u \in \Omega^{k-1}(|K|)$ and
-    source $\omega \in \Omega^k(|K|)$. Then for every $(k - 1)$-simplex $\tau$
-    of $K$ (when $k \ge 1$) and every $k$-simplex $\sigma$ of $K$, testing
-    against the lowest-order Whitney basis functions
+\begin{proposition}[FEEC weak identities]
+    \label{prop:feec_weak_identities}
+    Let $u \in \Omega^k(|K|)$ and $v = \delta u \in \Omega^{k-1}(|K|)$ be smooth
+    forms solving \eqref{eq:strong_hodge_system} with source
+    $\omega \in \Omega^k(|K|)$. Then for every $(k - 1)$-simplex $\tau$ of $K$
+    (when $k \ge 1$) and every $k$-simplex $\sigma$ of $K$, testing against the
+    lowest-order Whitney basis functions
     $\lambda_\tau \in \mathcal{P}_1^-\Lambda^{k-1}(K)$ and
     $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$ gives
     \begin{align}
@@ -1515,7 +1543,7 @@ boundary conditions via Green's identity.
     both $du = 0$ and $\mathbb{1}_{\sigma \in \partial K} = 0$ hold identically.
 \end{proof}
 
-To see how \Cref{prop:feec_natural_bc} connects to the AFW mixed system
+To see how \Cref{prop:feec_weak_identities} connects to the AFW mixed system
 \eqref{eq:afw_mixed}, let us approximate the smooth forms $u$ and $v$ by
 discrete Whitney forms
 $u \approx \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'} \in \mathcal{P}_1^-\Lambda^k(K)$
@@ -1526,7 +1554,7 @@ $\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ by \Cref{lem:dual_whitney}), and
 define the consistent volume load
 $f_\sigma = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$. By
 \eqref{eq:whitney_gram_mass} and \Cref{lem:d_whitney}, the two terms on the
-left-hand side of \eqref{eq:feec_row1_weak} can be approximated as
+left-hand side of \eqref{eq:feec_row1_weak} become
 \begin{align}
     \langle \lambda_\tau, v \rangle_{L^2(|K|)}  & = \sum_{\tau'} \langle \lambda_\tau, \lambda_{\tau'} \rangle_{L^2(|K|)}\,\psi_{\tau'} = [M_{k-1}\psi]_\tau,                                  \\
     \langle d\lambda_\tau, u \rangle_{L^2(|K|)} & = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [\sigma'' : \tau]\,\langle \lambda_{\sigma''}, \lambda_{\sigma'} \rangle_{L^2(|K|)}\,\phi_{\sigma'} \\
@@ -1541,118 +1569,84 @@ In other words,
 Similarly, substituting
 $dv = \sum_{\sigma'} [d_{k-1}\psi]_{\sigma'}\lambda_{\sigma'}$ and
 $du = \sum_\nu [d_k\phi]_\nu\lambda_\nu$ from \Cref{lem:d_whitney} into the
-second row \eqref{eq:feec_row2_weak} gives
+left-hand side of \eqref{eq:feec_row2_weak} gives
 \begin{equation}
     \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} + \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - f_\sigma
     = [M_k d_{k-1}\psi]_\sigma
       + [d_k^T M_{k+1} d_k \phi]_\sigma
       - f_\sigma. \label{eq:feec_row2_alg}
 \end{equation}
-Setting the right-hand side of \eqref{eq:feec_row1_alg} and
-\eqref{eq:feec_row2_alg} to zero thus reproduces the AFW mixed system
-\eqref{eq:afw_mixed}. By \Cref{lem:tr_whitney}, $\trt\lambda_\tau \neq 0$ and
-$\trt\lambda_\sigma \neq 0$ on $|\partial K|$ for boundary simplices
-$\tau, \sigma \in \partial K$. Therefore, in FEEC, enforcing both rows of
-\eqref{eq:afw_mixed} with zero boundary load at boundary simplices imposes the
-same homogeneous absolute boundary pair $\trn u = 0$ and $\trn(du) = 0$ as in
-DEC, but weakly via
+
+\paragraph{Tangential and normal boundary conditions.}
+
+Recall that in a weak formulation, the trial space is the finite-dimensional
+space of candidate solutions from which the discrete unknowns $u$ and $v$ are
+expanded, whereas the test space is the space of weighting functions, such as
+$\lambda_\tau$ and $\lambda_\sigma$, against which the continuum system is
+integrated to form the discrete equations; in a Galerkin discretization, the
+trial and test spaces coincide. At interior simplices, the boundary terms on the
+right-hand sides of \eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak}
+vanish identically by \Cref{lem:tr_whitney}. At boundary simplices
+($\tau, \sigma \in \partial K$), the boundary pairings
+$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ in
+\eqref{eq:feec_row1_weak} and
+$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ in
+\eqref{eq:feec_row2_weak} vanishes in one of the following two complementary
+ways.
+
+First, we can keep the boundary Whitney basis functions associated with $\tau$
+and $\sigma \in \partial K$ in both the trial and test spaces (which preserves
+the nonzero tangential traces $\trt\lambda_\tau$ and $\trt\lambda_\sigma$ by
+\Cref{lem:tr_whitney}), but weakly enforce the homogeneous normal boundary
+conditions $\trn u = 0$ and $\trn(du) = 0$, up to Galerkin projection error into
+$\mathcal{P}_1^-\Lambda^\bullet(K)$, by requiring
 $\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)} = 0$ and
-$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$,
-respectively, and up to Galerkin projection error into
-$\mathcal{P}_1^-\Lambda^\bullet(K)$.
+$\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)} = 0$. This
+setup then forces the left-hand sides \eqref{eq:feec_row1_alg} and
+\eqref{eq:feec_row2_alg} to zero and reproduces the unmodified AFW mixed system
+\eqref{eq:afw_mixed} with volume load $f$. Just as in DEC, the automatic
+condition $\trn(\delta u) = 0$ holds discretely as well: for $k \ge 2$, testing
+\Cref{thm:green_identity} against $\lambda_\rho$ for boundary $(k - 2)$-simplex
+$\rho$ gives
+\begin{equation}
+    \langle d\lambda_\rho, v \rangle_{L^2(|K|)} = \langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)},
+\end{equation}
+The left-hand side of this equation is equivalent to $d_{k-2}^TM_{k-1}\psi$,
+which is required by the AFW system to be zero, because left-multiplying the
+first AFW row $M_{k-1}\psi = d_{k-1}^T M_k\phi$ by $d_{k-2}^T$ gives
+\begin{equation}
+    d_{k-2}^TM_{k-1}\psi = (d_{k-2}^Td_{k-1}^T)M_k\phi = 0.
+\end{equation}
+Therefore, the AFW system enforces $\trn(\delta u) = 0$ weakly by enforcing
+$\langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)} = 0$. In
+finite-element and variational terminology, boundary conditions that arise
+automatically from integration by parts, such as via \Cref{thm:green_identity},
+without restricting the trial or test spaces are called natural boundary
+conditions.
 
-\begin{remark}[The normal trace of $\delta u$]
-    \label{rem:normal_trace_delta_u}
-    In the discussion of relative boundary conditions, we noted that $L_k$
-    couples three cochain degrees ($k - 1$, $k$, and $k + 1$), with $\trt u = 0$
-    automatically implying $\trt(du) = 0$; by contrast, the DEC and FEEC
-    derivations (\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) produced only
-    the pair $\trn u = 0$ and $\trn(du) = 0$, with no mention of
-    $\trn(\delta u) = 0$. This condition is, in fact, implied by $\trn u = 0$
-    and is satisfied automatically. To see why, note that, in the continuum,
-    $\trn(\delta u) = 0$ holds vacuously for $k = 0$ (where $\delta u = 0$) and
-    $k = 1$ (where $\delta u$ is a $0$-form, whose normal trace vanishes
-    identically). For $k \ge 2$, combining \Cref{lem:cont_codiff_star} with the
-    commutation of the tangential pullback $\trt$ and the exterior derivative
-    ($\trt \circ d = d_\partial \circ \trt$) yields
-    \begin{equation}
-        \trt\bigl( \star(\delta u) \bigr)
-        = (-1)^k \trt\bigl( d(\star u) \bigr)
-        = (-1)^k d_\partial\bigl( \trt(\star u) \bigr).
-    \end{equation}
-    Applying $\star_\partial^{-1}$ via \eqref{eq:cont_normal_trace} and invoking
-    \eqref{eq:cont_codiff_star_bd} from \Cref{lem:cont_codiff_star} at degree
-    $j = k - 1$ (with $\eta = \trn u$, so $\star_\partial\eta = \trt(\star u)$)
-    gives
-    \begin{equation}
-        \trn(\delta u)
-        = (-1)^k \star_\partial^{-1} d_\partial\left( \trt(\star u) \right)
-        = -\delta_\partial(\trn u). \label{eq:normal_trace_codiff}
-    \end{equation}
-    Hence $\trn u = 0$ automatically forces $\trn(\delta u) = 0$, mirroring how
-    $\trt(du) = d_\partial(\trt u)$ makes $\trt(du) = 0$ an automatic
-    consequence of $\trt u = 0$. Lastly, to see how $\trn(\delta u) = 0$ is
-    enforced discretely in the AFW mixed system, left-multiply the first row of
-    \eqref{eq:afw_mixed}, $M_{k-1}\psi = d_{k-1}^T M_k\phi$ (or
-    $\star_{k-1}\psi = d_{k-1}^T \star_k \phi$ in DEC), by $d_{k-2}^T$,
-    \begin{equation}
-        d_{k-2}^T M_{k-1}\psi = d_{k-2}^T d_{k-1}^T M_k\phi = 0 \qquad (k \ge 2)
-    \end{equation}
-    where the second equality follows from the cochain-complex identity
-    $d_{k-1} d_{k-2} = 0$. For any boundary $(k - 2)$-simplex
-    $\rho \in \partial K$, comparing this identity with
-    \eqref{eq:dec_general_codiff_flux} at $j = k - 1$ (with $\beta = v$ and
-    $\delta v = 0$) in DEC, or with \Cref{thm:green_identity} tested against
-    $\lambda_\rho$ in FEEC (giving
-    $\langle d\lambda_\rho, v \rangle_{L^2(|K|)} = \langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\partial K|)}$),
-    shows that the discrete normal flux of $\delta u$ vanishes automatically up
-    to discretization/projection error.
-\end{remark}
+The complementary approach is to restrict the trial and test spaces to
+$\operatorname{span}\{\lambda_\alpha : \alpha \notin \partial K\}$ by removing
+the boundary Whitney basis functions from both the trial and test spaces; this
+is equivalent to pinning $\psi_\tau = 0$ and $\phi_\sigma = 0$ on $\partial K$
+and assembling the AFW system on the boundary-restricted complex
+$(C^\bullet(K, \partial K), d^{\partial K}, M^{\partial K})$. The trial space
+restriction enforces the homogeneous tangential boundary conditions
+$\trt(\delta u) = 0$ and $\trt u = 0$ strongly (with $\trt(du) = 0$ implied
+automatically); the test space restriction makes $\trt\lambda_\tau = 0$ and
+$\trt\lambda_\sigma = 0$ on every remaining test function by
+\Cref{lem:tr_whitney}, and thus the boundary pairings on the right-hand sides of
+\eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak} vanish identically
+without constraining $\trn u$ or $\trn(du)$. In variational terminology,
+boundary conditions imposed strongly by restricting the admissible trial and
+test spaces ahead of time are called essential boundary conditions.
 
-\begin{remark}[Relative vs.\ absolute conditions from the FEEC weak identities]
-    \label{rem:feec_essential_vs_natural}
-    Although \Cref{prop:feec_natural_bc} was derived to explain homogeneous
-    absolute (natural) boundary conditions, the same weak identities
-    \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} also clarify how
-    relative (essential) boundary conditions operate in a Galerkin
-    discretization. Recall that in a weak formulation, the \emph{trial space} is
-    the finite-dimensional space of candidate solutions from which the discrete
-    unknowns $u$ and $v$ are expanded, whereas the \emph{test space} is the
-    space of weighting functions ($\lambda_\tau$ and $\lambda_\sigma$) against
-    which the PDE is integrated to form the discrete equations; in a Galerkin
-    discretization, the trial and test spaces coincide. Each boundary pairing on
-    the right-hand
-    side---$\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ in
-    \eqref{eq:feec_row1_weak} and
-    $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ in
-    \eqref{eq:feec_row2_weak}---vanishes in one of two complementary ways:
-    \begin{itemize}
-        \item \emph{Absolute (natural):} Keeping the boundary Whitney basis
-              functions ($\tau, \sigma \in \partial K$) in the trial and test
-              spaces preserves nonzero tangential traces $\trt\lambda_\tau$ and
-              $\trt\lambda_\sigma$ (\Cref{lem:tr_whitney}), so setting the
-              right-hand sides of
-              \eqref{eq:feec_row1_alg}--\eqref{eq:feec_row2_alg} to zero weakly
-              forces $\trn u = 0$ and $\trn(du) = 0$.
-        \item \emph{Relative (essential):} Removing the boundary Whitney basis
-              functions (pinning $\psi_\tau = 0$ and $\phi_\sigma = 0$ on
-              $\partial K$) restricts both the trial and test spaces to
-              $\operatorname{span}\{\lambda_\alpha : \alpha \notin \partial K\}$.
-              By \Cref{lem:tr_whitney}, this simultaneously enforces
-              $\trt(\delta u) = 0$ and $\trt u = 0$ strongly on the trial
-              functions while making $\trt\lambda_\tau = 0$ and
-              $\trt\lambda_\sigma = 0$ on every remaining test function; the
-              boundary pairings on the right-hand sides of
-              \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} therefore
-              vanish identically \emph{without} constraining $\trn u$ or
-              $\trn(du)$.
-    \end{itemize}
-    In short, each boundary pairing in \Cref{prop:feec_natural_bc} acts as a
-    binary switch (mirroring the dual-cell switch of
-    \Cref{rem:dec_essential_vs_natural} in DEC): keeping the boundary basis
-    functions enforces the normal trace weakly, whereas removing them enforces
-    the tangential trace strongly and releases the normal trace.
-\end{remark}
+In short, each boundary pairing in \Cref{prop:feec_weak_identities} acts as a
+binary switch mirroring the truncated dual-cell switch of \Cref{sec:bc_dec}:
+keeping the boundary basis functions enforces the normal traces weakly as
+natural conditions, whereas removing them enforces the tangential traces
+strongly as essential conditions and releases the normal traces. Despite their
+different constructions, DEC and FEEC lead to the exact same algebraic
+prescription on the AFW system \eqref{eq:afw_mixed}.
 
 \subsection{Boundary conditions on sub-Laplacian systems}
 \label{sec:bc_sublaplacians}
@@ -1661,9 +1655,8 @@ The preceding derivations treated the full Hodge $k$-Laplacian
 $S_k = S_k^\down + S_k^\up$. Here, we consider the boundary conditions on the
 down and up sub-Laplacian systems; for simplicity, the following analysis is
 restricted to the FEEC weak identities
-(\Cref{prop:feec_natural_bc,rem:feec_essential_vs_natural}), though analogous
-DEC flux-balance arguments
-(\Cref{prop:dec_natural_bc,rem:dec_essential_vs_natural}) yield the same
+(\Cref{sec:bc_feec,prop:feec_weak_identities}), though analogous DEC
+flux-balance arguments (\Cref{sec:bc_dec,prop:dec_flux_balance}) yield the same
 conclusions.
 
 \paragraph{Standalone up-Laplacian ($S_k^\up\phi = f$).}
@@ -1674,18 +1667,18 @@ $\delta(du) = \omega$, the cochain group $C^{k-1}(K)$ and auxiliary variable
 $\psi$ do not appear. Row 1 of the AFW mixed system \eqref{eq:afw_mixed} is
 absent for an up-Laplacian system and only the $(2, 2)$ block of row 2 remains;
 therefore, the first identity \eqref{eq:feec_row1_weak} of
-\Cref{prop:feec_natural_bc} does not apply, while testing $\delta(du) = \omega$
-against $\lambda_\sigma$ without the $dv$ term yields, for every $k$-simplex
-$\sigma$ with $k < n$,
+\Cref{prop:feec_weak_identities} does not apply, while testing
+$\delta(du) = \omega$ against $\lambda_\sigma$ without the $dv$ term yields, for
+every $k$-simplex $\sigma$ with $k < n$,
 \begin{equation}
     \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} = \mathbb{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}.
 \end{equation}
-Therefore, by \Cref{rem:feec_essential_vs_natural}, leaving $\phi_\sigma$ free
-on the boundary enforces $\trn(du) = 0$, whereas pinning $\phi_\sigma = 0$
-removes the boundary $\lambda_\sigma$ basis function and imposes $\trt u = 0$
-(which implies $\trt(du) = 0$); neither the absolute $\trn u = 0$ (and
-$\trn(\delta u) = 0$) nor the relative $\trt(\delta u) = 0$ conditions are
-enforced because the boundary term
+Therefore, by the boundary-pairing analysis of \Cref{sec:bc_feec}, leaving
+$\phi_\sigma$ free on the boundary enforces $\trn(du) = 0$, whereas pinning
+$\phi_\sigma = 0$ removes the boundary $\lambda_\sigma$ basis function and
+imposes $\trt u = 0$ (which implies $\trt(du) = 0$); neither the absolute
+$\trn u = 0$ (and $\trn(\delta u) = 0$) nor the relative $\trt(\delta u) = 0$
+conditions are enforced because the boundary term
 $\langle \trt\lambda_\tau, \trn u \rangle_{L^2(|\partial K|)}$ is absent. The
 fact that $\trn u$ is unconstrained under absolute boundary conditions can also
 be understood through the (exact) gauge freedom of $S_k^\up$. By
@@ -1706,15 +1699,15 @@ applies, testing $dv = \omega$ against $\lambda_\sigma$ gives
     \langle \lambda_\sigma, dv \rangle_{L^2(|K|)} = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} \label{eq:feec_row2_weak_down_only}
 \end{equation}
 without invoking \Cref{thm:green_identity} or adding a boundary term, since row
-2 does not contain $\delta(du)$. Therefore, by
-\Cref{rem:feec_essential_vs_natural}, leaving $\psi_\tau$ free on the boundary
-enforces $\trn u = 0$ (which implies $\trn(\delta u) = 0$), whereas pinning
+2 does not contain $\delta(du)$. Therefore, by the boundary-pairing analysis of
+\Cref{sec:bc_feec}, leaving $\psi_\tau$ free on the boundary enforces
+$\trn u = 0$ (which implies $\trn(\delta u) = 0$), whereas pinning
 $\psi_\tau = 0$ removes the boundary $\lambda_\tau$ basis functions and imposes
 $\trt(\delta u) = 0$; neither the absolute $\trn(du) = 0$ nor the relative
 $\trt u = 0$ (and $\trt(du) = 0$) conditions are enforced because the boundary
 term $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ is
-absent. However, that if one assembles $(S_k^\Gamma)^\down$ on the relative
-cochain complex, boundary $k$-simplices are pinned alongside boundary
+absent. Note, however, that if one assembles $(S_k^\Gamma)^\down$ on the
+relative cochain complex, boundary $k$-simplices are pinned alongside boundary
 $(k - 1)$-simplices, which additionally restricts the trial space to
 $\trt u = 0$. The fact that $\trt u$ is unconstrained under relative boundary
 conditions can also be understood through the (coexact) gauge freedom of
@@ -1748,16 +1741,14 @@ unchanged while shifting $\trt u$ by an arbitrary $\trt(\delta\beta)$.
     \label{tab:bc_3x2_summary}
 \end{table}
 
-Combining the tangential restriction \eqref{eq:discrete_tangential_trace} with
-the DEC and FEEC normal-trace derivations
-(\Cref{prop:dec_natural_bc,prop:feec_natural_bc}) gives the complete structure
-of purely relative and purely absolute homogeneous boundary conditions for the
-Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely relative
-conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are pinned to
-zero; under purely absolute conditions, they remain free and carry their
-unmodified AFW flux-balance rows, as summarized in \Cref{tab:bc_3x2_summary}.
-There are three structural patterns in \Cref{tab:bc_3x2_summary} that are worth
-highlighting:
+The DEC and FEEC derivations (\Cref{sec:bc_dec,sec:bc_feec}) give the complete
+structure of purely relative and purely absolute homogeneous boundary conditions
+for the Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely
+relative conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are
+pinned to zero; under purely absolute conditions, they remain free and carry
+their unmodified AFW flux-balance rows, as summarized in
+\Cref{tab:bc_3x2_summary}. There are three structural patterns in
+\Cref{tab:bc_3x2_summary} that are worth highlighting:
 \begin{enumerate}
     \item The degree shift between the two columns of \Cref{tab:bc_3x2_summary}:
           because $\trt$ preserves form degree, pinning a $k$-simplex DOF
@@ -1777,12 +1768,12 @@ highlighting:
           ($\psi_\tau$) are relevant, enforcing $\trt(\delta u) = 0$ (relative)
           or $\trn u = 0$ (absolute).
     \item Diagonal partitioning by sub-Laplacians: $S_k^\up$ governs every
-          condition controlled by boundary $k$-simplices ($\phi_\sigma = 0$
+          condition controlled by boundary $k$-simplices ($\phi_\sigma = 0$ and
           $\phi_\sigma$ free), while $S_k^\down$ governs every condition
           controlled by boundary $(k - 1)$-simplices ($\psi_\tau = 0$ and
-          $\trn(\delta u) = 0$). In particular, the two traces of $u$ itself
-          belong to opposite sub-Laplacians: $\trt u = 0$ is controlled by
-          $S_k^\up$, whereas $\trn u = 0$ is controlled by $S_k^\down$.
+          $\psi_\tau$ free). In particular, the two traces of $u$ itself belong
+          to opposite sub-Laplacians: $\trt u = 0$ is controlled by $S_k^\up$,
+          whereas $\trn u = 0$ is controlled by $S_k^\down$.
 \end{enumerate}
 
 \paragraph{Specialization to 1D, 2D, and 3D vector-calculus proxies.}
@@ -1859,36 +1850,27 @@ $\symbf{t}$).
               Raviart--Thomas edge-flux proxy, exchanging
               $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
               and $\dive \leftrightarrow \rot$.
-        \item \emph{Standalone sub-Laplacians:} As shown in
-              \Cref{sec:bc_sublaplacians}, each two-row entry of
-              \Cref{tab:discrete_bc_by_degree} splits cleanly across the two
-              sub-Laplacians: a standalone up-Laplacian $S_k^\up\phi = f$
-              activates only the $\phi$ row ($k$-simplices), whereas a
-              standalone down-Laplacian $S_k^\down\phi = f$ activates only the
-              $\psi$ row ($(k - 1)$-simplices). In particular, adding
-              $\tau S_k^\down$ to $S_k^\up$ for gauge completion
-              (\Cref{sec:gauge_completion}) brings in the $\psi$ row as the
-              Coulomb-gauge boundary condition.
     \end{enumerate}
 \end{remark}
 
 \paragraph{Dirichlet and Neumann boundary conditions.}
 
-In the preceeding sections, we have introduced three pairs of terms for
-describing boundary conditions: essential vs. natural (how the condition is
-enforced), tangential vs. normal (which trace is specified), and relative vs.
-absolute (which cohomology is induced); these terms can be found in various
-discussions of boundary conditions across the literature on differential
-equations, finite-element methods, and Hodge theory. In classical ODE/PDE
-terminology, it is more common to refer to Dirichlet ($u = 0$) and Neumann
-($\partial_n u = 0$) boundary conditions. For $k = 0$, the Dirichlet boundary
-condition maps to the relative boundary condition and the Neumann condition maps
-to the absolute boundary condition. However, for $k = n$, the mapping is
-reversed: $\trn u = 0$ constraints the tangential trace of the $0$-form
-$\star u$, which evaluates $u$ itself, so the relative condition is Neumann
-while the absolute condition is Dirichlet. At intermediate degrees $0 < k < n$,
-the boundary conditions are enforced via conditions on the exterior derivative
-or codifferential, so the Dirichlet/Neumann distinction is not well-defined.
+In the preceding sections, we have introduced three pairs of terms for
+describing boundary conditions: essential vs. natural (whether the trial and
+test spaces are restricted), tangential vs. normal (which trace is specified),
+and relative vs. absolute (which cohomology is induced); these terms can be
+found in various discussions of boundary conditions across the literature on
+differential equations, finite-element methods, and Hodge theory. In classical
+ODE/PDE terminology, it is more common to refer to Dirichlet ($u = 0$) and
+Neumann ($\partial_n u = 0$) boundary conditions. For $k = 0$, the Dirichlet
+boundary condition maps to the relative boundary condition and the Neumann
+condition maps to the absolute boundary condition. However, as documented in
+\Cref{tab:discrete_bc_by_degree}, the mapping is reversed for $k = n$:
+$\trn u = 0$ constrains the tangential trace of the $0$-form $\star u$, which
+evaluates $u$ itself, so the relative condition is Neumann while the absolute
+condition is Dirichlet. At intermediate degrees $0 < k < n$, the boundary
+conditions are enforced via conditions on the exterior derivative or
+codifferential, so the Dirichlet/Neumann distinction is not well-defined.
 
 % ==============================================================================
 \section{Homogeneous boundary conditions on a simplicial mesh}
@@ -2089,7 +2071,7 @@ $\partial K$) bracket all mixed boundary partitions.
     $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
     $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ (matching the
     homogeneous normal-trace flux balances of
-    \Cref{prop:dec_natural_bc,prop:feec_natural_bc}).
+    \Cref{prop:dec_flux_balance,prop:feec_weak_identities}).
 \end{remark}
 
 \subsection{Restrict the complex before forming the codifferential or Laplacian}
@@ -2149,13 +2131,14 @@ The rule for boundary implementation is therefore unconditional:
 In terms of the mixed system \eqref{eq:bc_mixed_unfixed}, taking the principal
 submatrix $R_k^T S_k R_k$ corresponds to restricting $\phi$ on $B_k(\Gamma_T)$
 while mistakenly leaving $\psi$ \emph{unrestricted} on $B_{k-1}(\Gamma_T)$. By
-\Cref{prop:dec_natural_bc,prop:feec_natural_bc}, keeping the degree-$(k - 1)$
-equations active on $B_{k-1}(\Gamma_T)$ imposes the natural normal condition
-$\trn u = 0$ on $|\Gamma_T|$ \emph{on top of} the essential tangential condition
-$\trt u = 0$ on $|\Gamma_T|$---enforcing full-trace homogeneous Dirichlet
-conditions ($u|_{|\Gamma_T|} = 0$ in all components, whose harmonic nullspace is
-generally trivial \cite{Schwarz1995}) rather than the relative Hodge boundary
-conditions $\trt u = 0$, $\trt(\delta u) = 0$ governed by $H^k(K, \Gamma_T)$.
+\Cref{prop:dec_flux_balance,prop:feec_weak_identities}, keeping the
+degree-$(k - 1)$ equations active on $B_{k-1}(\Gamma_T)$ imposes the natural
+normal condition $\trn u = 0$ on $|\Gamma_T|$ \emph{on top of} the essential
+tangential condition $\trt u = 0$ on $|\Gamma_T|$---enforcing full-trace
+homogeneous Dirichlet conditions ($u|_{|\Gamma_T|} = 0$ in all components, whose
+harmonic nullspace is generally trivial \cite{Schwarz1995}) rather than the
+relative Hodge boundary conditions $\trt u = 0$, $\trt(\delta u) = 0$ governed
+by $H^k(K, \Gamma_T)$.
 
 \subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
 \label{sec:bc_topology}
@@ -2935,7 +2918,7 @@ full-vector equations
     Comparing \eqref{eq:inhom_total_aux}--\eqref{eq:inhom_total_primary} with
     the FEEC weak identities
     \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} of
-    \Cref{prop:feec_natural_bc} (restricted to test basis functions
+    \Cref{prop:feec_weak_identities} (restricted to test basis functions
     $\lambda_\tau, \lambda_\sigma$ vanishing tangentially on $|\Gamma_T|$)
     furnishes the complete inhomogeneous four-condition dictionary
     \cite{Schwarz1995, Licht2016}:
@@ -2950,7 +2933,7 @@ full-vector equations
         = +\langle \trt\lambda_\sigma, g_{\mathrm{nor}}^{k+1} \rangle_{L^2(|\Gamma_N|)}. \label{eq:continuum_natural_integrals}
     \end{equation}
     In DEC, the corresponding boundary loads follow identically from
-    \Cref{prop:dec_natural_bc} by integrating the prescribed dual fluxes
+    \Cref{prop:dec_flux_balance} by integrating the prescribed dual fluxes
     $\star_\partial g_{\mathrm{nor}}^k$ and
     $\star_\partial g_{\mathrm{nor}}^{k+1}$ over the boundary dual caps
     $\star_\partial\tau$ and $\star_\partial\sigma$ along $|\Gamma_N|$. For
