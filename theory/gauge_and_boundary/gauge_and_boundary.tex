@@ -313,39 +313,67 @@ $M_k$-orthogonal $\phi$ is to exact cochains in $\img d_{k-1}$.
 \paragraph{Relation to vector calculus.}
 
 When the cochain complex $(C^\bullet, d, M)$ is immersed in $\mathbb R^2$ or
-$\mathbb R^3$, the standard music isomorphism allows us to identify the cochains
-with scalar/vector proxy fields and the coboundary/codifferential operators with
-the corresponding vector calculus operators:
+$\mathbb R^3$, the standard musical isomorphism allows us to identify the
+cochains with scalar/vector proxy fields and the coboundary/codifferential
+operators with the corresponding vector-calculus operators, as summarized in
+\Cref{tab:vector_calculus_proxy}. In $\mathbb R^3$, $1$-cochains represent edge
+circulations $\int_e \symbf{u} \cdot \symbf{t}\,ds$ and $2$-cochains represent
+face fluxes $\int_t \symbf{u} \cdot \symbf{n}\,dA$. In $\mathbb R^2$, however,
+an edge is already codimension-$1$ ($k = 1 = n - 1$), so a $1$-form
+$u_x\,dx + u_y\,dy$ admits two natural vector-field proxies:
+\begin{itemize}
+    \item the circulation proxy $\symbf{u} = (u_x, u_y)^T$, for which an edge
+          $1$-cochain integrates tangential circulation
+          $\int_e \symbf{u} \cdot \symbf{t}\,ds$; and
+    \item the $90^\circ$-rotated flux proxy
+          $\tilde{\symbf{u}} = \symbf{u}^\perp = (u_y, -u_x)^T$, for which the
+          same edge $1$-cochain integrates normal flux
+          $\int_e \tilde{\symbf{u}} \cdot \symbf{n}\,ds$, with the right-hand
+          unit normal $\symbf{n} = \symbf{t}^\perp$ that coincides with the
+          outward normal on a counterclockwise-oriented boundary.
+\end{itemize}
+Both 2D conventions describe the exact same discrete cochain complex
+$(C^\bullet, d, M)$ and differ only in how $1$-cochains and the operators
+$d_0, \delta_1, d_1, \delta_2$ are interpreted in vector calculus.
+
 \begin{table}[h]
     \centering
-    \begin{tabular}{cc|cc}
+    \begin{tabular}{c|c|cc}
         \hline
-         \multicolumn{2}{c|}{Three dimensions}   &                             \multicolumn{2}{c}{Two dimensions}                             \\
-        cochain operator & vector-calculus proxy & cochain operator &                          vector-calculus proxy                          \\
+                         &   Three dimensions    &                         \multicolumn{2}{c}{Two dimensions}                         \\
+        cochain operator & vector-calculus proxy &  circulation proxy $\symbf{u}$  & flux proxy $\tilde{\symbf{u}} = \symbf{u}^\perp$ \\
         \hline
-        $d_0,\ \delta_1$ &  $\grad,\  - \dive$   & $d_0,\ \delta_1$ &                           $\grad,\  - \dive$                            \\
-        $d_1,\ \delta_2$ &  $\curl,\  + \curl$   & $d_1,\ \delta_2$ & $\rot\text{ (scalar)},\  + \curl_{\mathrm{2D}}\text{ ($\nabla^\perp$)}$ \\
-        $d_2,\ \delta_3$ &  $\dive,\  - \grad$   &       ---        &                                   ---                                   \\
+        $d_0,\ \delta_1$ &  $\grad,\  - \dive$   &       $\grad,\  - \dive$        &         $\curl_{\mathrm{2D}},\  + \rot$          \\
+        $d_1,\ \delta_2$ &  $\curl,\  + \curl$   & $\rot,\  + \curl_{\mathrm{2D}}$ &                $\dive,\  - \grad$                \\
+        $d_2,\ \delta_3$ &  $\dive,\  - \grad$   &               ---               &                       ---                        \\
         \hline
     \end{tabular}
     \caption{Relation between cochain operators and their vector-calculus
-        proxies in $\mathbb R^2$ and $\mathbb R^3$.}
+        proxies in $\mathbb R^3$ and under both $1$-form proxy conventions in
+        $\mathbb R^2$.}
+    \label{tab:vector_calculus_proxy}
 \end{table}
-Here $\rot\symbf{u} = \partial_x u_y - \partial_y u_x$ and
-$\curl_{\mathrm{2D}}\psi = (\partial_y\psi, -\partial_x\psi)^T$. This
-correspondence makes clear some terminologies used when discussing Hodge
-Laplacians; some examples in $\mathbb R^3$ include
-\begin{enumerate}
-    \item Both $L_1$ and $L_2$ correspond to the vector Laplacian
-          $\curl\curl - \grad\dive$; however, the roles of the down and up
-          components between these two dimensions are reversed: $L_1^\up$ is the
-          curl-curl component and $L_1^\down$ is the grad-div component, while
-          $L_2^\up$ is the grad-div component and $L_2^\down$ is the curl-curl
-          component.
-    \item $\ker(d_1)$ is the vector space of discrete curl-free edge fields,
+Here $\rot\symbf{u} = \partial_x u_y - \partial_y u_x$ is the scalar curl and
+$\curl_{\mathrm{2D}}\psi = (\nabla\psi)^\perp = (\partial_y\psi, -\partial_x\psi)^T$
+is the rotated gradient. This correspondence makes clear some terminologies used
+when discussing Hodge Laplacians; for example:
+\begin{itemize}
+    \item In $\mathbb R^3$, both $L_1$ and $L_2$ correspond to the vector
+          Laplacian $\curl\curl - \grad\dive$, but the roles of the down and up
+          components are reversed: $L_1^\up$ is the curl-curl component and
+          $L_1^\down$ is the grad-div component, while $L_2^\up$ is the grad-div
+          component and $L_2^\down$ is the curl-curl component. The same
+          reversal occurs in $\mathbb R^2$ for $L_1$ when switching between the
+          circulation proxy ($L_1^\up \leftrightarrow \curl_{\mathrm{2D}}\rot$,
+          $L_1^\down \leftrightarrow -\grad\dive$) and the flux proxy
+          ($L_1^\up \leftrightarrow -\grad\dive$,
+          $L_1^\down \leftrightarrow \curl_{\mathrm{2D}}\rot$).
+    \item Under the circulation proxy (in $\mathbb R^2$ or $\mathbb R^3$),
+          $\ker(d_1)$ is the vector space of discrete curl-free edge fields,
           while $\ker(d_0^T M_1)$ is the vector space of discrete
-          divergence-free edge fields.
-\end{enumerate}
+          divergence-free edge fields (with the two roles swapped under the 2D
+          flux proxy).
+\end{itemize}
 
 \subsection{Harmonic forms and the finite-dimensional Hodge decomposition}
 \label{sec:hodge_decomp}
@@ -1787,7 +1815,7 @@ their unmodified AFW flux-balance rows, as summarized in
 \paragraph{Specialization to 1D, 2D, and 3D vector-calculus proxies.}
 
 Substituting the scalar and vector proxy identifications of
-\Cref{sec:codiff_laplacian} into the discrete AFW entries of
+\Cref{tab:vector_calculus_proxy} into the discrete AFW entries of
 \Cref{tab:bc_3x2_summary} immediately produces the dimension-by-dimension
 dictionary in \Cref{tab:discrete_bc_by_degree} (with unit outward boundary
 normal $\symbf{n}$ and, in 2D, counterclockwise unit boundary tangent
@@ -1838,28 +1866,19 @@ $\symbf{t}$).
     \label{tab:discrete_bc_by_degree}
 \end{table}
 
-\begin{remark}[Proxy dictionary and duality]
-    \label{rem:form_vs_proxy_bc}
-    Two structural patterns in \Cref{tab:discrete_bc_by_degree} are worth
-    highlighting (expanding on \Cref{rem:cont_trace_vs_proxy}):
-    \begin{enumerate}
-        \item \emph{Duality across degrees:} Across every dimension $n$,
-              exchanging $k \leftrightarrow n - k$ swaps the relative and
-              absolute proxy boundary conditions (for example, 3D electric wall
-              at $k = 1$ vs.\ magnetic wall at $k = 2$, and Dirichlet vs.\
-              Neumann at $k = 0$ vs.\ $k = n$; compare the resulting
-              $2 \times 2$ Neumann and Dirichlet matrices at $n = 1, k = 1$ in
-              \Cref{ex:two_edge_strip}), mirroring Poincar\'e--Lefschetz duality
-              $b_k(K, \partial K) = b_{n-k}(K)$ (\Cref{prop:lefschetz_duality}).
-        \item \emph{2D edge-flux convention:} The 2D $k = 1$ row follows the
-              $1$-form circulation proxy of \Cref{sec:codiff_laplacian}
-              ($d_1 \leftrightarrow \rot$, $\delta_1 \leftrightarrow -\dive$);
-              rotating $\tilde{\symbf{u}} = \symbf{u}^\perp$ gives the 2D
-              Raviart--Thomas edge-flux proxy, exchanging
-              $\symbf{u} \cdot \symbf{t} \leftrightarrow \tilde{\symbf{u}} \cdot \symbf{n}$
-              and $\dive \leftrightarrow \rot$.
-    \end{enumerate}
-\end{remark}
+It is worth noting that, in \Cref{tab:discrete_bc_by_degree}, across every
+dimension $n$, exchanging $k \leftrightarrow n - k$ swaps the relative and
+absolute proxy boundary conditions, mirroring Poincar\'e--Lefschetz duality
+$b_k(K, \partial K) = b_{n-k}(K)$ (\Cref{prop:lefschetz_duality}). In addition,
+note that the 2D $L_1$ row follows the circulation proxy $\symbf{u}$ of
+\Cref{tab:vector_calculus_proxy} (\Cref{sec:codiff_laplacian}); switching to the
+rotated edge-flux proxy $\tilde{\symbf{u}} = \symbf{u}^\perp$ of
+\Cref{tab:vector_calculus_proxy} leaves the discrete system unchanged while
+exchanging tangential and normal components
+($\symbf{u} \cdot \symbf{t} = \tilde{\symbf{u}} \cdot \symbf{n}$,
+$\symbf{u} \cdot \symbf{n} = -\tilde{\symbf{u}} \cdot \symbf{t}$) and swapping
+$\rot\symbf{u} = \dive\tilde{\symbf{u}}$ with
+$-\dive\symbf{u} = \rot\tilde{\symbf{u}}$.
 
 \paragraph{Dirichlet and Neumann boundary conditions.}
 
@@ -1878,7 +1897,7 @@ $\trn u = 0$ constrains the tangential trace of the $0$-form $\star u$, which
 evaluates $u$ itself, so the relative condition is Neumann while the absolute
 condition is Dirichlet. At intermediate degrees $0 < k < n$, the boundary
 conditions are enforced via conditions on the exterior derivative or
-codifferential, so the Dirichlet/Neumann distinction is not well-defined.
+codifferential, and the Dirichlet/Neumann distinction is not well-defined.
 
 % ==============================================================================
 \section{Homogeneous boundary conditions on a simplicial mesh}
