@@ -841,22 +841,36 @@ $\psi$.
 \label{sec:bc_continuum_discretization}
 % ==============================================================================
 
-For a simplicial mesh $K$ with a boundary $\partial K$, the solutions to
-\eqref{eq:primal_systems} or \eqref{eq:afw_mixed} are not fully determined until
-a boundary condition is specified. To motivate the treatment of boundary
-conditions on $K$, it is helpful to start in the continuum setting with the
-geometric realization $|K|$, the underlying $n$-dimensional polyhedral domain
-(immersed in $\mathbb{R}^d$ for some $d \ge n$), and see how boundary condition
-specifications on $|\partial K|$ translate into procedures for enforcing the
-analogous boundary conditions on $\partial K$. Throughout this section, we
-consider purely relative (tangential) and purely absolute (normal) homogeneous
-boundary conditions applied to $|\partial K|$; the generalization to mixed
-boundary conditions is developed algebraically in \Cref{sec:bc}.
+For a simplicial mesh $K$ with a nonempty boundary $\partial K$, the solutions
+to \eqref{eq:primal_systems} or \eqref{eq:afw_mixed} are not fully determined
+until a boundary condition is specified. To motivate the treatment of boundary
+conditions on $K$, we start in the continuum setting with its geometric
+realization $|K|$, the underlying $n$-dimensional polyhedral domain embedded in
+$\mathbb{R}^d$ for some $d \ge n$, and see how boundary condition specifications
+on $|\partial K|$ translate into procedures for enforcing the analogous boundary
+conditions on $\partial K$. Throughout this section, we assume that $K$ is an
+$n$-dimensional orientable manifold mesh, and consider purely tangential and
+purely normal homogeneous boundary conditions applied to $|\partial K|$; the
+generalization to mixed boundary conditions is developed algebraically in
+\Cref{sec:bc}.
+
+\begin{remark}[Combinatorial vs.\ ambient topological boundary]
+    \label{rem:combinatorial_boundary}
+    Here, we define $\partial K$ combinatorially as the closure (under taking
+    faces) of all $(n - 1)$-simplices of $K$ that are faces of a single
+    $n$-simplex. Since $K$ is assumed to be a manifold, the geometric
+    realization $|\partial K|$ coincides with the intrinsic manifold boundary of
+    $|K|$. Note that this definition of boundary is different from the frontier
+    $\operatorname{Fr}(|K|)$, which is the point-set topological boundary of
+    $|K|$ inherited from the ambient space $\mathbb{R}^d$; e.g., the frontier of
+    a triangulated surface embedded in $\mathbb{R}^3$ is the surface itself,
+    whereas its $|\partial K|$ is the union of its boundary curves.
+\end{remark}
 
 A discussion of the continuum theory requires a different set of mathematical
 objects. Instead of a sequence of cochain groups $C^k(K)$ connected by the
 coboundary operators $d_k$, we will investigate the sequence of vector spaces
-$\Omega^k(|K|)$ of (piecewise) smooth differential $k$-forms connected by the
+$\Omega^k(|K|)$ of sufficiently smooth differential $k$-forms connected by the
 exterior derivative $d$. More specifically, $\Omega^k(|K|)$ consists of
 $k$-forms $u$ that map vectors on the tangent space $T_x(|K|)$ to $\mathbb R$
 for $x \in |K|$; a $k$-form $u$ can be discretized using the de Rham map
@@ -891,15 +905,16 @@ introducing the trace operators.
 
 \begin{definition}[Tangential and normal traces]
     \label{def:cont_traces}
-    Let $|K| \subset \mathbb{R}^n$ be the geometric realization of a finite,
-    orientable $n$-dimensional simplicial mesh $K$ with boundary $|\partial K|$,
-    and let $\iota_\partial : |\partial K| \to |K|$ be the boundary inclusion
-    map. On the interior of each boundary $(n - 1)$-simplex of $|\partial K|$,
-    the inclusion induces the pullback operator
+    Let $|K|$ be the geometric realization of a finite, orientable
+    $n$-dimensional manifold simplicial mesh $K$ (embedded in $\mathbb{R}^d$ for
+    some $d \ge n$) with nonempty boundary $|\partial K|$, and let
+    $\iota_\partial : |\partial K| \to |K|$ be the boundary inclusion map. On
+    the interior of each boundary $(n - 1)$-simplex of $|\partial K|$, the
+    inclusion induces the pullback operator
     \begin{equation}
         \iota_\partial^* : \Omega^k(|K|) \longrightarrow \Omega^k(|\partial K|),
     \end{equation}
-    which restricts a smooth $k$-form $u \in \Omega^k(|K|)$ at points
+    which restricts a $k$-form $u \in \Omega^k(|K|)$ at points
     $x \in |\partial K|$ to act only on vectors in the boundary tangent space
     $T_x(|\partial K|)$. We call this pullback the tangential trace of $u$:
     \begin{equation}
@@ -938,8 +953,7 @@ if and only if $\trt(\star u) = 0$.
     the boundary surface, so $\trt u$ corresponds to the normal vector component
     $\symbf{u} \cdot \symbf{n}$, while $\trn u$ corresponds to the tangential
     component $\symbf{u} \times \symbf{n}$. See \Cref{tab:discrete_bc_by_degree}
-    and \Cref{rem:form_vs_proxy_bc} for the complete dictionary across
-    dimensions and degrees.
+    for the complete dictionary across dimensions and degrees.
 \end{remark}
 
 We also record, without proof, the generalized Stokes' theorem, which relates
@@ -1353,12 +1367,12 @@ conditions inherit metric dependence from the dual cells and $\star_k$.
 
 \paragraph{Whitney forms and weak identities.}
 
-In FEEC, we restrict our analysis to a finite-dimensional subspace of
-$\Omega^k(|K|)$ spanned by the Whitney $k$-form basis functions. Here, we
-consider the lowest-order Whitney $k$-forms, which span a subspace denoted by
-$\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002, Arnold2018}; a
-Whitney basis $k$-form $\lambda_\sigma$ associated with the $k$-simplex
-$\sigma = \{v_0, \ldots, v_k\}$ is defined as
+In FEEC, we approximate forms in $\Omega^k(|K|)$ using a finite-dimensional
+space of piecewise-polynomial $k$-forms spanned by the Whitney $k$-form basis
+functions. Here, we consider the lowest-order Whitney $k$-forms, which span the
+space $\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002,
+Arnold2018}; a Whitney basis $k$-form $\lambda_\sigma$ associated with the
+$k$-simplex $\sigma = \{v_0, \ldots, v_k\}$ is defined as
 \begin{equation}
     \lambda_\sigma = k! \sum_{i=0}^{k} (-1)^i b_i\, db_0
                      \wedge \cdots
@@ -1382,6 +1396,26 @@ Gram matrix of the Whitney basis,
     = \int_{|K|} \lambda_\sigma
       \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
 \end{equation}
+
+\begin{remark}[Inter-element conformity of Whitney forms]
+    \label{rem:whitney_conformity}
+    Although the barycentric coordinate functions $b_i$ are continuous across
+    shared faces, their gradients are not; therefore, Whitney forms in
+    $\mathcal{P}_1^-\Lambda^k(K)$ are not globally smooth across interior
+    $(n - 1)$-simplices of $K$; rather, they are piecewise polynomial (and thus
+    smooth) on each $n$-simplex and tangentially continuous ($d$-conforming).
+    Specifically, whenever two $n$-simplices share an interior $(n - 1)$-simplex
+    $F$, the pullbacks $\trt_F\lambda_\sigma$ from either side agree on $F$ but
+    the normal component of $\lambda_\sigma$ generally jumps across $F$.
+    Tangential continuity guarantees that the de Rham map $\mathcal{R}_k$ is
+    uniquely defined on shared lower-dimensional simplices (see
+    \Cref{lem:dual_whitney}) and that the exterior derivative $d$ has no jump
+    terms across interior $(n - 1)$-faces and can therefore be evaluated
+    piecewise (see \Cref{lem:d_whitney} and the proof of
+    \Cref{thm:green_identity}). In the Sobolev framework, the tangential
+    continuity of $\mathcal{P}_1^-\Lambda^k(K)$ makes it a subspace of
+    $H\Omega^k(|K|) = \{u \in L^2\Omega^k(|K|): du \in L^2\Omega^{k+1}(|K|)\}$.
+\end{remark}
 
 We record three standard properties of Whitney forms before deriving the FEEC
 equivalent of \Cref{prop:dec_flux_balance} via Green's identity.
@@ -1527,8 +1561,10 @@ equivalent of \Cref{prop:dec_flux_balance} via Green's identity.
 
 \begin{theorem}[Green's identity for differential forms]
     \label{thm:green_identity}
-    For smooth differential forms $\alpha \in \Omega^{k-1}(|K|)$ and
-    $\beta \in \Omega^k(|K|)$ ($1 \le k \le n$),
+    Let $\alpha$ be a piecewise smooth, tangentially continuous $(k - 1)$-form
+    on $|K|$ (for instance, $\alpha \in \Omega^{k-1}(|K|)$ or
+    $\alpha \in \mathcal{P}_1^-\Lambda^{k-1}(K)$) and let
+    $\beta \in \Omega^k(|K|)$ be a smooth $k$-form ($1 \le k \le n$). Then
     \begin{equation}
         \langle d\alpha, \beta \rangle_{L^2\Omega^k(|K|)} - \langle \alpha, \delta\beta \rangle_{L^2\Omega^{k-1}(|K|)}
         = \int_{|\partial K|} \trt\alpha \wedge \trt(\star\beta)
@@ -1536,11 +1572,24 @@ equivalent of \Cref{prop:dec_flux_balance} via Green's identity.
     \end{equation}
 \end{theorem}
 \begin{proof}
-    Applying \eqref{eq:stokes_domain} to the graded Leibniz rule
+    Applying \eqref{eq:stokes_general} elementwise on each $n$-simplex $T \in K$
+    to the graded Leibniz rule
     $d(\alpha \wedge \star\beta) = d\alpha \wedge \star\beta + (-1)^{k-1}\alpha \wedge d(\star\beta)$
-    and substituting \Cref{lem:cont_codiff_star} together with
-    \eqref{eq:cont_l2_inner} yields the first equality. The second follows
-    directly from \eqref{eq:cont_normal_trace} since
+    and summing over all $T \in K$ yields
+    \begin{equation}
+        \sum_{T \in K} \int_T d\alpha \wedge \star\beta + (-1)^{k-1}\sum_{T \in K} \int_T \alpha \wedge d(\star\beta)
+        = \sum_{T \in K} \int_{\partial T} \trt_{\partial T}\alpha
+          \wedge \trt_{\partial T}(\star\beta).
+    \end{equation}
+    For any two $n$-simplices $T^+$ and $T^-$ sharing an interior
+    $(n - 1)$-simplex $F$, the tangential continuity of $\alpha$ and smoothness
+    of $\beta$ ensure that both $\trt_F\alpha$ and $\trt_F(\star\beta)$ agree
+    from both sides; because $T^+$ and $T^-$ induce opposite orientations on
+    $F$, all interior face integrals cancel and only the boundary integral over
+    $|\partial K|$ survives. Substituting \Cref{lem:cont_codiff_star} together
+    with \eqref{eq:cont_l2_inner} yields the first equality in
+    \eqref{eq:green_identity}. The second follows directly from
+    \eqref{eq:cont_normal_trace} since
     $\int_{|\partial K|} \trt\alpha \wedge \star_\partial(\trn\beta) = \langle \trt\alpha, \trn\beta \rangle_{L^2\Omega^{k-1}(|\partial K|)}$.
 \end{proof}
 
@@ -1606,6 +1655,17 @@ left-hand side of \eqref{eq:feec_row2_weak} gives
       + [d_k^T M_{k+1} d_k \phi]_\sigma
       - f_\sigma. \label{eq:feec_row2_alg}
 \end{equation}
+
+\begin{remark}
+    As noted in \Cref{rem:whitney_conformity}, the Whitney forms are
+    tangentially continuous ($d$-conforming) but not normally continuous
+    ($\delta$-conforming); therefore, the strong codifferential $\delta$ cannot
+    be applied directly to Whitney forms without introducing interface jumps.
+    This explains why, in the derivation above, we chose to expand $u$ and $v$
+    separately in the Whitney basis, rather than approximating
+    $u \approx \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'}$ and setting
+    $v \approx \sum_{\sigma'} \phi_{\sigma'}\delta\lambda_{\sigma'}$ directly.
+\end{remark}
 
 \paragraph{Tangential and normal boundary conditions.}
 
@@ -1923,18 +1983,14 @@ mass matrices, with the harmonic nullspaces governed by relative cohomology.
 \label{sec:bc_relative_complex}
 
 We now formalize mixed homogeneous boundary conditions purely algebraically on a
-simplicial mesh $K$ of top dimension $n$. The combinatorial boundary
-$\partial K$ of $K$ is the closure (under taking faces) of all
-$(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex.
-
-\begin{remark}[Topological boundary]
-    On a manifold-with-boundary mesh, every $(n - 1)$-simplex is incident to
-    either one or two $n$-simplices, so $\partial K$ coincides with the
-    intrinsic manifold boundary; note, however, that $\partial K$ depends purely
-    on mesh connectivity rather than on the ambient point-set topological
-    boundary when $K$ is immersed in $\mathbb{R}^d$, such as a triangle surface
-    or a self-intersecting mesh in $\mathbb{R}^3$.
-\end{remark}
+simplicial mesh $K$ of top dimension $n$. Recall from
+\Cref{sec:bc_continuum_discretization} (\Cref{rem:combinatorial_boundary}) that
+the combinatorial boundary $\partial K$ of $K$ is the closure (under taking
+faces) of all $(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex;
+because this definition depends purely on mesh connectivity rather than on an
+ambient embedding or manifold structure, the algebraic development below applies
+to arbitrary pure simplicial complexes (including non-manifold or
+self-intersecting meshes).
 
 Choose a boundary subcomplex
 \begin{equation}
