@@ -27,6 +27,8 @@
 
 \newcommand{\up}{\mathrm{up}}
 \newcommand{\down}{\mathrm{down}}
+\newcommand{\free}{\mathrm{free}}
+\newcommand{\con}{\mathrm{con}}
 
 \hypersetup{colorlinks=true,linkcolor=blue,citecolor=green,urlcolor=cyan}
 
@@ -189,26 +191,28 @@ equivalently, $\sigma$ is a coface of $\tau$). A subset $\Gamma \subseteq K$ of
 simplices is called a subcomplex of $K$ if, for each simplex
 $\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$. Relative
 to a subcomplex $\Gamma \subseteq K$, we define the restricted (or relative)
-$k$th cochain group of cochains vanishing on $\Gamma$,
+$k$th cochain group $C_\Gamma^k(K)$ (also written as $C^k(K, \Gamma)$), which
+sonsists of cochains that vanish on $\Gamma$,
 \begin{equation}
-    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for all } \sigma \in \Gamma \right\}, \label{eq:restricted_cochain_group}
+    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for all } \sigma \in \Gamma \right\}. \label{eq:restricted_cochain_group}
 \end{equation}
-which has dimension
-$N_k^\Gamma = |\{\sigma \in K \setminus \Gamma : \dim\sigma = k\}|$ and realizes
-the relative cochain space $C^k(K, \Gamma) \cong \mathbb{R}^{N_k^\Gamma}$. Let
+$C_\Gamma^k(K)$ has dimension $N_k^\free = |\Sigma_k(K \setminus \Gamma)|$,
+where
+$\Sigma_k(K \setminus \Gamma) = \{\sigma \in K \setminus \Gamma : \dim\sigma = k\}$.
+Let
 \begin{equation}
-    R_k : \mathbb{R}^{N_k^\Gamma} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
+    R_k : \mathbb{R}^{N_k^\free} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
 \end{equation}
-be the Boolean scatter matrix ($R_k^T R_k = I_{N_k^\Gamma}$) that places free
+be the Boolean scatter matrix ($R_k^T R_k = I_{N_k^\free}$) that places free
 entries (DOFs) on $K \setminus \Gamma$ and inserts zeros on $\Gamma$, so that
 $\img(R_k) = C_\Gamma^k(K)$. The restricted coboundary and mass matrices are
 then defined by
 \begin{equation}
     d_k^\Gamma
     =   R_{k+1}^T d_k R_k
-    \in \mathbb{R}^{N_{k+1}^\Gamma \times N_k^\Gamma}, \qquad M_k^\Gamma
+    \in \mathbb{R}^{N_{k+1}^\free \times N_k^\free}, \qquad M_k^\Gamma
     =   R_k^T M_k R_k
-    \in \mathbb{R}^{N_k^\Gamma \times N_k^\Gamma}, \label{eq:restricted_dm}
+    \in \mathbb{R}^{N_k^\free \times N_k^\free}, \label{eq:restricted_dm}
 \end{equation}
 forming the metric-augmented relative cochain complex
 $(C^\bullet(K,\Gamma), d^\Gamma, M^\Gamma)$ (whose well-posedness is proved in
@@ -840,6 +844,8 @@ $\psi$.
 \section{Discretization of continuum boundary conditions}
 \label{sec:bc_continuum_discretization}
 % ==============================================================================
+% Exclusively use the words "constrained" vs "free" to describe simplices 
+% subject to relative vs absolute conditions and avoid the term "pin".
 
 For a simplicial mesh $K$ with a nonempty boundary $\partial K$, the solutions
 to \eqref{eq:primal_systems} or \eqref{eq:afw_mixed} are not fully determined
@@ -1123,7 +1129,7 @@ while dual fluxes are obtained by integrating Hodge-dual forms over dual cells.
 At the boundary $|\partial K|$, dual cells are truncated and expose boundary
 faces whose fluxes encode the normal traces of $u$ and $du$; as we show below,
 keeping the boundary primal unknowns free alongside these truncated dual-cell
-equations, or pinning them and discarding the corresponding dual-cell rows,
+equations, or constraining them and discarding the corresponding dual-cell rows,
 switches between normal and tangential boundary conditions.
 
 \paragraph{Dual flux balance.}
@@ -1336,13 +1342,13 @@ de Rham map \eqref{eq:de_rham_map}, the homogeneous tangential trace conditions
 $\trt u = 0$ and $\trt(\delta u) = 0$ on $|\partial K|$ force
 $\phi_\sigma = \int_\sigma u = 0$ and $\psi_\tau = \int_\tau v = 0$ on all
 boundary simplices $\sigma, \tau \in \partial K$. Because $\partial K$ is closed
-under taking faces, pinning $\phi_\sigma = 0$ on $\partial K$ automatically
+under taking faces, constraining $\phi_\sigma = 0$ on $\partial K$ automatically
 forces $[d_k\phi]_\nu = 0$ on all boundary $(k + 1)$-simplices
 $\nu \in \partial K$, reflecting the implied condition $\trt(du) = 0$. When
-forming the discrete linear system, we eliminate the pinned boundary columns and
-drop the flux-balance rows at $\tau, \sigma \in \partial K$, which is equivalent
-to assembling the AFW system on the boundary-restricted cochain complex
-$(C^\bullet(K, \partial K), d^{\partial K}, \star^{\partial K})$ of
+forming the discrete linear system, we eliminate the constrained boundary
+columns and drop the flux-balance rows at $\tau, \sigma \in \partial K$, which
+is equivalent to assembling the AFW system on the boundary-restricted cochain
+complex $(C^\bullet(K, \partial K), d^{\partial K}, \star^{\partial K})$ of
 \eqref{eq:restricted_dm}. This procedure does not invalidate the flux-balance
 identities \eqref{eq:dec_row1_flux} and \eqref{eq:dec_row2_flux} on
 $\tau, \sigma \in \partial K$, but it does leave the exposed normal cap fluxes
@@ -1356,11 +1362,12 @@ tangential boundary conditions are also known as relative boundary conditions.
 
 Thus, at each boundary simplex in DEC, keeping the boundary primal unknowns free
 alongside their truncated dual-cell rows zeroes the exposed normal cap fluxes
-(absolute conditions), whereas pinning the boundary primal values and dropping
-those rows enforces the tangential traces while releasing the normal fluxes
-(relative conditions). Notice also that pinning primal boundary simplices is
-purely topological and independent of the Hodge star, whereas normal boundary
-conditions inherit metric dependence from the dual cells and $\star_k$.
+(absolute conditions), whereas constraining the boundary primal values and
+dropping those rows enforces the tangential traces while releasing the normal
+fluxes (relative conditions). Notice also that constraining primal boundary
+simplices is purely topological and independent of the Hodge star, whereas
+normal boundary conditions inherit metric dependence from the dual cells and
+$\star_k$.
 
 \subsection{Discretization via FEEC}
 \label{sec:bc_feec}
@@ -1722,8 +1729,8 @@ conditions.
 The complementary approach is to restrict the trial and test spaces to
 $\operatorname{span}\{\lambda_\alpha : \alpha \notin \partial K\}$ by removing
 the boundary Whitney basis functions from both the trial and test spaces; this
-is equivalent to pinning $\psi_\tau = 0$ and $\phi_\sigma = 0$ on $\partial K$
-and assembling the AFW system on the boundary-restricted complex
+is equivalent to constraining $\psi_\tau = 0$ and $\phi_\sigma = 0$ on
+$\partial K$ and assembling the AFW system on the boundary-restricted complex
 $(C^\bullet(K, \partial K), d^{\partial K}, M^{\partial K})$. By
 \Cref{lem:tr_whitney}, the trial space restriction enforces the homogeneous
 tangential boundary conditions $\trt(\delta u) = 0$ and $\trt u = 0$ strongly
@@ -1770,7 +1777,7 @@ every $k$-simplex $\sigma$ with $k < n$,
     \langle d\lambda_\sigma, du \rangle_{L^2(|K|)} - \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} = \mathbb{1}_{\sigma \in \partial K}\,\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}.
 \end{equation}
 Therefore, by the boundary-pairing analysis of \Cref{sec:bc_feec}, leaving
-$\phi_\sigma$ free on the boundary enforces $\trn(du) = 0$, whereas pinning
+$\phi_\sigma$ free on the boundary enforces $\trn(du) = 0$, whereas constraining
 $\phi_\sigma = 0$ removes the boundary $\lambda_\sigma$ basis function and
 imposes $\trt u = 0$ (which implies $\trt(du) = 0$); neither the absolute
 $\trn u = 0$ (and $\trn(\delta u) = 0$) nor the relative $\trt(\delta u) = 0$
@@ -1797,14 +1804,14 @@ applies, testing $dv = \omega$ against $\lambda_\sigma$ gives
 without invoking \Cref{thm:green_identity} or adding a boundary term, since row
 2 does not contain $\delta(du)$. Therefore, by the boundary-pairing analysis of
 \Cref{sec:bc_feec}, leaving $\psi_\tau$ free on the boundary enforces
-$\trn u = 0$ (which implies $\trn(\delta u) = 0$), whereas pinning
+$\trn u = 0$ (which implies $\trn(\delta u) = 0$), whereas constraining
 $\psi_\tau = 0$ removes the boundary $\lambda_\tau$ basis functions and imposes
 $\trt(\delta u) = 0$; neither the absolute $\trn(du) = 0$ nor the relative
 $\trt u = 0$ (and $\trt(du) = 0$) conditions are enforced because the boundary
 term $\langle \trt\lambda_\sigma, \trn(du) \rangle_{L^2(|\partial K|)}$ is
 absent. Note, however, that if one assembles $(S_k^\Gamma)^\down$ on the
-relative cochain complex, boundary $k$-simplices are pinned alongside boundary
-$(k - 1)$-simplices, which additionally restricts the trial space to
+relative cochain complex, boundary $k$-simplices are constrained alongside
+boundary $(k - 1)$-simplices, which additionally restricts the trial space to
 $\trt u = 0$. The fact that $\trt u$ is unconstrained under relative boundary
 conditions can also be understood through the (coexact) gauge freedom of
 $S_k^\down$. By \Cref{lem:sublaplacian_ranks},
@@ -1841,20 +1848,20 @@ The DEC and FEEC derivations (\Cref{sec:bc_dec,sec:bc_feec}) give the complete
 structure of purely relative and purely absolute homogeneous boundary conditions
 for the Hodge $k$-Laplacian $S_k$ system \eqref{eq:afw_mixed}. Under purely
 relative conditions, boundary $k$- and $(k - 1)$-simplices on $\partial K$ are
-pinned to zero; under purely absolute conditions, they remain free and carry
-their unmodified AFW flux-balance rows, as summarized in
+constrained to zero; under purely absolute conditions, they remain free and
+carry their unmodified AFW flux-balance rows, as summarized in
 \Cref{tab:bc_3x2_summary}. There are three structural patterns in
 \Cref{tab:bc_3x2_summary} that are worth highlighting:
 \begin{enumerate}
     \item The degree shift between the two columns of \Cref{tab:bc_3x2_summary}:
-          because $\trt$ preserves form degree, pinning a $k$-simplex DOF
-          constrains the $k$-form directly, whereas $\trn$ lowers form degree by
-          one, so leaving a $k$-simplex DOF free constrains the $(k + 1)$-form
-          via its AFW flux-balance row. In particular, the two conditions on $u$
-          itself live on different boundary simplex degrees: $\trt u = 0$ is
-          enforced on boundary $k$-simplices ($\phi_\sigma = 0$), while
-          $\trn u = 0$ is enforced on boundary $(k - 1)$-simplices ($\psi_\tau$
-          free).
+          because $\trt$ preserves form degree, setting a $k$-simplex DOF to
+          zero constrains the $k$-form directly, whereas $\trn$ lowers form
+          degree by one, so leaving a $k$-simplex DOF free constrains the
+          $(k + 1)$-form via its AFW flux-balance row. In particular, the two
+          conditions on $u$ itself live on different boundary simplex degrees:
+          $\trt u = 0$ is enforced on boundary $k$-simplices
+          ($\phi_\sigma = 0$), while $\trn u = 0$ is enforced on boundary
+          $(k - 1)$-simplices ($\psi_\tau$ free).
     \item Vacuous conditions at the endpoint degrees: at $k = 0$, there are no
           $(-1)$-simplices ($\delta u = 0$ and $\trn u = 0$ identically), so
           only the $0$-simplex boundary DOFs ($\phi_v$) are relevant, enforcing
@@ -1963,68 +1970,61 @@ codifferential, and the Dirichlet/Neumann distinction is not well-defined.
 \section{Homogeneous boundary conditions on a simplicial mesh}
 \label{sec:bc}
 % ==============================================================================
+% Refer to only absolute/relative/mixed boundary conditions from this point on
+% and avoid essential/natural or tangential/normal if possible in order to 
+% simplify terminology.
 
 Building on the continuum discretization of
 \Cref{sec:bc_continuum_discretization}, we now treat homogeneous boundary
 conditions purely algebraically on a simplicial mesh $K$ with nonempty boundary
-$\partial K$. Rather than restricting to purely relative or purely absolute
-boundary conditions across all of $\partial K$, we generalize directly to
-\emph{mixed} homogeneous boundary conditions by selecting a boundary subcomplex
-$\Gamma_T \subseteq \partial K$ on which tangential (essential) conditions are
-pinned, while leaving the complementary boundary simplices free to carry natural
-normal conditions. In this framework, a homogeneous boundary condition is
-represented by a coordinated restriction of the cochain groups across all
-degrees such that the restricted cochain groups still form a cochain complex;
-the results from \Cref{sec:hodge} carry over to such restricted cochain
-complexes after forming the appropriately restricted coboundary operators and
-mass matrices, with the harmonic nullspaces governed by relative cohomology.
+$\partial K$. Rather than restricting to purely relative or absolute boundary
+conditions across all of $\partial K$, we generalize directly to mixed
+homogeneous boundary conditions by selecting a boundary subcomplex
+$\Gamma_T \subseteq \partial K$ on which relative conditions are imposed, while
+leaving the complementary boundary simplices free to carry absolute conditions.
+In this framework, a homogeneous boundary condition is represented by a
+coordinated restriction of the cochain groups across all degrees such that the
+restricted cochain groups still form a cochain complex; the results from
+\Cref{sec:hodge} carry over to such restricted cochain complexes after forming
+the appropriately restricted coboundary operators and mass matrices, with the
+harmonic nullspaces governed by relative cohomology.
 
 \subsection{Boundary subcomplexes and the relative cochain complex}
 \label{sec:bc_relative_complex}
 
 We now formalize mixed homogeneous boundary conditions purely algebraically on a
-simplicial mesh $K$ of top dimension $n$. Recall from
-\Cref{sec:bc_continuum_discretization} (\Cref{rem:combinatorial_boundary}) that
-the combinatorial boundary $\partial K$ of $K$ is the closure (under taking
-faces) of all $(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex;
-because this definition depends purely on mesh connectivity rather than on an
-ambient embedding or manifold structure, the algebraic development below applies
-to arbitrary pure simplicial complexes (including non-manifold or
-self-intersecting meshes).
+simplicial mesh $K$ of dimension $n$. Because the definition of the
+combinatorial boundary $\partial K$ depends only on mesh connectivity rather
+than on an ambient embedding or manifold structure, the algebraic development
+below applies to arbitrary pure simplicial complexes, including non-manifold or
+self-intersecting meshes.
 
 Choose a boundary subcomplex
 \begin{equation}
     \Gamma_T \subseteq \partial K,
 \end{equation}
-meaning that every face of a simplex in $\Gamma_T$ also belongs to $\Gamma_T$,
-on which homogeneous relative (tangential) boundary conditions will be pinned.
-Define the complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ to
-be the closure (under taking faces) of all boundary $(n - 1)$-simplices of
-$\partial K$ that do not belong to $\Gamma_T$. Any lower-dimensional interface
-simplex in $\Gamma_T \cap \Gamma_N$ belongs to $\Gamma_T$ and is constrained
-(preserving subcomplex closure of $\Gamma_T$), while every boundary simplex in
-$\Gamma_N \setminus \Gamma_T = \partial K \setminus \Gamma_T$ remains free and
-carries homogeneous absolute (normal) flux-balance conditions.
-
-For each degree $k$, partition the $k$-simplices of $K$ into \emph{constrained}
-simplices (on $\Gamma_T$) and \emph{free} simplices (outside $\Gamma_T$):
+on which homogeneous relative boundary conditions will be imposed; the
+complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ can be defined
+as the closure of all boundary $(n - 1)$-simplices of $\partial K$ that do not
+belong to $\Gamma_T$ (note that lower-dimensional interface simplices in
+$\Gamma_T \cap \Gamma_N$ are still constrained). For each degree $k$, partition
+the $k$-simplices $\Sigma_k(K)$ of $K$ into constrained simplices and free
+simplices:
 \begin{align}
-    B_k(\Gamma_T) & = \{\text{$k$-simplices of $K$ contained in $\Gamma_T$}\},     & N_k^B      & = |B_k(\Gamma_T)|, \\
-    I_k(\Gamma_T) & = \{\text{all $k$-simplices of $K$}\} \setminus B_k(\Gamma_T), & N_k^\Gamma & = |I_k(\Gamma_T)|.
+    \Sigma_k(\Gamma_T)             & = \{\sigma \in \Gamma_T : \dim\sigma = k\}, & N_k^\con  & = |\Sigma_k(\Gamma_T)|,             \\
+    \Sigma_k(K \setminus \Gamma_T) & = \Sigma_k(K) \setminus \Sigma_k(\Gamma_T), & N_k^\free & = |\Sigma_k(K \setminus \Gamma_T)|.
 \end{align}
-Note that $I_k(\Gamma_T)$ contains both strictly interior $k$-simplices
-($\sigma \notin \partial K$) and free boundary $k$-simplices on
-$\partial K \setminus \Gamma_T$ (we keep the letter $I$ only as an index-set
-symbol, reserving the word \emph{interior} strictly for simplices not in
-$\partial K$). Specializing
+Note that $\Sigma_k(K \setminus \Gamma_T)$ contains both strictly interior
+$k$-simplices ($\sigma \notin \partial K$) and free boundary $k$-simplices on
+$\partial K \setminus \Gamma_T$. Specializing
 \eqref{eq:restricted_cochain_group}--\eqref{eq:restricted_dm} to
 $\Gamma = \Gamma_T$, the homogeneous admissible $k$-cochain space
 $C_\Gamma^k := C_{\Gamma_T}^k(K) \cong C^k(K, \Gamma_T)$ consists of cochains
-vanishing on $B_k(\Gamma_T)$, the Boolean scatter matrix
-$R_k : \mathbb{R}^{N_k^\Gamma} \to \mathbb{R}^{N_k}$ places free entries (DOFs)
-on $I_k(\Gamma_T)$ and inserts zeros on $B_k(\Gamma_T)$ (so
-$\img(R_k) = C_\Gamma^k$), and the restricted incidence and mass matrices are
-$d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
+vanishing on $\Sigma_k(\Gamma_T)$, the Boolean scatter matrix
+$R_k : \mathbb{R}^{N_k^\free} \to \mathbb{R}^{N_k}$ places free entries (DOFs)
+on $\Sigma_k(K \setminus \Gamma_T)$ and inserts zeros on $\Sigma_k(\Gamma_T)$
+(so $\img(R_k) = C_\Gamma^k$), and the restricted incidence and mass matrices
+are $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 
 \begin{proposition}[Well-posedness of the boundary-restricted complex]
     \label{prop:relative_complex}
@@ -2034,7 +2034,7 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
         \item The incidence block from free $k$-simplices to constrained
               $(k + 1)$-simplices vanishes:
               \begin{equation}
-                  d_k[B_{k+1}(\Gamma_T),\, I_k(\Gamma_T)]
+                  d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)]
                   = 0, \qquad\text{or equivalently}\qquad d_k R_k
                   = R_{k+1} d_k^\Gamma. \label{eq:bc_commuting_injection}
               \end{equation}
@@ -2050,11 +2050,12 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 
 \begin{proof}
     Because $\Gamma_T$ is closed under faces, every $k$-dimensional face of a
-    $(k + 1)$-simplex $\tau \in B_{k+1}(\Gamma_T)$ also belongs to
-    $B_k(\Gamma_T)$; hence no simplex in $I_k(\Gamma_T)$ can appear in the
-    boundary of $\tau$, proving $d_k[B_{k+1}(\Gamma_T), I_k(\Gamma_T)] = 0$.
-    Consequently, for any $\phi_0 \in \mathbb{R}^{N_k^\Gamma}$, the vector
-    $d_k R_k \phi_0$ vanishes on $B_{k+1}(\Gamma_T)$ and therefore equals
+    $(k + 1)$-simplex $\tau \in \Sigma_{k+1}(\Gamma_T)$ also belongs to
+    $\Sigma_k(\Gamma_T)$; hence no simplex in $\Sigma_k(K \setminus \Gamma_T)$
+    can appear in the boundary of $\tau$, proving
+    $d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)] = 0$.
+    Consequently, for any $\phi_0 \in \mathbb{R}^{N_k^\free}$, the vector
+    $d_k R_k \phi_0$ vanishes on $\Sigma_{k+1}(\Gamma_T)$ and therefore equals
     $R_{k+1}(R_{k+1}^T d_k R_k \phi_0) = R_{k+1} d_k^\Gamma \phi_0$, giving
     \eqref{eq:bc_commuting_injection}. Applying
     \eqref{eq:bc_commuting_injection} twice together with
@@ -2077,12 +2078,12 @@ $d_{k+1}^\Gamma d_k^\Gamma = 0$.
 
 \begin{remark}[Which simplices are constrained]
     \label{rem:interior_chords}
-    A simplex $\sigma$ belongs to $B_k(\Gamma_T)$ only if $\sigma$ \emph{itself}
-    lies in $\Gamma_T$. For instance, an interior edge or interior triangle
-    whose vertices all happen to lie on $\Gamma_T$ is \emph{not} in $\Gamma_T$
-    and must remain free in $I_k(\Gamma_T)$. Testing only whether all vertices
-    of a simplex lie on $\Gamma_T$ deletes interior simplices and produces the
-    wrong complex.
+    A simplex $\sigma$ belongs to $\Sigma_k(\Gamma_T)$ only if $\sigma$
+    \emph{itself} lies in $\Gamma_T$. For instance, an interior edge or interior
+    triangle whose vertices all happen to lie on $\Gamma_T$ is \emph{not} in
+    $\Gamma_T$ and must remain free in $\Sigma_k(K \setminus \Gamma_T)$. Testing
+    only whether all vertices of a simplex lie on $\Gamma_T$ deletes interior
+    simplices and produces the wrong complex.
 \end{remark}
 
 \paragraph{Boundary-adapted operators.}
@@ -2095,7 +2096,7 @@ Hodge Laplacian directly:
     S_k^\Gamma      & = (S_k^\Gamma)^\down + (S_k^\Gamma)^\up = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma. \label{eq:bc_weak_laplacian}
 \end{align}
 Likewise, introducing
-$\psi = \delta_k^\Gamma \phi \in \mathbb{R}^{N_{k-1}^\Gamma}$ gives the sparse
+$\psi = \delta_k^\Gamma \phi \in \mathbb{R}^{N_{k-1}^\free}$ gives the sparse
 AFW mixed system on the free degrees of freedom:
 \begin{equation}
     \begin{bmatrix}
@@ -2129,10 +2130,10 @@ $\partial K$) bracket all mixed boundary partitions.
           + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
           - f^T \phi \label{eq:bc_primal_energy}
     \end{equation}
-    over $\phi \in \mathbb{R}^{N_k^\Gamma}$. Unpacking the down-energy term via
+    over $\phi \in \mathbb{R}^{N_k^\free}$. Unpacking the down-energy term via
     the quadratic maximization identity
     $\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 = \max_\psi \bigl( -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi\rangle_{M_k^\Gamma} \bigr)$
-    over $\psi \in \mathbb{R}^{N_{k-1}^\Gamma}$ (attained uniquely at
+    over $\psi \in \mathbb{R}^{N_{k-1}^\free}$ (attained uniquely at
     $\psi = \delta_k^\Gamma\phi$) yields the two-variable saddle-point
     functional
     \begin{equation}
@@ -2147,10 +2148,10 @@ $\partial K$) bracket all mixed boundary partitions.
     $\nabla_\phi \mathcal{L}_\Gamma = 0$ reproduce the AFW mixed system
     \eqref{eq:bc_mixed_unfixed} entry for entry. This also recovers the
     classical variational meaning of \emph{essential} vs.\ \emph{natural}
-    boundary conditions: DOFs on $\Gamma_T$ are pinned in the admissible space
-    ahead of time (no stationarity equations are taken there), whereas boundary
-    DOFs on $\partial K \setminus \Gamma_T$ remain free and automatically
-    satisfy the stationarity equations
+    boundary conditions: DOFs on $\Gamma_T$ are constrained in the admissible
+    space ahead of time (no stationarity equations are taken there), whereas
+    boundary DOFs on $\partial K \setminus \Gamma_T$ remain free and
+    automatically satisfy the stationarity equations
     $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
     $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ (matching the
     homogeneous normal-trace flux balances of
@@ -2193,15 +2194,15 @@ is nonzero.
     \end{equation}
     For the down part, however, $(S_k^\Gamma)^\down$ uses
     $(M_{k-1}^\Gamma)^{-1} = (R_{k-1}^T M_{k-1} R_{k-1})^{-1}$ on
-    $I_{k-1}(\Gamma_T)$, whereas
+    $\Sigma_{k-1}(K \setminus \Gamma_T)$, whereas
     \begin{equation}
         R_k^T S_k^\down R_k = (R_k^T M_k d_{k-1}) M_{k-1}^{-1} (d_{k-1}^T M_k R_k).
     \end{equation}
     Even when $M_{k-1}$ and $M_k$ are diagonal, $d_{k-1}^T M_k R_k$ generally
-    has nonzero rows on constrained boundary simplices $B_{k-1}(\Gamma_T)$
-    (because free $k$-simplices can have faces in $B_{k-1}(\Gamma_T)$), so
-    $M_{k-1}^{-1}$ propagates couplings through $B_{k-1}(\Gamma_T)$ that are
-    eliminated in $(S_k^\Gamma)^\down$ (see \Cref{ex:two_edge_strip} for an
+    has nonzero rows on constrained boundary simplices $\Sigma_{k-1}(\Gamma_T)$
+    (because free $k$-simplices can have faces in $\Sigma_{k-1}(\Gamma_T)$), so
+    $M_{k-1}^{-1}$ propagates couplings through $\Sigma_{k-1}(\Gamma_T)$ that
+    are eliminated in $(S_k^\Gamma)^\down$ (see \Cref{ex:two_edge_strip} for an
     explicit $2 \times 2$ matrix example).
 \end{proof}
 
@@ -2212,16 +2213,17 @@ The rule for boundary implementation is therefore unconditional:
     $\delta_k^\Gamma$, $(S_k^\Gamma)^\down$, or the AFW mixed system.}
 \end{quote}
 In terms of the mixed system \eqref{eq:bc_mixed_unfixed}, taking the principal
-submatrix $R_k^T S_k R_k$ corresponds to restricting $\phi$ on $B_k(\Gamma_T)$
-while mistakenly leaving $\psi$ \emph{unrestricted} on $B_{k-1}(\Gamma_T)$. By
+submatrix $R_k^T S_k R_k$ corresponds to restricting $\phi$ on
+$\Sigma_k(\Gamma_T)$ while mistakenly leaving $\psi$ \emph{unrestricted} on
+$\Sigma_{k-1}(\Gamma_T)$. By
 \Cref{prop:dec_flux_balance,prop:feec_weak_identities}, keeping the
-degree-$(k - 1)$ equations active on $B_{k-1}(\Gamma_T)$ imposes the natural
-normal condition $\trn u = 0$ on $|\Gamma_T|$ \emph{on top of} the essential
-tangential condition $\trt u = 0$ on $|\Gamma_T|$---enforcing full-trace
-homogeneous Dirichlet conditions ($u|_{|\Gamma_T|} = 0$ in all components, whose
-harmonic nullspace is generally trivial \cite{Schwarz1995}) rather than the
-relative Hodge boundary conditions $\trt u = 0$, $\trt(\delta u) = 0$ governed
-by $H^k(K, \Gamma_T)$.
+degree-$(k - 1)$ equations active on $\Sigma_{k-1}(\Gamma_T)$ imposes the
+natural normal condition $\trn u = 0$ on $|\Gamma_T|$ \emph{on top of} the
+essential tangential condition $\trt u = 0$ on $|\Gamma_T|$---enforcing
+full-trace homogeneous Dirichlet conditions ($u|_{|\Gamma_T|} = 0$ in all
+components, whose harmonic nullspace is generally trivial \cite{Schwarz1995})
+rather than the relative Hodge boundary conditions $\trt u = 0$,
+$\trt(\delta u) = 0$ governed by $H^k(K, \Gamma_T)$.
 
 \subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
 \label{sec:bc_topology}
@@ -2267,7 +2269,7 @@ boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
               \begin{equation}
                   \rank(S_k^\Gamma) = \rank((S_k^\Gamma)^\up)
                                       + \rank((S_k^\Gamma)^\down)
-                                    = N_k^\Gamma
+                                    = N_k^\free
                                       - b_k(K, \Gamma_T). \label{eq:bc_ranks}
               \end{equation}
     \end{enumerate}
@@ -2358,10 +2360,10 @@ conditions cleanly.
     $\mathcal{H}_{\mathrm{abs}}^1 = \{0\}$.
 
     Now ground both boundary endpoints by setting $\Gamma_T = \{v_0, v_2\}$.
-    Then $I_0(\Gamma_T) = \{v_1\}$ ($N_0^\Gamma = 1$) while both edges remain
-    free (and strictly interior), $I_1(\Gamma_T) = \{e_1, e_2\}$
-    ($N_1^\Gamma = 2$). The Boolean scatter matrices and restricted coboundary
-    are
+    Then $\Sigma_0(K \setminus \Gamma_T) = \{v_1\}$ ($N_0^\free = 1$) while both
+    edges remain free (and strictly interior),
+    $\Sigma_1(K \setminus \Gamma_T) = \{e_1, e_2\}$ ($N_1^\free = 2$). The
+    Boolean scatter matrices and restricted coboundary are
     \begin{equation}
         R_0 = \begin{bmatrix}
                   0 \\
@@ -2865,14 +2867,15 @@ all known, prescribed inputs (as distinct from the unknown cochains being solved
 for): the bulk \emph{volume load} $f$ together with the prescribed
 \emph{boundary data} on $\partial K$. The homogeneous boundary systems of
 \Cref{sec:bc,sec:gauge} correspond to zero boundary data---entries on $\Gamma_T$
-are pinned to zero and no boundary loads act on $\Gamma_N$. An inhomogeneous
-boundary-value problem instead supplies nonzero boundary data of two
-algebraically distinct kinds:
+are constrained to zero and no boundary loads act on $\Gamma_N$. An
+inhomogeneous boundary-value problem instead supplies nonzero boundary data of
+two algebraically distinct kinds:
 \begin{itemize}
     \item \emph{Essential boundary data} on $\Gamma_T$ prescribe the entries
           (DOFs) of $\phi$ and $\psi = \delta\phi$ directly on the constrained
-          simplices $B_k(\Gamma_T)$ and $B_{k-1}(\Gamma_T)$; they shift the
-          unknowns into affine trial sets via arbitrary full-mesh lift vectors.
+          simplices $\Sigma_k(\Gamma_T)$ and $\Sigma_{k-1}(\Gamma_T)$; they
+          shift the unknowns into affine trial sets via arbitrary full-mesh lift
+          vectors.
     \item \emph{Natural boundary loads} on $\Gamma_N$ prescribe flux-type linear
           functionals on free test variations along $\Gamma_N$ (assembled from
           continuum normal traces in \Cref{rem:inhom_continuum_loads}); they
@@ -2888,38 +2891,39 @@ completely unchanged.
 
 In this section $\phi \in \mathbb{R}^{N_k}$ and $\psi \in \mathbb{R}^{N_{k-1}}$
 denote the reconstructed \emph{total} full-mesh cochain vectors (including their
-prescribed entries on $\Gamma_T$), while $\phi_0 \in \mathbb{R}^{N_k^\Gamma}$
-and $\psi_0 \in \mathbb{R}^{N_{k-1}^\Gamma}$ denote the unknown
-homogeneous-boundary correction vectors on the free simplices $I_k(\Gamma_T)$
-and $I_{k-1}(\Gamma_T)$. Here the subscript $0$ indicates ``zero boundary values
-on $\Gamma_T$,'' not an initial iterate or a zero vector. At $k = 0$, all
-degree-$(-1)$ objects and the auxiliary unknown $\psi$ are omitted.
+prescribed entries on $\Gamma_T$), while $\phi_0 \in \mathbb{R}^{N_k^\free}$ and
+$\psi_0 \in \mathbb{R}^{N_{k-1}^\free}$ denote the unknown homogeneous-boundary
+correction vectors on the free simplices $\Sigma_k(K \setminus \Gamma_T)$ and
+$\Sigma_{k-1}(K \setminus \Gamma_T)$. Here the subscript $0$ indicates ``zero
+boundary values on $\Gamma_T$,'' not an initial iterate or a zero vector. At
+$k = 0$, all degree-$(-1)$ objects and the auxiliary unknown $\psi$ are omitted.
 
 \subsection{Selectors, affine trial sets, and boundary lifts}
 \label{sec:bc_inhom_affine}
 
 Alongside the free-simplex scatter matrix
-$R_j : \mathbb{R}^{N_j^\Gamma} \to \mathbb{R}^{N_j}$ from
+$R_j : \mathbb{R}^{N_j^\free} \to \mathbb{R}^{N_j}$ from
 \eqref{eq:R_selector_def}, let
 \begin{equation}
-    Q_j : \mathbb{R}^{N_j^B}
-    \longrightarrow \mathbb{R}^{N_j}, \qquad N_j^B
-    =               |B_j(\Gamma_T)|, \label{eq:Q_selector_def}
+    Q_j : \mathbb{R}^{N_j^\con}
+    \longrightarrow \mathbb{R}^{N_j}, \qquad N_j^\con
+    =               |\Sigma_j(\Gamma_T)|, \label{eq:Q_selector_def}
 \end{equation}
-be the Boolean scatter matrix for constrained simplices in $B_j(\Gamma_T)$.
-Because $I_j(\Gamma_T)$ and $B_j(\Gamma_T)$ partition all $j$-simplices of $K$,
+be the Boolean scatter matrix for constrained simplices in $\Sigma_j(\Gamma_T)$.
+Because $\Sigma_j(K \setminus \Gamma_T)$ and $\Sigma_j(\Gamma_T)$ partition all
+$j$-simplices of $K$,
 \begin{equation}
-    R_j^T R_j = I_{N_j^\Gamma}, \qquad Q_j^T Q_j
-              = I_{N_j^B}, \qquad R_j^T Q_j
+    R_j^T R_j = I_{N_j^\free}, \qquad Q_j^T Q_j
+              = I_{N_j^\con}, \qquad R_j^T Q_j
               = 0, \qquad R_j R_j^T + Q_j Q_j^T
               = I_{N_j}. \label{eq:selector_identities}
 \end{equation}
 In code, $R_j^T$ and $Q_j^T$ are simple index-gather slices rather than stored
 matrices.
 
-Let $g_T^k \in \mathbb{R}^{N_k^B}$ and $g_T^{k-1} \in \mathbb{R}^{N_{k-1}^B}$ be
-the prescribed essential boundary data for $\phi$ and $\psi = \delta\phi$ on
-$\Gamma_T$. The affine trial sets are
+Let $g_T^k \in \mathbb{R}^{N_k^\con}$ and
+$g_T^{k-1} \in \mathbb{R}^{N_{k-1}^\con}$ be the prescribed essential boundary
+data for $\phi$ and $\psi = \delta\phi$ on $\Gamma_T$. The affine trial sets are
 \begin{equation}
     \mathcal{A}_\phi(g_T^k)
     := \{ \phi \in \mathbb{R}^{N_k} : Q_k^T \phi = g_T^k \}, \qquad \mathcal{A}_\psi(g_T^{k-1})
@@ -2939,8 +2943,8 @@ can be written uniquely for fixed lifts as
 \begin{equation}
     \phi =   R_k \phi_0 + \phi_g, \qquad \psi
          =   R_{k-1} \psi_0 + \psi_g, \qquad \phi_0
-         \in \mathbb{R}^{N_k^\Gamma},\ \psi_0
-         \in \mathbb{R}^{N_{k-1}^\Gamma}. \label{eq:affine_split}
+         \in \mathbb{R}^{N_k^\free},\ \psi_0
+         \in \mathbb{R}^{N_{k-1}^\free}. \label{eq:affine_split}
 \end{equation}
 Notice that $\phi_g$ and $\psi_g$ are independent bookkeeping lifts: they need
 not satisfy $\psi_g = \delta_k\phi_g$ themselves, because the coupled equations
@@ -2950,13 +2954,13 @@ $(\psi, \phi)$.
 \begin{center}
     \begin{tabular}{ccl}
         \hline
-               symbol        &                          space                          & meaning                                                                         \\
+               symbol        &                         space                         & meaning                                                                         \\
         \hline
-        $g_T^k,\ g_T^{k-1}$  &      $\mathbb{R}^{N_k^B},\ \mathbb{R}^{N_{k-1}^B}$      & prescribed essential boundary data on $\Gamma_T$                                \\
-         $\phi_g,\ \psi_g$   &        $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$        & full-mesh lifts with $Q_k^T\phi_g = g_T^k$ and $Q_{k-1}^T\psi_g = g_T^{k-1}$    \\
-         $\phi_0,\ \psi_0$   & $\mathbb{R}^{N_k^\Gamma},\ \mathbb{R}^{N_{k-1}^\Gamma}$ & unknown homogeneous-boundary corrections on free simplices                      \\
-           $\phi,\ \psi$     &        $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$        & total cochains, $\phi = R_k\phi_0 + \phi_g$ and $\psi = R_{k-1}\psi_0 + \psi_g$ \\
-        $n_\phi,\ n_{d\phi}$ &        $\mathbb{R}^{N_{k-1}},\ \mathbb{R}^{N_k}$        & natural boundary loads assembled on $\Gamma_N$                                  \\
+        $g_T^k,\ g_T^{k-1}$  &  $\mathbb{R}^{N_k^\con},\ \mathbb{R}^{N_{k-1}^\con}$  & prescribed essential boundary data on $\Gamma_T$                                \\
+         $\phi_g,\ \psi_g$   &       $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$       & full-mesh lifts with $Q_k^T\phi_g = g_T^k$ and $Q_{k-1}^T\psi_g = g_T^{k-1}$    \\
+         $\phi_0,\ \psi_0$   & $\mathbb{R}^{N_k^\free},\ \mathbb{R}^{N_{k-1}^\free}$ & unknown homogeneous-boundary corrections on free simplices                      \\
+           $\phi,\ \psi$     &       $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$       & total cochains, $\phi = R_k\phi_0 + \phi_g$ and $\psi = R_{k-1}\psi_0 + \psi_g$ \\
+        $n_\phi,\ n_{d\phi}$ &       $\mathbb{R}^{N_{k-1}},\ \mathbb{R}^{N_k}$       & natural boundary loads assembled on $\Gamma_N$                                  \\
         \hline
     \end{tabular}
 \end{center}
@@ -2966,9 +2970,9 @@ $(\psi, \phi)$.
 
 Admissible test variations must preserve the prescribed values on $\Gamma_T$ and
 therefore take the form $\tau = R_{k-1}\tau_0$
-($\tau_0 \in \mathbb{R}^{N_{k-1}^\Gamma}$) and $v = R_k v_0$
-($v_0 \in \mathbb{R}^{N_k^\Gamma}$). Inhomogeneous natural boundary conditions
-on $\Gamma_N$ define linear functionals on these test spaces, represented by
+($\tau_0 \in \mathbb{R}^{N_{k-1}^\free}$) and $v = R_k v_0$
+($v_0 \in \mathbb{R}^{N_k^\free}$). Inhomogeneous natural boundary conditions on
+$\Gamma_N$ define linear functionals on these test spaces, represented by
 full-mesh \emph{natural boundary loads} $n_\phi \in \mathbb{R}^{N_{k-1}}$ and
 $n_{d\phi} \in \mathbb{R}^{N_k}$ acting via
 \begin{equation}
@@ -2982,14 +2986,14 @@ simplex by simplex along $\Gamma_N$ is usually most convenient (see
 expressions).
 
 Let $f \in \mathbb{R}^{N_k}$ be the assembled full-mesh volume load, let
-$H_\Gamma \in \mathbb{R}^{N_k^\Gamma \times b_k^\Gamma}$ be an
+$H_\Gamma \in \mathbb{R}^{N_k^\free \times b_k^\Gamma}$ be an
 $M_k^\Gamma$-orthonormal basis of $\mathcal{H}_\Gamma^k$, and write
 $\widehat{H}_\Gamma = R_k H_\Gamma \in \mathbb{R}^{N_k \times b_k^\Gamma}$ for
 its zero-extended full-mesh representation (so
 $\widehat{H}_\Gamma^T M_k \widehat{H}_\Gamma = H_\Gamma^T M_k^\Gamma H_\Gamma = I$).
-Testing the mixed equations on $I_{k-1}(\Gamma_T)$ and $I_k(\Gamma_T)$ and
-imposing harmonic orthogonality on the total vector $\phi$ yields the
-full-vector equations
+Testing the mixed equations on $\Sigma_{k-1}(K \setminus \Gamma_T)$ and
+$\Sigma_k(K \setminus \Gamma_T)$ and imposing harmonic orthogonality on the
+total vector $\phi$ yields the full-vector equations
 \begin{align}
     R_{k-1}^T \left( -M_{k-1}\psi + d_{k-1}^T M_k \phi \right)                                     & = R_{k-1}^T n_\phi, \label{eq:inhom_total_aux}          \\
     R_k^T \left( M_k d_{k-1}\psi + d_k^T M_{k+1} d_k \phi + M_k \widehat{H}_\Gamma \lambda \right) & = R_k^T (f + n_{d\phi}), \label{eq:inhom_total_primary} \\
@@ -3190,8 +3194,8 @@ the $-d_k^T M_{k+1} d_k\phi_g$ term in $r_k$ by $\tau$.
     $Q_{k-1}^T(\psi_g - \widetilde{\psi}_g) = 0$, \eqref{eq:selector_identities}
     implies $\phi_g - \widetilde{\phi}_g = R_k \omega$ and
     $\psi_g - \widetilde{\psi}_g = R_{k-1}\zeta$ for unique
-    $\omega \in \mathbb{R}^{N_k^\Gamma}$ and
-    $\zeta \in \mathbb{R}^{N_{k-1}^\Gamma}$. Direct substitution into
+    $\omega \in \mathbb{R}^{N_k^\free}$ and
+    $\zeta \in \mathbb{R}^{N_{k-1}^\free}$. Direct substitution into
     \eqref{eq:inhom_total_aux}--\eqref{eq:inhom_total_gauge} shows that
     $(\widetilde{\psi}_0, \widetilde{\phi}_0, \widetilde{\lambda}) := (\psi_0 + \zeta, \phi_0 + \omega, \lambda)$
     reconstructs the same $(\psi, \phi)$ and therefore solves
@@ -3877,9 +3881,9 @@ For any mesh $K$, boundary selection, and target degree $k$:
     \item \textbf{Close $\Gamma_T$ under faces:} Take all faces of the selected
           boundary $(n - 1)$-simplices so $\Gamma_T \subseteq \partial K$ is a
           valid simplicial subcomplex, and partition simplices into
-          $B_j(\Gamma_T)$ and $I_j(\Gamma_T)$ across all degrees $j$ (checking
-          membership of each simplex itself, not merely its vertices;
-          \Cref{rem:interior_chords}).
+          $\Sigma_j(\Gamma_T)$ and $\Sigma_j(K \setminus \Gamma_T)$ across all
+          degrees $j$ (checking membership of each simplex itself, not merely
+          its vertices; \Cref{rem:interior_chords}).
     \item \textbf{Restrict the complex first:} Form
           $d_j^\Gamma = R_{j+1}^T d_j R_j$ and $M_j^\Gamma = R_j^T M_j R_j$;
           assert $\|d_{j+1}^\Gamma d_j^\Gamma\| = 0$ and verify that
