@@ -63,6 +63,15 @@
 \author{Lu Hong}
 \date{\today}
 
+% Stylistic rules:
+%
+% * Prefer absolute/relative/mixed boundary conditions and avoid essential/
+%   natural or tangential/normal if possible outside of the continuum treatment 
+%   in order to simplify terminology.
+% * Exclusively use the words "constrained" vs "free" to describe simplices
+%   subject to relative vs absolute conditions and avoid the term "pin".
+% * Use := to define new symbols.
+
 \begin{document}
 
 \maketitle
@@ -153,13 +162,13 @@ coboundary operators form what is known as a chain complex $(C^\bullet, d)$
 Equation \eqref{eq:dd_zero} implies $\img(d_{k-1}) \subseteq \ker(d_k)$; this
 allows us to define the quotient space
 \begin{equation}
-    H^k(C^\bullet) = \ker(d_k) / \img(d_{k-1}), \label{eq:cohomology_def}
+    H^k(C^\bullet) := \ker(d_k) / \img(d_{k-1}), \label{eq:cohomology_def}
 \end{equation}
 which is the $k$th cohomology space of the cochain complex $(C^\bullet, d)$. The
 dimension of $H^k$ is called the $k$th Betti number,
 \begin{equation}
-    b_k = \dim H^k(C^\bullet)
-        = \dim\ker(d_k) - \rank(d_{k-1}). \label{eq:betti_def}
+    b_k := \dim H^k(C^\bullet)
+        =  \dim\ker(d_k) - \rank(d_{k-1}). \label{eq:betti_def}
 \end{equation}
 Because $d_k$ encodes only connectivity and orientation, cohomology is purely
 topological.
@@ -179,8 +188,8 @@ we use $M_k$ to denote any SPD matrix on $C^k(K)$, which induces the $L^2$ inner
 product and norm
 \begin{equation}
     \langle \phi, \eta \rangle_{M_k}
-    = \phi^T M_k \eta, \qquad \|\phi\|_{M_k}^2
-    = \phi^T M_k \phi, \label{eq:mass_inner_product}
+    := \phi^T M_k \eta, \qquad \|\phi\|_{M_k}^2
+    := \phi^T M_k \phi, \label{eq:mass_inner_product}
 \end{equation}
 respectively, for any $\phi, \eta \in C^k(K)$. We will refer to this
 metric-augmented cochain complex structure as $(C^\bullet, d, M)$.
@@ -189,16 +198,17 @@ For any simplices $\sigma$ and $\tau$ in $K$, we use the notation
 $\tau \le \sigma$ to indicate that $\tau$ is a face of $\sigma$ (or,
 equivalently, $\sigma$ is a coface of $\tau$). A subset $\Gamma \subseteq K$ of
 simplices is called a subcomplex of $K$ if, for each simplex
-$\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$. Relative
-to a subcomplex $\Gamma \subseteq K$, we define the restricted (or relative)
-$k$th cochain group $C_\Gamma^k(K)$ (also written as $C^k(K, \Gamma)$), which
-sonsists of cochains that vanish on $\Gamma$,
+$\sigma \in \Gamma$, $\tau \le \sigma$ implies that $\tau \in \Gamma$ (i.e.,
+$\Gamma$ is closed under taking faces). Relative to a subcomplex
+$\Gamma \subseteq K$, we define the restricted $k$th cochain group
+$C_\Gamma^k(K)$ consisting of cochains that vanish on $\Gamma$,
 \begin{equation}
-    C_\Gamma^k(K) = \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for all } \sigma \in \Gamma \right\}. \label{eq:restricted_cochain_group}
+    C_\Gamma^k(K) := \left\{ \phi \in C^k(K) : \phi_\sigma = 0 \text{ for all } \sigma \in \Gamma \right\}, \label{eq:restricted_cochain_group}
 \end{equation}
-$C_\Gamma^k(K)$ has dimension $N_k^\free = |\Sigma_k(K \setminus \Gamma)|$,
-where
-$\Sigma_k(K \setminus \Gamma) = \{\sigma \in K \setminus \Gamma : \dim\sigma = k\}$.
+which is isomorphic to the relative cochain group $C^k(K, \Gamma)$ consisting of
+cochains defined on $K \setminus \Gamma$. $C_\Gamma^k(K)$ and $C^k(K, \Gamma)$
+have dimension $N_k^\free := |\Sigma_k(K \setminus \Gamma)|$, where
+$\Sigma_k(K \setminus \Gamma) := \{\sigma \in K \setminus \Gamma : \dim\sigma = k\}$.
 Let
 \begin{equation}
     R_k : \mathbb{R}^{N_k^\free} \longrightarrow \mathbb{R}^{N_k} \label{eq:R_selector_def}
@@ -209,9 +219,9 @@ $\img(R_k) = C_\Gamma^k(K)$. The restricted coboundary and mass matrices are
 then defined by
 \begin{equation}
     d_k^\Gamma
-    =   R_{k+1}^T d_k R_k
+    :=  R_{k+1}^T d_k R_k
     \in \mathbb{R}^{N_{k+1}^\free \times N_k^\free}, \qquad M_k^\Gamma
-    =   R_k^T M_k R_k
+    :=  R_k^T M_k R_k
     \in \mathbb{R}^{N_k^\free \times N_k^\free}, \label{eq:restricted_dm}
 \end{equation}
 forming the metric-augmented relative cochain complex
@@ -247,17 +257,17 @@ Laplacians.
     On a finite cochain complex $(C^\bullet, d, M)$, the Hodge $k$-Laplacian and
     its down and up components are
     \begin{equation}
-        L_k = L_k^\down + L_k^\up, \qquad L_k^\down
-            = d_{k-1}\delta_k, \qquad L_k^\up
-            = \delta_{k+1} d_k. \label{eq:strong_hodge_laplacian}
+        L_k := L_k^\down + L_k^\up, \qquad L_k^\down
+            := d_{k-1}\delta_k, \qquad L_k^\up
+            := \delta_{k+1} d_k. \label{eq:strong_hodge_laplacian}
     \end{equation}
     The weak Hodge $k$-Laplacian, or the $k$-form stiffness matrix, and its down
     and up components are
     \begin{equation}
-        S_k = M_k L_k
-            = S_k^\down + S_k^\up, \qquad S_k^\down
-            = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k, \qquad S_k^\up
-            = d_k^T M_{k+1} d_k. \label{eq:weak_hodge_laplacian}
+        S_k := M_k L_k
+            =  S_k^\down + S_k^\up, \qquad S_k^\down
+            := M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k, \qquad S_k^\up
+            := d_k^T M_{k+1} d_k. \label{eq:weak_hodge_laplacian}
     \end{equation}
     At an endpoint of the cochain complex where $C^{k-1} = \{0\}$ or
     $C^{k+1} = \{0\}$, the corresponding down or up term is omitted.
@@ -326,14 +336,14 @@ face fluxes $\int_t \symbf{u} \cdot \symbf{n}\,dA$. In $\mathbb R^2$, however,
 an edge is already codimension-$1$ ($k = 1 = n - 1$), so a $1$-form
 $u_x\,dx + u_y\,dy$ admits two natural vector-field proxies:
 \begin{itemize}
-    \item the circulation proxy $\symbf{u} = (u_x, u_y)^T$, for which an edge
+    \item the circulation proxy $\symbf{u} := (u_x, u_y)^T$, for which an edge
           $1$-cochain integrates tangential circulation
           $\int_e \symbf{u} \cdot \symbf{t}\,ds$; and
     \item the $90^\circ$-rotated flux proxy
-          $\tilde{\symbf{u}} = \symbf{u}^\perp = (u_y, -u_x)^T$, for which the
+          $\tilde{\symbf{u}} := \symbf{u}^\perp = (u_y, -u_x)^T$, for which the
           same edge $1$-cochain integrates normal flux
           $\int_e \tilde{\symbf{u}} \cdot \symbf{n}\,ds$, with the right-hand
-          unit normal $\symbf{n} = \symbf{t}^\perp$ that coincides with the
+          unit normal $\symbf{n} := \symbf{t}^\perp$ that coincides with the
           outward normal on a counterclockwise-oriented boundary.
 \end{itemize}
 Both 2D conventions describe the exact same discrete cochain complex
@@ -357,8 +367,8 @@ $d_0, \delta_1, d_1, \delta_2$ are interpreted in vector calculus.
         $\mathbb R^2$.}
     \label{tab:vector_calculus_proxy}
 \end{table}
-Here $\rot\symbf{u} = \partial_x u_y - \partial_y u_x$ is the scalar curl and
-$\curl_{\mathrm{2D}}\psi = (\nabla\psi)^\perp = (\partial_y\psi, -\partial_x\psi)^T$
+Here $\rot\symbf{u} := \partial_x u_y - \partial_y u_x$ is the scalar curl and
+$\curl_{\mathrm{2D}}\psi := (\nabla\psi)^\perp = (\partial_y\psi, -\partial_x\psi)^T$
 is the rotated gradient. This correspondence makes clear some terminologies used
 when discussing Hodge Laplacians; for example:
 \begin{itemize}
@@ -436,8 +446,8 @@ cochains that are both closed and co-closed. Such cochains are called discrete
 harmonics, and the vector space of discrete harmonics is known as the discrete
 harmonic space. More formally, we define the discrete harmonic space as
 \begin{equation}
-    \mathcal{H}^k = \ker(d_k)
-                    \cap \ker(d_{k-1}^T M_k). \label{eq:harmonic_space}
+    \mathcal{H}^k := \ker(d_k)
+                     \cap \ker(d_{k-1}^T M_k). \label{eq:harmonic_space}
 \end{equation}
 Here, $\ker(d_{k-1}^T M_k) = \ker(\delta_k)$ because of
 \cref{lem:kernel_invariance}. Note the asymmetry in \eqref{eq:harmonic_space}:
@@ -549,7 +559,7 @@ $H^T M_k H = I_{b_k}$). To compute the the Hodge decomposition
 \eqref{eq:hodge_element_split}, first define the $M_k$-orthogonal projector onto
 $\mathcal{H}^k$ is
 \begin{equation}
-    P_H = H H^T M_k. \label{eq:harmonic_projector}
+    P_H := H H^T M_k. \label{eq:harmonic_projector}
 \end{equation}
 As with other projection operators, $P_H$ is idempotent ($P_H^2 = P_H$) and
 self-adjoint with respect to $M_k$
@@ -610,7 +620,7 @@ ambient dimension.
     $\phi \in \ker(S_k^\down)$ iff $\phi \in \img(d_{k-1})^{\perp_{M_k}}$. By
     \eqref{eq:discrete_hodge_decomposition}, this orthogonal complement equals
     $\img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$. Writing $S_k^\down = B B^T$
-    with $B = M_k d_{k-1} M_{k-1}^{-1/2}$ shows
+    with $B := M_k d_{k-1} M_{k-1}^{-1/2}$ shows
     $\rank(S_k^\down) = \rank(B) = \rank(d_{k-1})$ by
     \cref{lem:rank_preservation} because both $M_k$ and $M_{k-1}^{-1/2}$ are
     invertible. Similarly, $\phi \in \ker(S_k^\up)$ iff
@@ -707,7 +717,7 @@ $\phi \in C^k$ in either strong form or weak form:
     L_k \phi =                   \omega \qquad
              \Longleftrightarrow \qquad S_k \phi
              =                   f, \quad\text{where } f
-             =                   M_k \omega. \label{eq:primal_systems}
+             :=                  M_k \omega. \label{eq:primal_systems}
 \end{equation}
 Here $\omega \in C^k(K)$ is a prescribed strong-form source cochain, whereas
 $f \in C^k(K)^*$ is the weak-form right-hand side called the (volume) load.
@@ -749,8 +759,8 @@ assembly of $S_k^\down$ prohibitive on large meshes. Following Arnold, Falk, and
 Winther (AFW) \cite{ArnoldFalkWinther2006}, we introduce the auxiliary
 $(k - 1)$-cochain
 \begin{equation}
-    \psi = \delta_k \phi
-         = M_{k-1}^{-1} d_{k-1}^T M_k \phi \label{eq:auxiliary_psi_def}
+    \psi := \delta_k \phi
+         =  M_{k-1}^{-1} d_{k-1}^T M_k \phi \label{eq:auxiliary_psi_def}
 \end{equation}
 and rewrite $S_k\phi = f$ as a block system
 \begin{equation}
@@ -844,8 +854,6 @@ $\psi$.
 \section{Discretization of continuum boundary conditions}
 \label{sec:bc_continuum_discretization}
 % ==============================================================================
-% Exclusively use the words "constrained" vs "free" to describe simplices 
-% subject to relative vs absolute conditions and avoid the term "pin".
 
 For a simplicial mesh $K$ with a nonempty boundary $\partial K$, the solutions
 to \eqref{eq:primal_systems} or \eqref{eq:afw_mixed} are not fully determined
@@ -862,11 +870,11 @@ generalization to mixed boundary conditions is developed algebraically in
 
 \begin{remark}[Combinatorial vs.\ ambient topological boundary]
     \label{rem:combinatorial_boundary}
-    Here, we define $\partial K$ combinatorially as the closure (under taking
-    faces) of all $(n - 1)$-simplices of $K$ that are faces of a single
-    $n$-simplex. Since $K$ is assumed to be a manifold, the geometric
-    realization $|\partial K|$ coincides with the intrinsic manifold boundary of
-    $|K|$. Note that this definition of boundary is different from the frontier
+    Here, we define $\partial K$ combinatorially as the closure of all
+    $(n - 1)$-simplices of $K$ that are faces of a single $n$-simplex. Since $K$
+    is assumed to be a manifold, the geometric realization $|\partial K|$
+    coincides with the intrinsic manifold boundary of $|K|$. Note that this
+    definition of boundary is different from the frontier
     $\operatorname{Fr}(|K|)$, which is the point-set topological boundary of
     $|K|$ inherited from the ambient space $\mathbb{R}^d$; e.g., the frontier of
     a triangulated surface embedded in $\mathbb{R}^3$ is the surface itself,
@@ -882,7 +890,8 @@ $k$-forms $u$ that map vectors on the tangent space $T_x(|K|)$ to $\mathbb R$
 for $x \in |K|$; a $k$-form $u$ can be discretized using the de Rham map
 $\mathcal R_k: \Omega^k(|K|) \to C^k(K)$ as
 \begin{equation}
-    \phi_\sigma = [\mathcal R_k u]_\sigma = \int_\sigma u \label{eq:de_rham_map}
+    \phi_\sigma =  [\mathcal R_k u]_\sigma
+                := \int_\sigma u \label{eq:de_rham_map}
 \end{equation}
 which integrates $u$ over each $k$-simplex $\sigma \in K$ to produce the
 $k$-cochain $\phi$ (with pointwise evaluation $\phi_v = u(v)$ at $k = 0$). In
@@ -924,7 +933,7 @@ introducing the trace operators.
     $x \in |\partial K|$ to act only on vectors in the boundary tangent space
     $T_x(|\partial K|)$. We call this pullback the tangential trace of $u$:
     \begin{equation}
-        \trt u =   \iota_\partial^* u
+        \trt u :=  \iota_\partial^* u
                \in \Omega^k(|\partial K|). \label{eq:cont_tangential_trace}
     \end{equation}
     The normal trace of $u$ is the complementary component of $u$ normal to
@@ -935,7 +944,7 @@ introducing the trace operators.
     induced by the restriction of the metric to $|\partial K|$, we define the
     normal trace of $u$ (for $1 \le k \le n$) as the $(k - 1)$-form
     \begin{equation}
-        \trn u =   \star_\partial^{-1}\trt(\star u)
+        \trn u :=  \star_\partial^{-1}\trt(\star u)
                \in \Omega^{k-1}(|\partial K|). \label{eq:cont_normal_trace}
     \end{equation}
 \end{definition}
@@ -990,7 +999,7 @@ With the Hodge star $\star$, the space $\Omega^k(|K|)$ carries the $L^2$ inner
 product
 \begin{equation}
     \langle \alpha, \beta \rangle_{L^2\Omega^k(|K|)}
-    =   \int_{|K|} \alpha \wedge \star\beta \qquad \forall\, \alpha, \beta
+    :=  \int_{|K|} \alpha \wedge \star\beta \qquad \forall\, \alpha, \beta
     \in \Omega^k(|K|). \label{eq:cont_l2_inner}
 \end{equation}
 Paralleling the discrete definition \eqref{eq:codiff_adjoint_def}, the continuum
@@ -1003,7 +1012,7 @@ is defined as the $L^2$-adjoint of the exterior derivative $d$:
     \in \Omega^k(|K|), \label{eq:cont_codiff_adjoint}
 \end{equation}
 with $\delta u = 0$ for $k = 0$; here,
-$\Omega_0^{k-1}(|K|) = \{ \alpha \in \Omega^{k-1}(|K|) : \trt\alpha = 0 \}$
+$\Omega_0^{k-1}(|K|) := \{ \alpha \in \Omega^{k-1}(|K|) : \trt\alpha = 0 \}$
 indicates the space of smooth $(k - 1)$-forms with vanishing tangential trace on
 $|\partial K|$. An analogous definition can be made for the boundary
 codifferential $\delta_\partial$ on $|\partial K|$ with respect to $d_\partial$
@@ -1050,7 +1059,7 @@ $\delta$, $d$, and $\star$:
     Since $\star : \Omega^{k-1}(|K|) \to \Omega^{n-k+1}(|K|)$ is a pointwise
     vector space isomorphism, we may set
     \begin{equation}
-        w =   \star^{-1}\left( \star(\delta u) - (-1)^k d(\star u) \right)
+        w :=  \star^{-1}\left( \star(\delta u) - (-1)^k d(\star u) \right)
           \in \Omega^{k-1}(|K|),
     \end{equation}
     so that
@@ -1162,10 +1171,10 @@ $\star_\partial\tau$.
 \end{definition}
 
 For any oriented $k$-simplex $\sigma$ and $(k - 1)$-simplex $\tau$, write
-$[\sigma : \tau] = [d_{k-1}]_{\sigma\tau}$, and let
-$[\tilde{\mathcal{R}}_k \eta]_\sigma = \int_{\star \sigma} \eta$ denote the dual
-de Rham map integrating a smooth $(n - k)$-form $\eta \in \Omega^{n-k}(|K|)$
-over the dual $(n - k)$-cells $\star\sigma$ of $K$.
+$[\sigma : \tau] := [d_{k-1}]_{\sigma\tau}$, and let
+$[\tilde{\mathcal{R}}_k \eta]_\sigma := \int_{\star \sigma} \eta$ denote the
+dual de Rham map integrating a smooth $(n - k)$-form
+$\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
 
 \begin{lemma}[Dual boundary flux]
     \label{lem:boundary_flux}
@@ -1283,8 +1292,8 @@ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
     substituting in $\delta(du) = \omega - dv$ gives \eqref{eq:dec_row2_flux}.
 \end{proof}
 
-Now let $\phi = \mathcal{R}_k u \in C^k(K)$ and
-$\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ be the primal cochains obtained via
+Now let $\phi := \mathcal{R}_k u \in C^k(K)$ and
+$\psi := \mathcal{R}_{k-1} v \in C^{k-1}(K)$ be the primal cochains obtained via
 the de Rham map \eqref{eq:de_rham_map}. Because the diagonal Hodge star
 $\star_j$ approximates the dual de Rham map and
 $d_j\mathcal{R}_j = \mathcal{R}_{j+1} d$ by \Cref{thm:stokes}, we have
@@ -1293,7 +1302,7 @@ $\star_{k-1}\psi \approx \tilde{\mathcal{R}}_{k-1}(\star v)$,
 $\star_k d_{k-1}\psi \approx \tilde{\mathcal{R}}_k(\star dv)$, and
 $\star_{k+1} d_k\phi \approx \tilde{\mathcal{R}}_{k+1}(\star du)$, with volume
 load
-$f = \star_k \mathcal{R}_k\omega \approx \tilde{\mathcal{R}}_k(\star\omega)$.
+$f := \star_k \mathcal{R}_k\omega \approx \tilde{\mathcal{R}}_k(\star\omega)$.
 Substituting these approximations into \eqref{eq:dec_row1_flux} and
 \eqref{eq:dec_row2_flux} yields the boundary-augmented AFW equations (up to
 Hodge-star discretization error):
@@ -1381,11 +1390,11 @@ space $\mathcal{P}_1^-\Lambda^k(K)$ \cite{Dodziuk1976, Hiptmair2002,
 Arnold2018}; a Whitney basis $k$-form $\lambda_\sigma$ associated with the
 $k$-simplex $\sigma = \{v_0, \ldots, v_k\}$ is defined as
 \begin{equation}
-    \lambda_\sigma = k! \sum_{i=0}^{k} (-1)^i b_i\, db_0
-                     \wedge \cdots
-                     \wedge \widehat{db_i}
-                     \wedge \cdots
-                     \wedge db_k, \label{eq:whitney_k_basis}
+    \lambda_\sigma := k! \sum_{i=0}^{k} (-1)^i b_i\, db_0
+                      \wedge \cdots
+                      \wedge \widehat{db_i}
+                      \wedge \cdots
+                      \wedge db_k, \label{eq:whitney_k_basis}
 \end{equation}
 where $b_i$ is the piecewise-linear barycentric coordinate function (also known
 as a hat function) associated with vertex $v_i$, and the hat notation
@@ -1399,9 +1408,9 @@ $\phi_\sigma$ are obtained from the de Rham map \eqref{eq:de_rham_map} (see
 Gram matrix of the Whitney basis,
 \begin{equation}
     [M_k]_{\sigma\sigma'}
-    = \langle \lambda_\sigma, \lambda_{\sigma'} \rangle_{L^2(|K|)}
-    = \int_{|K|} \lambda_\sigma
-      \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
+    := \langle \lambda_\sigma, \lambda_{\sigma'} \rangle_{L^2(|K|)}
+    =  \int_{|K|} \lambda_\sigma
+       \wedge \star\lambda_{\sigma'}. \label{eq:whitney_gram_mass}
 \end{equation}
 
 \begin{remark}[Inter-element conformity of Whitney forms]
@@ -1421,7 +1430,7 @@ Gram matrix of the Whitney basis,
     piecewise (see \Cref{lem:d_whitney} and the proof of
     \Cref{thm:green_identity}). In the Sobolev framework, the tangential
     continuity of $\mathcal{P}_1^-\Lambda^k(K)$ makes it a subspace of
-    $H\Omega^k(|K|) = \{u \in L^2\Omega^k(|K|): du \in L^2\Omega^{k+1}(|K|)\}$.
+    $H\Omega^k(|K|) := \{u \in L^2\Omega^k(|K|): du \in L^2\Omega^{k+1}(|K|)\}$.
 \end{remark}
 
 We record three standard properties of Whitney forms before deriving the FEEC
@@ -1480,7 +1489,7 @@ equivalent of \Cref{prop:dec_flux_balance} via Green's identity.
     $(b_1, \ldots, b_k) \mapsto v_0 + \sum_{i=1}^k b_i(v_i - v_0)$ gives an
     orientation-preserving parametrization of $\sigma$ by the standard
     $k$-simplex
-    $\Delta^k = \{(b_1, \ldots, b_k) \in \mathbb{R}^k : b_i \ge 0,\ \sum_{i=1}^k b_i \le 1\}$,
+    $\Delta^k := \{(b_1, \ldots, b_k) \in \mathbb{R}^k : b_i \ge 0,\ \sum_{i=1}^k b_i \le 1\}$,
     whose $k$-dimensional volume is $1/k!$. Therefore,
     \begin{equation}
         \int_\sigma \lambda_\sigma = k! \int_{\Delta^k} db_1
@@ -1638,7 +1647,7 @@ $v \approx \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'} \in \mathcal{P}_1^-\Lambda^{
 (with cochain coefficients $\phi = \mathcal{R}_k u \in C^k(K)$ and
 $\psi = \mathcal{R}_{k-1} v \in C^{k-1}(K)$ by \Cref{lem:dual_whitney}), and
 define the consistent volume load
-$f_\sigma = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$. By
+$f_\sigma := \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$. By
 \eqref{eq:whitney_gram_mass} and \Cref{lem:d_whitney}, the two terms on the
 left-hand side of \eqref{eq:feec_row1_weak} become
 \begin{align}
@@ -1970,9 +1979,6 @@ codifferential, and the Dirichlet/Neumann distinction is not well-defined.
 \section{Homogeneous boundary conditions on a simplicial mesh}
 \label{sec:bc}
 % ==============================================================================
-% Refer to only absolute/relative/mixed boundary conditions from this point on
-% and avoid essential/natural or tangential/normal if possible in order to 
-% simplify terminology.
 
 Building on the continuum discretization of
 \Cref{sec:bc_continuum_discretization}, we now treat homogeneous boundary
@@ -2008,28 +2014,27 @@ complementary boundary subcomplex $\Gamma_N \subseteq \partial K$ can be defined
 as the closure of all boundary $(n - 1)$-simplices of $\partial K$ that do not
 belong to $\Gamma_T$ (note that lower-dimensional interface simplices in
 $\Gamma_T \cap \Gamma_N$ are still constrained). For each degree $k$, partition
-the $k$-simplices $\Sigma_k(K)$ of $K$ into constrained simplices and free
-simplices:
+the $k$-simplices $\Sigma_k(K)$ of $K$ into constrained and free simplices:
 \begin{align}
-    \Sigma_k(\Gamma_T)             & = \{\sigma \in \Gamma_T : \dim\sigma = k\}, & N_k^\con  & = |\Sigma_k(\Gamma_T)|,             \\
-    \Sigma_k(K \setminus \Gamma_T) & = \Sigma_k(K) \setminus \Sigma_k(\Gamma_T), & N_k^\free & = |\Sigma_k(K \setminus \Gamma_T)|.
+    \Sigma_k(\Gamma_T)             & := \{\sigma \in \Gamma_T : \dim\sigma = k\}, & N_k^\con  & := |\Sigma_k(\Gamma_T)|,            \\
+    \Sigma_k(K \setminus \Gamma_T) & = \Sigma_k(K) \setminus \Sigma_k(\Gamma_T),  & N_k^\free & = |\Sigma_k(K \setminus \Gamma_T)|.
 \end{align}
 Note that $\Sigma_k(K \setminus \Gamma_T)$ contains both strictly interior
-$k$-simplices ($\sigma \notin \partial K$) and free boundary $k$-simplices on
-$\partial K \setminus \Gamma_T$. Specializing
+$k$-simplices ($\sigma \notin \partial K$) and free boundary $k$-simplices
+($\sigma \in \partial K \setminus \Gamma_T$). Specializing
 \eqref{eq:restricted_cochain_group}--\eqref{eq:restricted_dm} to
 $\Gamma = \Gamma_T$, the homogeneous admissible $k$-cochain space
 $C_\Gamma^k := C_{\Gamma_T}^k(K) \cong C^k(K, \Gamma_T)$ consists of cochains
 vanishing on $\Sigma_k(\Gamma_T)$, the Boolean scatter matrix
 $R_k : \mathbb{R}^{N_k^\free} \to \mathbb{R}^{N_k}$ places free entries (DOFs)
-on $\Sigma_k(K \setminus \Gamma_T)$ and inserts zeros on $\Sigma_k(\Gamma_T)$
-(so $\img(R_k) = C_\Gamma^k$), and the restricted incidence and mass matrices
-are $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
+on $\Sigma_k(K \setminus \Gamma_T)$ and inserts zeros on $\Sigma_k(\Gamma_T)$,
+and the restricted coboundary and mass matrices are
+$d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 
 \begin{proposition}[Well-posedness of the boundary-restricted complex]
     \label{prop:relative_complex}
-    If $\Gamma_T \subseteq \partial K$ is a subcomplex (closed under faces) and
-    each $M_k$ is SPD, then for every degree $k$:
+    If $\Gamma_T \subseteq \partial K$ is a subcomplex and each $M_k$ is SPD,
+    then for every degree $k$:
     \begin{enumerate}
         \item The incidence block from free $k$-simplices to constrained
               $(k + 1)$-simplices vanishes:
@@ -2038,7 +2043,7 @@ are $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
                   = 0, \qquad\text{or equivalently}\qquad d_k R_k
                   = R_{k+1} d_k^\Gamma. \label{eq:bc_commuting_injection}
               \end{equation}
-        \item The restricted incidence matrices form a cochain complex:
+        \item The restricted coboundary matrices form a cochain complex:
               \begin{equation}
                   d_{k+1}^\Gamma d_k^\Gamma = 0, \label{eq:bc_relative_dd_zero}
               \end{equation}
@@ -2092,11 +2097,11 @@ Inside the relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$,
 \Cref{def:hodge_operators} defines the boundary-adapted codifferential and weak
 Hodge Laplacian directly:
 \begin{align}
-    \delta_k^\Gamma & = (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma, \label{eq:bc_codiff}                                                                                                                      \\
-    S_k^\Gamma      & = (S_k^\Gamma)^\down + (S_k^\Gamma)^\up = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma. \label{eq:bc_weak_laplacian}
+    \delta_k^\Gamma & := (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma, \label{eq:bc_codiff}                                                                                                                      \\
+    S_k^\Gamma      & := (S_k^\Gamma)^\down + (S_k^\Gamma)^\up = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma. \label{eq:bc_weak_laplacian}
 \end{align}
 Likewise, introducing
-$\psi = \delta_k^\Gamma \phi \in \mathbb{R}^{N_{k-1}^\free}$ gives the sparse
+$\psi := \delta_k^\Gamma \phi \in \mathbb{R}^{N_{k-1}^\free}$ gives the sparse
 AFW mixed system on the free degrees of freedom:
 \begin{equation}
     \begin{bmatrix}
@@ -2125,10 +2130,10 @@ $\partial K$) bracket all mixed boundary partitions.
     quadratic energy
     \begin{equation}
         \mathcal{E}_\Gamma(\phi)
-        = \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
-        = \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-          + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
-          - f^T \phi \label{eq:bc_primal_energy}
+        := \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
+        =  \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+           + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
+           - f^T \phi \label{eq:bc_primal_energy}
     \end{equation}
     over $\phi \in \mathbb{R}^{N_k^\free}$. Unpacking the down-energy term via
     the quadratic maximization identity
@@ -2138,10 +2143,10 @@ $\partial K$) bracket all mixed boundary partitions.
     functional
     \begin{equation}
         \mathcal{L}_\Gamma(\psi, \phi)
-        = -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
-          + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
-          + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-          - f^T \phi, \label{eq:bc_mixed_lagrangian}
+        := -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
+           + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
+           + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
+           - f^T \phi, \label{eq:bc_mixed_lagrangian}
     \end{equation}
     which is concave in $\psi$ and convex in $\phi$, and whose Euler--Lagrange
     equations $\nabla_\psi \mathcal{L}_\Gamma = 0$ and
@@ -2247,10 +2252,10 @@ boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
               with dimension equal to the relative Betti number
               \begin{equation}
                   \dim \mathcal{H}_\Gamma^k
-                  =  b_k^\Gamma
-                  := b_k(K, \Gamma_T)
-                  =  \dim\ker(d_k^\Gamma)
-                     - \rank(d_{k-1}^\Gamma). \label{eq:direct_betti}
+                  = b_k^\Gamma
+                  = b_k(K, \Gamma_T)
+                  = \dim\ker(d_k^\Gamma)
+                    - \rank(d_{k-1}^\Gamma). \label{eq:direct_betti}
               \end{equation}
               In particular, $\dim \mathcal{H}_{\mathrm{abs}}^k = b_k(K)$ for
               $\Gamma_T = \varnothing$ and
@@ -2571,7 +2576,7 @@ can compute $\phi_\perp$ directly from the symmetric KKT saddle-point system
         \item The block matrix in \eqref{eq:general_kkt} is nonsingular, so
               \eqref{eq:general_kkt} admits a unique solution $(\phi, \lambda)$
               for every $f \in \mathbb{R}^{N_k}$.
-        \item Set $G = Z^T M_k Z$ (so $G = I_r$ when $Z$ is chosen
+        \item Set $G := Z^T M_k Z$ (so $G = I_r$ when $Z$ is chosen
               $M_k$-orthonormal). The Lagrange multiplier is explicitly
               \begin{equation}
                   \lambda = G^{-1} Z^T f \qquad (\lambda = Z^T f \text{ when } Z^T M_k Z = I_r), \label{eq:kkt_multiplier_formula}
@@ -2601,8 +2606,8 @@ can compute $\phi_\perp$ directly from the symmetric KKT saddle-point system
     For any $f$, left-multiplying the first block row $A\phi + M_k Z\lambda = f$
     by $Z^T$ and using $Z^T A = (AZ)^T = 0$ gives $G\lambda = Z^T f$, proving
     \eqref{eq:kkt_multiplier_formula} and \eqref{eq:kkt_projected_rhs}. Note
-    that $P_{\ker(A)} = Z G^{-1} Z^T M_k$ is the $M_k$-orthogonal projector onto
-    $\ker(A)$, which is basis-invariant, so its transpose
+    that $P_{\ker(A)} := Z G^{-1} Z^T M_k$ is the $M_k$-orthogonal projector
+    onto $\ker(A)$, which is basis-invariant, so its transpose
     $M_k Z G^{-1} Z^T = P_{\ker(A)}^T$ (an oblique idempotent projector onto
     $M_k\ker(A)$) and hence $\phi$ are also independent of the choice of basis
     $Z$. Claim 3 follows because $A\phi = f$ is consistent iff
@@ -2621,7 +2626,7 @@ $\phi$ solves the cleanly projected problem \eqref{eq:kkt_projected_rhs}.
     $(A + \varepsilon M_k)\phi_\varepsilon = f$ for a small shift
     $\varepsilon > 0$. Writing $\phi_\perp$ for the exact minimum-$M_k$-norm
     solution of the projected equation and
-    $\omega_{\ker} = Z G^{-1} Z^T f \in \ker(A)$ for the incompatible kernel
+    $\omega_{\ker} := Z G^{-1} Z^T f \in \ker(A)$ for the incompatible kernel
     mode (contributing $M_k \omega_{\ker}$ to the load $f$), the
     $M_k$-orthogonal decomposition gives
     $(A + \varepsilon M_k)\phi_\varepsilon = A\phi_\perp + M_k \omega_{\ker}$,
@@ -2988,7 +2993,7 @@ expressions).
 Let $f \in \mathbb{R}^{N_k}$ be the assembled full-mesh volume load, let
 $H_\Gamma \in \mathbb{R}^{N_k^\free \times b_k^\Gamma}$ be an
 $M_k^\Gamma$-orthonormal basis of $\mathcal{H}_\Gamma^k$, and write
-$\widehat{H}_\Gamma = R_k H_\Gamma \in \mathbb{R}^{N_k \times b_k^\Gamma}$ for
+$\widehat{H}_\Gamma := R_k H_\Gamma \in \mathbb{R}^{N_k \times b_k^\Gamma}$ for
 its zero-extended full-mesh representation (so
 $\widehat{H}_\Gamma^T M_k \widehat{H}_\Gamma = H_\Gamma^T M_k^\Gamma H_\Gamma = I$).
 Testing the mixed equations on $\Sigma_{k-1}(K \setminus \Gamma_T)$ and
@@ -3057,9 +3062,9 @@ total vector $\phi$ yields the full-vector equations
     matrix and whose right-hand blocks---the \emph{effective reduced loads}
     $(r_{k-1}, r_k)$ and gauge shift $r_H$---are
     \begin{align}
-        r_{k-1} & = R_{k-1}^T \left( n_\phi + M_{k-1}\psi_g - d_{k-1}^T M_k \phi_g \right), \label{eq:inhom_rhs_aux}                \\
-        r_k     & = R_k^T \left( f + n_{d\phi} - M_k d_{k-1}\psi_g - d_k^T M_{k+1} d_k \phi_g \right), \label{eq:inhom_rhs_primary} \\
-        r_H     & = -\widehat{H}_\Gamma^T M_k \phi_g. \label{eq:inhom_rhs_harmonic}
+        r_{k-1} & := R_{k-1}^T \left( n_\phi + M_{k-1}\psi_g - d_{k-1}^T M_k \phi_g \right), \label{eq:inhom_rhs_aux}                \\
+        r_k     & := R_k^T \left( f + n_{d\phi} - M_k d_{k-1}\psi_g - d_k^T M_{k+1} d_k \phi_g \right), \label{eq:inhom_rhs_primary} \\
+        r_H     & := -\widehat{H}_\Gamma^T M_k \phi_g. \label{eq:inhom_rhs_harmonic}
     \end{align}
     When the unbordered problem is compatible ($\lambda = 0$), condition
     \eqref{eq:inhom_total_gauge} selects the unique solution
@@ -3155,7 +3160,7 @@ Consider an inhomogeneous up-Laplacian problem,
                                  = g_T^k,
 \]
 solved via the completed operator
-$A_{k,\tau}^{\Gamma,\up} = (S_k^\Gamma)^\up + \tau (S_k^\Gamma)^\down$. Since
+$A_{k,\tau}^{\Gamma,\up} := (S_k^\Gamma)^\up + \tau (S_k^\Gamma)^\down$. Since
 there are no physical essential boundary data for $\psi = \delta\phi$, set
 $\psi_g = 0$ and $n_\phi = 0$, scale the off-diagonal blocks
 $(d_{k-1}^\Gamma)^T M_k^\Gamma$ and $M_k^\Gamma d_{k-1}^\Gamma$ (and the
@@ -3259,8 +3264,8 @@ drop $\Gamma$ superscripts throughout this section: every statement holds
 verbatim on any finite cochain complex $(C^\bullet, d, M)$ with SPD mass
 matrices. To avoid symbol collision with the KKT Lagrange multiplier $\lambda$,
 we write $\mu_i$ for individual eigenvalues and
-$\Lambda = \operatorname{diag}(\mu_1, \dots, \mu_r)$ for the diagonal eigenvalue
-matrix.
+$\Lambda := \operatorname{diag}(\mu_1, \dots, \mu_r)$ for the diagonal
+eigenvalue matrix.
 
 \subsection{Primal generalized eigenproblem and sparse mixed actions}
 \label{sec:spectrum_primal}
@@ -3390,12 +3395,12 @@ $\mathcal{L}$:
     := \frac{\partial\mathcal{L}}{\partial M_{ij}}, \label{eq:overbar_notation}
 \end{equation}
 collect
-$\overline{\Lambda} = \operatorname{diag}(\overline{\mu}_1, \dots, \overline{\mu}_N)$
-and $\overline{V} = [\overline{v}_1 \cdots \overline{v}_N]$, and let
+$\overline{\Lambda} := \operatorname{diag}(\overline{\mu}_1, \dots, \overline{\mu}_N)$
+and $\overline{V} := [\overline{v}_1 \cdots \overline{v}_N]$, and let
 $E_{ij} \in \mathbb{R}^{N \times N}$ denote the elementary matrix whose $(i,j)$
 entry is $1$ and all other entries are $0$ (so $x^T E_{ij} y = x_i y_j$).
 Because $A$ and $M$ are symmetric, any raw componentwise derivative matrix
-$G_{ij} = \partial\mathcal{L}/\partial A_{ij}$ is symmetrized via
+$G_{ij} := \partial\mathcal{L}/\partial A_{ij}$ is symmetrized via
 $\frac{1}{2}(G + G^T)$ so the returned gradient lies in the symmetric subspace.
 
 \begin{proposition}[Reverse-mode gradients of a simple symmetric GEP]
@@ -3405,11 +3410,11 @@ $\frac{1}{2}(G + G^T)$ so the returned gradient lies in the symmetric subspace.
     matrix $F$, the projected eigenvector-gradient matrix $P$, and the
     symmetrized metric kernel $K_{\mathrm{sym}}$ by
     \begin{equation}
-        F_{nm} = \begin{cases}
-                     (\mu_m - \mu_n)^{-1}, & n \neq m, \\
-                     0,                    & n = m,
-                 \end{cases}
-        \qquad P = V^T \overline{V}, \qquad [K_{\mathrm{sym}}]_{nm} =
+        F_{nm} := \begin{cases}
+                      (\mu_m - \mu_n)^{-1}, & n \neq m, \\
+                      0,                    & n = m,
+                  \end{cases}
+        \qquad P := V^T \overline{V}, \qquad [K_{\mathrm{sym}}]_{nm} :=
         \begin{cases}
             F_{nm}(\mu_m P_{nm} - \mu_n P_{mn}), & n \neq m, \\
             P_{mm},                              & n = m.
@@ -3482,7 +3487,7 @@ $\overline{M}_{k,\mathrm{rhs}}$ denote the two matrices computed from
 
 \begin{corollary}[Mass-matrix sensitivities for Hodge eigenproblems]
     \label{cor:hodge_eig_mass_grad}
-    Let $W = \delta_k V = M_{k-1}^{-1} d_{k-1}^T M_k V$ collect the auxiliary
+    Let $W := \delta_k V = M_{k-1}^{-1} d_{k-1}^T M_k V$ collect the auxiliary
     codifferentials of the eigenvectors. Pushing $\overline{S}_k$ through the
     definition of $S_k$ gives
     \begin{align}
@@ -3497,7 +3502,7 @@ $\overline{M}_{k,\mathrm{rhs}}$ denote the two matrices computed from
     \eqref{eq:eig_grad_M_kp1}--\eqref{eq:eig_grad_M_k} corresponds to replacing
     the full sensitivities $\overline{S}_k$ and $\overline{M}_{k,\mathrm{rhs}}$
     by their oblique subspace projections $P'\overline{S}_k P'^T$ and
-    $P'\overline{M}_{k,\mathrm{rhs}} P'^T$ with $P' = U U^T M_k$ (see
+    $P'\overline{M}_{k,\mathrm{rhs}} P'^T$ with $P' := U U^T M_k$ (see
     \cite{Kasim2020} for Krylov recovery of unresolved-mode contributions).
 \end{corollary}
 
@@ -3565,7 +3570,7 @@ where $A$ denotes $S_k$, $A_{k,\tau}^\up$, or $A_{k,\tau}^\down$ (assumed to
 maintain constant rank locally, i.e.\ $\mu_{b_k+1} > 0$), and $f$ is compatible
 ($H^T f = 0$, so $\lambda = 0$ at the forward evaluation point). Given the
 upstream gradient
-$\overline{\phi} = \partial\mathcal{L}/\partial\phi \in \mathbb{R}^{N_k}$, how
+$\overline{\phi} := \partial\mathcal{L}/\partial\phi \in \mathbb{R}^{N_k}$, how
 do we compute $\overline{f}$, $\overline{A}$, and the mass sensitivities
 $\overline{M}_{k-1}, \overline{M}_k, \overline{M}_{k+1}$?
 
