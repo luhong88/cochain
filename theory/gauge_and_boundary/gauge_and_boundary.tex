@@ -778,12 +778,12 @@ and rewrite $S_k\phi = f$ as a block system
       \end{bmatrix}.
     \label{eq:afw_mixed}
 \end{equation}
-This is called the (AFW) mixed formulation of the Hodge Laplacian $S_k$;
-sometimes also described as a saddle-point system because the negative sign on
-the (1,1) block makes the block system symmetric indefinite (see also
-\Cref{rem:bc_variational}). We will refer to $\phi$ as the primary cochain
-solution to \eqref{eq:afw_mixed} to distinguish it from the auxiliary cochain
-$\psi$.
+This is called the (AFW) mixed formulation of the Hodge Laplacian $S_k$; it is
+also described as a saddle-point system because the negative sign on the
+$(1, 1)$ block makes the block matrix symmetric indefinite and, as shown below,
+identifies \eqref{eq:afw_mixed} as the optimality condition of a concave--convex
+min--max problem. We will refer to $\phi$ as the primary cochain solution to
+\eqref{eq:afw_mixed} to distinguish it from the auxiliary cochain $\psi$.
 
 \begin{lemma}[Equivalence and kernel of the AFW mixed matrix]
     \label{lem:afw_kernel}
@@ -849,6 +849,76 @@ $\psi$.
     \end{equation}
     is called the Schur complement (of the first block $-M_{k-1}$).
 \end{remark}
+
+\paragraph{Variational saddle-point interpretation.}
+
+From a variational standpoint, any linear system $Ax = b$ with a symmetric
+matrix $A$ is algebraically identical to the stationarity condition
+$\nabla_x E(x) = Ax - b = 0$ of the scalar quadratic energy
+$E(x) := \frac{1}{2}x^T A x - b^T x$, which is convex whenever $A$ is SPSD.
+Applying this to the SPSD weak Hodge Laplacian $S_k$ and using
+\eqref{eq:up_down_quadratics} gives the convex primal Hodge energy
+\begin{equation}
+    \mathcal{E}(\phi) := \frac{1}{2}\phi^T S_k \phi - f^T \phi
+                      =  \frac{1}{2}\|d_k \phi\|_{M_{k+1}}^2
+                         + \frac{1}{2}\|\delta_k \phi\|_{M_{k-1}}^2
+                         - f^T \phi \label{eq:primal_energy}
+\end{equation}
+over $\phi \in \mathbb{R}^{N_k}$, whose gradient condition
+$\nabla_\phi \mathcal{E}(\phi) = S_k\phi - f = 0$ is precisely $S_k\phi = f$.
+
+In \eqref{eq:primal_energy}, the inverse mass matrix $M_{k-1}^{-1}$ is tucked
+inside the codifferential $\delta_k\phi = M_{k-1}^{-1} d_{k-1}^T M_k \phi$. To
+eliminate $M_{k-1}^{-1}$ variationally, we unpack the down-energy term
+$\frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2$ by introducing an auxiliary variable
+$\psi \in \mathbb{R}^{N_{k-1}}$: for any fixed $\phi \in \mathbb{R}^{N_k}$,
+consider the strictly concave quadratic function
+\[
+    q_\phi(\psi) := -\frac{1}{2}\|\psi\|_{M_{k-1}}^2
+                    + \langle d_{k-1}\psi, \phi \rangle_{M_k}
+                 =  -\frac{1}{2}\psi^T M_{k-1}\psi + \psi^T d_{k-1}^T M_k \phi.
+\]
+Because $M_{k-1}$ is SPD, $q_\phi$ has gradient
+$\nabla_\psi q_\phi(\psi) = -M_{k-1}\psi + d_{k-1}^T M_k\phi$ and therefore
+attains its unique maximum at
+$\psi = M_{k-1}^{-1} d_{k-1}^T M_k\phi = \delta_k\phi$. Evaluating $q_\phi$ at
+this maximizer via the adjoint identity \eqref{eq:codiff_adjoint_def},
+$\langle d_{k-1}\psi, \phi \rangle_{M_k} = \langle \psi, \delta_k\phi \rangle_{M_{k-1}}$,
+yields
+\[
+    q_\phi(\delta_k\phi) = -\frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2
+                           + \|\delta_k\phi\|_{M_{k-1}}^2
+                         = \frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2,
+\]
+and hence the quadratic maximization identity
+\begin{equation}
+    \frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2 = \max_{\psi \in \mathbb{R}^{N_{k-1}}} \Bigl( -\frac{1}{2}\|\psi\|_{M_{k-1}}^2 + \langle d_{k-1}\psi, \phi \rangle_{M_k} \Bigr). \label{eq:down_energy_dual}
+\end{equation}
+Substituting \eqref{eq:down_energy_dual} into \eqref{eq:primal_energy} recasts
+$\min_\phi \mathcal{E}(\phi)$ as the min--max problem
+$\min_\phi \max_\psi \mathcal{L}(\psi, \phi)$ for the two-variable quadratic
+functional
+\begin{equation}
+    \mathcal{L}(\psi, \phi) := -\frac{1}{2}\|\psi\|_{M_{k-1}}^2
+                               + \langle d_{k-1}\psi, \phi \rangle_{M_k}
+                               + \frac{1}{2}\|d_k\phi\|_{M_{k+1}}^2
+                               - f^T \phi \label{eq:afw_mixed_lagrangian}
+\end{equation}
+on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}} \times \mathbb{R}^{N_k}$. Because
+$\mathcal{L}$ is strictly concave in $\psi$ and convex in $\phi$, it is a
+\emph{saddle-point} functional, and setting both multivariable gradients to zero
+produces the Euler--Lagrange equations
+\begin{equation}
+    \begin{aligned}
+        \nabla_\psi \mathcal{L}(\psi, \phi) & = -M_{k-1}\psi + d_{k-1}^T M_k \phi = 0,            \\
+        \nabla_\phi \mathcal{L}(\psi, \phi) & = M_k d_{k-1}\psi + d_k^T M_{k+1} d_k \phi - f = 0,
+    \end{aligned}
+    \label{eq:afw_mixed_euler_lagrange}
+\end{equation}
+which reproduce the AFW mixed system \eqref{eq:afw_mixed} entry for entry.
+Maximizing $\mathcal{L}(\psi, \phi)$ over $\psi$ via
+$\nabla_\psi \mathcal{L} = 0$ is the variational counterpart of the
+Schur-complement elimination above.
 
 % ==============================================================================
 \section{Discretization of continuum boundary conditions}
@@ -2031,6 +2101,15 @@ on $\Sigma_k(K \setminus \Gamma_T)$ and inserts zeros on $\Sigma_k(\Gamma_T)$,
 and the restricted coboundary and mass matrices are
 $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 
+\begin{remark}[Downward closure]
+    \label{rem:interior_chords}
+    If $\sigma \in \Sigma_k(\Gamma_T)$, then all of its faces belong to
+    $\Gamma_T$; however, the converse of this statement is not true (i.e., the
+    closure is ``downward'' only). For example, an interior edge or interior
+    triangle whose vertices all happen to lie on $\Gamma_T$ is not in $\Gamma_T$
+    and must remain free in $\Sigma_k(K \setminus \Gamma_T)$.
+\end{remark}
+
 \begin{proposition}[Well-posedness of the boundary-restricted complex]
     \label{prop:relative_complex}
     If $\Gamma_T \subseteq \partial K$ is a subcomplex and each $M_k$ is SPD,
@@ -2061,37 +2140,18 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
     $d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)] = 0$.
     Consequently, for any $\phi_0 \in \mathbb{R}^{N_k^\free}$, the vector
     $d_k R_k \phi_0$ vanishes on $\Sigma_{k+1}(\Gamma_T)$ and therefore equals
-    $R_{k+1}(R_{k+1}^T d_k R_k \phi_0) = R_{k+1} d_k^\Gamma \phi_0$, giving
-    \eqref{eq:bc_commuting_injection}. Applying
-    \eqref{eq:bc_commuting_injection} twice together with
-    $R_{k+2}^T R_{k+2} = I$ and $d_{k+1}d_k = 0$ yields
+    $R_{k+1}(R_{k+1}^T d_k R_k) \phi_0 = R_{k+1} d_k^\Gamma \phi_0$, giving
+    \eqref{eq:bc_commuting_injection}. Next, applying
+    \eqref{eq:bc_commuting_injection} and \eqref{eq:dd_zero} to
+    $d_{k+1}^\Gamma d_k^\Gamma$ yields
     \begin{equation}
         d_{k+1}^\Gamma d_k^\Gamma = R_{k+2}^T d_{k+1} R_{k+1} d_k^\Gamma
                                   = R_{k+2}^T d_{k+1} d_k R_k
                                   = 0.
     \end{equation}
     Finally, $M_k^\Gamma = R_k^T M_k R_k$ is a principal submatrix of the SPD
-    matrix $M_k$ (equivalently,
-    $\phi_0^T M_k^\Gamma \phi_0 = (R_k\phi_0)^T M_k (R_k\phi_0) > 0$ for all
-    $\phi_0 \neq 0$ since $R_k$ has full column rank), so $M_k^\Gamma$ is SPD.
+    matrix $M_k$, so $M_k^\Gamma$ is SPD.
 \end{proof}
-
-Subcomplex closure is essential in \Cref{prop:relative_complex}: deleting an
-arbitrary set of boundary degrees of freedom that is not closed under faces
-violates \eqref{eq:bc_commuting_injection} and need not satisfy
-$d_{k+1}^\Gamma d_k^\Gamma = 0$.
-
-\begin{remark}[Which simplices are constrained]
-    \label{rem:interior_chords}
-    A simplex $\sigma$ belongs to $\Sigma_k(\Gamma_T)$ only if $\sigma$
-    \emph{itself} lies in $\Gamma_T$. For instance, an interior edge or interior
-    triangle whose vertices all happen to lie on $\Gamma_T$ is \emph{not} in
-    $\Gamma_T$ and must remain free in $\Sigma_k(K \setminus \Gamma_T)$. Testing
-    only whether all vertices of a simplex lie on $\Gamma_T$ deletes interior
-    simplices and produces the wrong complex.
-\end{remark}
-
-\paragraph{Boundary-adapted operators.}
 
 Inside the relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$,
 \Cref{def:hodge_operators} defines the boundary-adapted codifferential and weak
@@ -2118,59 +2178,29 @@ AFW mixed system on the free degrees of freedom:
       \end{bmatrix}.
     \label{eq:bc_mixed_unfixed}
 \end{equation}
-As summarized in \Cref{sec:bc_summary}, the two uniform extremes
-$\Gamma_T = \partial K$ (fully relative: essential pair on all of $\partial K$)
-and $\Gamma_T = \varnothing$ (fully absolute: natural pair on all of
-$\partial K$) bracket all mixed boundary partitions.
 
-\begin{remark}[Variational saddle-point interpretation]
-    \label{rem:bc_variational}
-    From a variational standpoint, $S_k^\Gamma\phi = f$ is the stationarity
-    condition $\nabla_\phi \mathcal{E}_\Gamma(\phi) = 0$ of the convex primal
-    quadratic energy
-    \begin{equation}
-        \mathcal{E}_\Gamma(\phi)
-        := \frac{1}{2}\phi^T S_k^\Gamma \phi - f^T \phi
-        =  \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-           + \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2
-           - f^T \phi \label{eq:bc_primal_energy}
-    \end{equation}
-    over $\phi \in \mathbb{R}^{N_k^\free}$. Unpacking the down-energy term via
-    the quadratic maximization identity
-    $\frac{1}{2}\|\delta_k^\Gamma\phi\|_{M_{k-1}^\Gamma}^2 = \max_\psi \bigl( -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi\rangle_{M_k^\Gamma} \bigr)$
-    over $\psi \in \mathbb{R}^{N_{k-1}^\free}$ (attained uniquely at
-    $\psi = \delta_k^\Gamma\phi$) yields the two-variable saddle-point
-    functional
-    \begin{equation}
-        \mathcal{L}_\Gamma(\psi, \phi)
-        := -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2
-           + \langle d_{k-1}^\Gamma \psi, \phi \rangle_{M_k^\Gamma}
-           + \frac{1}{2}\|d_k^\Gamma \phi\|_{M_{k+1}^\Gamma}^2
-           - f^T \phi, \label{eq:bc_mixed_lagrangian}
-    \end{equation}
-    which is concave in $\psi$ and convex in $\phi$, and whose Euler--Lagrange
-    equations $\nabla_\psi \mathcal{L}_\Gamma = 0$ and
-    $\nabla_\phi \mathcal{L}_\Gamma = 0$ reproduce the AFW mixed system
-    \eqref{eq:bc_mixed_unfixed} entry for entry. This also recovers the
-    classical variational meaning of \emph{essential} vs.\ \emph{natural}
-    boundary conditions: DOFs on $\Gamma_T$ are constrained in the admissible
-    space ahead of time (no stationarity equations are taken there), whereas
-    boundary DOFs on $\partial K \setminus \Gamma_T$ remain free and
-    automatically satisfy the stationarity equations
-    $\partial\mathcal{L}_\Gamma/\partial\psi_\tau = 0$ and
-    $\partial\mathcal{L}_\Gamma/\partial\phi_\sigma = 0$ (matching the
-    homogeneous normal-trace flux balances of
-    \Cref{prop:dec_flux_balance,prop:feec_weak_identities}).
-\end{remark}
+Applying the saddle-point construction
+\eqref{eq:primal_energy}--\eqref{eq:afw_mixed_euler_lagrange} to the relative
+complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ identifies
+\eqref{eq:bc_mixed_unfixed} with the stationarity condition of the restricted
+mixed functional $\mathcal{L}_\Gamma(\psi, \phi)$ over
+$C_\Gamma^{k-1} \times C_\Gamma^k$: entries on $\Sigma_{k-1}(\Gamma_T)$ and
+$\Sigma_k(\Gamma_T)$ are constrained to zero ahead of time (with no stationarity
+equations taken there), while boundary simplices on
+$\partial K \setminus \Gamma_T$ remain free variables whose stationarity
+equations enforce the homogeneous normal-trace flux balances of
+\Cref{prop:dec_flux_balance,prop:feec_weak_identities}.
 
 \subsection{Restrict the complex before forming the codifferential or Laplacian}
 \label{sec:bc_restriction_warning}
 
-For the scalar Laplacian at $k = 0$, enforcing homogeneous Dirichlet boundary
-conditions is equivalent to assembling the full stiffness matrix
-$S_0 = d_0^T M_1 d_0$ and extracting its principal submatrix $R_0^T S_0 R_0$ on
-free vertices. That shortcut fails in higher degree whenever the down-Laplacian
-is nonzero.
+The general rule for implementing mixed boundary conditions is to first form the
+relative cochain complex $(C^\bullet(K,\Gamma_T), d^\Gamma, M^\Gamma)$, and then
+form $\delta_k^\Gamma$, $(S_k^\Gamma)^\down$, $S_k^\Gamma$, or the AFW mixed
+system. The exceptions to this rule are the up-Laplacians $S_k^\up$ (including
+the scalar Laplacian $S_0$), where the homogeneous relative boundary conditions
+can be enforced by assembling the full $S_k^\up$ first and then extracting its
+principal submatrix $R_k^T S_k^\up R_k$ on free $k$-simplices.
 
 \begin{proposition}[Order of restriction and operator assembly]
     \label{prop:restrict_first}
@@ -2188,8 +2218,7 @@ is nonzero.
 \end{proposition}
 
 \begin{proof}
-    Using \eqref{eq:bc_commuting_injection} ($d_k R_k = R_{k+1} d_k^\Gamma$), we
-    have
+    With \eqref{eq:bc_commuting_injection}, we have
     \begin{equation}
         R_k^T S_k^\up R_k
         = (d_k R_k)^T M_{k+1} (d_k R_k)
@@ -2197,9 +2226,8 @@ is nonzero.
         = (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma
         = (S_k^\Gamma)^\up.
     \end{equation}
-    For the down part, however, $(S_k^\Gamma)^\down$ uses
-    $(M_{k-1}^\Gamma)^{-1} = (R_{k-1}^T M_{k-1} R_{k-1})^{-1}$ on
-    $\Sigma_{k-1}(K \setminus \Gamma_T)$, whereas
+    For the down part, $(S_k^\Gamma)^\down$ uses
+    $(M_{k-1}^\Gamma)^{-1} = (R_{k-1}^T M_{k-1} R_{k-1})^{-1}$, whereas
     \begin{equation}
         R_k^T S_k^\down R_k = (R_k^T M_k d_{k-1}) M_{k-1}^{-1} (d_{k-1}^T M_k R_k).
     \end{equation}
@@ -2207,28 +2235,75 @@ is nonzero.
     has nonzero rows on constrained boundary simplices $\Sigma_{k-1}(\Gamma_T)$
     (because free $k$-simplices can have faces in $\Sigma_{k-1}(\Gamma_T)$), so
     $M_{k-1}^{-1}$ propagates couplings through $\Sigma_{k-1}(\Gamma_T)$ that
-    are eliminated in $(S_k^\Gamma)^\down$ (see \Cref{ex:two_edge_strip} for an
-    explicit $2 \times 2$ matrix example).
+    are eliminated in $(S_k^\Gamma)^\down$.
 \end{proof}
 
-The rule for boundary implementation is therefore unconditional:
-\begin{quote}
-    \emph{First restrict the cochain complex and mass matrices to
-    $(C^\bullet(K,\Gamma_T), d^\Gamma, M^\Gamma)$; only then form
-    $\delta_k^\Gamma$, $(S_k^\Gamma)^\down$, or the AFW mixed system.}
-\end{quote}
-In terms of the mixed system \eqref{eq:bc_mixed_unfixed}, taking the principal
-submatrix $R_k^T S_k R_k$ corresponds to restricting $\phi$ on
-$\Sigma_k(\Gamma_T)$ while mistakenly leaving $\psi$ \emph{unrestricted} on
-$\Sigma_{k-1}(\Gamma_T)$. By
-\Cref{prop:dec_flux_balance,prop:feec_weak_identities}, keeping the
-degree-$(k - 1)$ equations active on $\Sigma_{k-1}(\Gamma_T)$ imposes the
-natural normal condition $\trn u = 0$ on $|\Gamma_T|$ \emph{on top of} the
-essential tangential condition $\trt u = 0$ on $|\Gamma_T|$---enforcing
-full-trace homogeneous Dirichlet conditions ($u|_{|\Gamma_T|} = 0$ in all
-components, whose harmonic nullspace is generally trivial \cite{Schwarz1995})
-rather than the relative Hodge boundary conditions $\trt u = 0$,
-$\trt(\delta u) = 0$ governed by $H^k(K, \Gamma_T)$.
+Another way to see the problem with taking the principal submatrix
+$R_k^T S_k R_k$ is to note that it implements the wrong boundary conditions. To
+see why, let $\phi \in C^k(K, \Gamma)$ be the solution to the linear system
+$(R_k^T S_k R_k) \phi = f$, which expands to
+\begin{equation}
+    f
+    = (R_k^T S_k R_k)\phi
+    = R_k^T (S_k^\down + S_k^\up) R_k\phi
+    = \bigl( R_k^T M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k R_k + R_k^T d_k^T M_{k+1} d_k R_k \bigr)\phi. \label{eq:principal_submatrix_expansion}
+\end{equation}
+To write \eqref{eq:principal_submatrix_expansion} as an AFW mixed system, we
+have to define the auxiliary cochain
+$\widehat{\psi} := M_{k-1}^{-1} d_{k-1}^T M_k R_k\phi \in C^{k-1}(K)$, yielding
+\begin{equation}
+    \begin{bmatrix}
+        -M_{k-1}          & d_{k-1}^T M_k R_k           \\
+        R_k^T M_k d_{k-1} & R_k^T d_k^T M_{k+1} d_k R_k
+    \end{bmatrix}
+    \begin{bmatrix}
+        \widehat{\psi} \\
+        \phi
+    \end{bmatrix}
+    = \begin{bmatrix}
+          0 \\
+          f
+      \end{bmatrix}.
+    \label{eq:bc_mixed_half_restricted}
+\end{equation}
+Therefore, even though $\phi$ is a member of $C^k(K, \Gamma)$, the system
+$(R_k^TS_kR_k)\phi = f$ leaves the auxiliary cochain $\widehat\psi$ in the full
+cochain group $C^{k-1}(K)$; in particular, $\widehat\psi$ has free entries on
+$\Sigma_{k-1}(\Gamma_T)$, as shown in the proof of \Cref{prop:restrict_first}.
+By \Cref{prop:dec_flux_balance,prop:feec_weak_identities},
+$\phi \in C^k(K, \Gamma)$ enforces $\trt u = 0$ on $|\Gamma_T|$ and
+$\widehat\psi$ free on $\Sigma_{k-1}(\Gamma_T)$ enforces $\trn u = 0$ on
+$|\Gamma_T|$, which is not the correct specification of the homogeneous relative
+boundary condition on $|\Gamma_T|$.
+
+\begin{remark}[Variational interpretation and Loewner ordering]
+    \label{rem:restrict_first_variational}
+    The variational picture provides yet another way to see the problem with
+    taking principal submatrices. For any $\phi \in \mathbb{R}^{N_k^\free}$ with
+    zero-extended cochain $\widehat{\phi} := R_k\phi \in C_\Gamma^k$, the
+    commuting relation \eqref{eq:bc_commuting_injection} implies that
+    \[
+        -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi \rangle_{M_k^\Gamma}
+        = -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2
+          + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k}
+    \]
+    for every $\psi \in \mathbb{R}^{N_{k-1}^\free}$ and
+    $\widehat{\psi} := R_{k-1}\psi \in C_\Gamma^{k-1}$. Applying
+    \eqref{eq:down_energy_dual} on both the relative complex and the full
+    complex then yields
+    \begin{align}
+        \frac{1}{2}\phi^T (S_k^\Gamma)^\down \phi & = \max_{\widehat{\psi} \in C_\Gamma^{k-1}} \left( -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2 + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k} \right) \\
+                                                  & \le \max_{\widehat{\psi} \in C^{k-1}} \left( -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2 + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k} \right)      \\
+                                                  & = \frac{1}{2}\phi^T (R_k^T S_k^\down R_k) \phi,
+    \end{align}
+    because $C_\Gamma^{k-1} \subseteq C^{k-1}(K)$. Thus slicing after assembly
+    always overestimates the down-energy in the Loewner order:
+    \begin{equation}
+        R_k^T S_k^\down R_k \succeq (S_k^\Gamma)^\down, \label{eq:down_loewner_order}
+    \end{equation}
+    where the nonnegative gap is the spurious boundary energy contributed by
+    leaving $\widehat{\psi}$ unconstrained on $\Sigma_{k-1}(\Gamma_T)$.
+\end{remark}
 
 \subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
 \label{sec:bc_topology}
