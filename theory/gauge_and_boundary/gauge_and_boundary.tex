@@ -13,10 +13,13 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{microtype}
 \usepackage[table]{xcolor}
+\usepackage{tikz-cd}
+\tikzcdset{arrow style=tikz, diagrams={>={Straight Barb[scale=0.85]}}}
 \usepackage{hyperref}
 \usepackage{cleveref}
 
 \DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\nullity}{nullity}
 \DeclareMathOperator{\img}{img}
 \DeclareMathOperator{\grad}{grad}
 \DeclareMathOperator{\curl}{curl}
@@ -164,11 +167,15 @@ allows us to define the quotient space
 \begin{equation}
     H^k(C^\bullet) := \ker(d_k) / \img(d_{k-1}), \label{eq:cohomology_def}
 \end{equation}
-which is the $k$th cohomology space of the cochain complex $(C^\bullet, d)$. The
-dimension of $H^k$ is called the $k$th Betti number,
+which is the $k$th cohomology space of the cochain complex $(C^\bullet, d)$. For
+any closed $k$-cochain (cocycle) $\phi \in \ker(d_k)$, we write
+$[\phi] := \phi + \img(d_{k-1}) \in H^k(C^\bullet)$ for its cohomology class
+(coset modulo exact cochains), so that $[\phi] = [\phi']$ if and only if
+$\phi - \phi' \in \img(d_{k-1})$. The dimension of $H^k$ is called the $k$th
+Betti number,
 \begin{equation}
     b_k := \dim H^k(C^\bullet)
-        =  \dim\ker(d_k) - \rank(d_{k-1}). \label{eq:betti_def}
+        =  \nullity(d_k) - \rank(d_{k-1}). \label{eq:betti_def}
 \end{equation}
 Because $d_k$ encodes only connectivity and orientation, cohomology is purely
 topological.
@@ -591,7 +598,17 @@ Combining \Cref{thm:discrete_hodge} with the quadratic forms
 \eqref{eq:up_down_quadratics}, this section gives an explicit account of the
 rank and nullity of the (weak) Hodge Laplacians and its down and up components
 on 2D and 3D meshes. Note that the tables below hold true regardless of the
-ambient dimension.
+ambient dimension. We will make use of the rank--nullity theorem, which we
+record here without proof.
+
+\begin{theorem}[Rank--nullity]
+    \label{thm:rank_nullity}
+    Let $T : V \to W$ be a linear transformation with finite-dimensional domain
+    $V$,
+    \begin{equation}
+        \dim V = \rank(A) + \nullity(A).
+    \end{equation}
+\end{theorem}
 
 \begin{lemma}[Kernels and ranks of Laplacians]
     \label{lem:sublaplacian_ranks}
@@ -626,11 +643,12 @@ ambient dimension.
     invertible. Similarly, $\phi \in \ker(S_k^\up)$ iff
     $\|d_k\phi\|_{M_{k+1}}^2 = 0$, or, equivalently $d_k\phi = 0$; the
     orthogonal decomposition of $\ker(d_k)$ is \eqref{eq:ker_d_split}, and
-    rank-nullity gives $\rank(S_k^\up) = N_k - \dim\ker(d_k) = \rank(d_k)$.
+    \Cref{thm:rank_nullity} gives
+    $\rank(S_k^\up) = N_k - \nullity(d_k) = \rank(d_k)$.
 
     Lastly,
     \begin{equation}
-        \rank(S_k) = N_k - \dim\ker(S_k)
+        \rank(S_k) = N_k - \nullity(S_k)
                    = N_k - b_k \label{eq:laplacian_rank_nullity}
     \end{equation}
     by \Cref{thm:discrete_hodge} and
@@ -2099,7 +2117,31 @@ vanishing on $\Sigma_k(\Gamma_T)$, the Boolean scatter matrix
 $R_k : \mathbb{R}^{N_k^\free} \to \mathbb{R}^{N_k}$ places free entries (DOFs)
 on $\Sigma_k(K \setminus \Gamma_T)$ and inserts zeros on $\Sigma_k(\Gamma_T)$,
 and the restricted coboundary and mass matrices are
-$d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
+$d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$. Alongside
+$R_k$, let
+\begin{equation}
+    Q_k : \mathbb{R}^{N_k^\con}
+    \longrightarrow \mathbb{R}^{N_k}, \qquad N_k^\con
+    =               |\Sigma_k(\Gamma_T)|, \label{eq:Q_selector_def}
+\end{equation}
+be the Boolean scatter matrix for constrained simplices in $\Sigma_k(\Gamma_T)$.
+Because $\Sigma_k(K \setminus \Gamma_T)$ and $\Sigma_k(\Gamma_T)$ partition all
+$k$-simplices of $K$,
+\begin{equation}
+    R_k^T R_k = I_{N_k^\free}, \qquad Q_k^T Q_k
+              = I_{N_k^\con}, \qquad R_k^T Q_k
+              = 0, \qquad R_k R_k^T + Q_k Q_k^T
+              = I_{N_k}. \label{eq:selector_identities}
+\end{equation}
+In code, $R_k^T$ and $Q_k^T$ are simple index-gather slices rather than stored
+matrices. In particular, $Q_k^T : C^k(K) \to C^k(\Gamma_T)$ restricts a
+full-mesh $k$-cochain to the constrained subcomplex $\Gamma_T$, whose own
+coboundary matrix is
+\begin{equation}
+    d_k^{\Gamma_T}
+    :=  Q_{k+1}^T d_k Q_k
+    \in \mathbb{R}^{N_{k+1}^\con \times N_k^\con}. \label{eq:boundary_subcomplex_d}
+\end{equation}
 
 \begin{remark}[Downward closure]
     \label{rem:interior_chords}
@@ -2118,9 +2160,14 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
         \item The incidence block from free $k$-simplices to constrained
               $(k + 1)$-simplices vanishes:
               \begin{equation}
-                  d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)]
-                  = 0, \qquad\text{or equivalently}\qquad d_k R_k
-                  = R_{k+1} d_k^\Gamma. \label{eq:bc_commuting_injection}
+                  Q_{k+1}^T d_k R_k = d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)]
+                                    = 0, \label{eq:bc_block_zero}
+              \end{equation}
+              which implies both commuting cochain-map identities
+              \begin{equation}
+                  d_k R_k
+                  = R_{k+1} d_k^\Gamma, \qquad Q_{k+1}^T d_k
+                  = d_k^{\Gamma_T} Q_k^T. \label{eq:bc_commuting_injection}
               \end{equation}
         \item The restricted coboundary matrices form a cochain complex:
               \begin{equation}
@@ -2136,12 +2183,14 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
     Because $\Gamma_T$ is closed under faces, every $k$-dimensional face of a
     $(k + 1)$-simplex $\tau \in \Sigma_{k+1}(\Gamma_T)$ also belongs to
     $\Sigma_k(\Gamma_T)$; hence no simplex in $\Sigma_k(K \setminus \Gamma_T)$
-    can appear in the boundary of $\tau$, proving
-    $d_k[\Sigma_{k+1}(\Gamma_T),\, \Sigma_k(K \setminus \Gamma_T)] = 0$.
-    Consequently, for any $\phi_0 \in \mathbb{R}^{N_k^\free}$, the vector
-    $d_k R_k \phi_0$ vanishes on $\Sigma_{k+1}(\Gamma_T)$ and therefore equals
-    $R_{k+1}(R_{k+1}^T d_k R_k) \phi_0 = R_{k+1} d_k^\Gamma \phi_0$, giving
-    \eqref{eq:bc_commuting_injection}. Next, applying
+    can appear in the boundary of $\tau$, proving \eqref{eq:bc_block_zero}.
+    Inserting the partition of unity \eqref{eq:selector_identities} on the left
+    of $d_k R_k$ and on the right of $Q_{k+1}^T d_k$ then yields
+    \begin{align}
+        d_k R_k       & = (R_{k+1} R_{k+1}^T + Q_{k+1} Q_{k+1}^T) d_k R_k = R_{k+1}(R_{k+1}^T d_k R_k) = R_{k+1} d_k^\Gamma, \\
+        Q_{k+1}^T d_k & = Q_{k+1}^T d_k (R_k R_k^T + Q_k Q_k^T) = (Q_{k+1}^T d_k Q_k) Q_k^T = d_k^{\Gamma_T} Q_k^T,
+    \end{align}
+    giving \eqref{eq:bc_commuting_injection}. Next, applying
     \eqref{eq:bc_commuting_injection} and \eqref{eq:dd_zero} to
     $d_{k+1}^\Gamma d_k^\Gamma$ yields
     \begin{equation}
@@ -2154,8 +2203,8 @@ $d_k^\Gamma = R_{k+1}^T d_k R_k$ and $M_k^\Gamma = R_k^T M_k R_k$.
 \end{proof}
 
 Inside the relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$,
-\Cref{def:hodge_operators} defines the boundary-adapted codifferential and weak
-Hodge Laplacian directly:
+\Cref{def:hodge_operators} defines the boundary-restricted codifferential and
+weak Hodge Laplacian directly:
 \begin{align}
     \delta_k^\Gamma & := (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma, \label{eq:bc_codiff}                                                                                                                      \\
     S_k^\Gamma      & := (S_k^\Gamma)^\down + (S_k^\Gamma)^\up = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T M_k^\Gamma + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma. \label{eq:bc_weak_laplacian}
@@ -2310,17 +2359,18 @@ boundary condition on $|\Gamma_T|$.
     leaving $\eta$ free on $\Sigma_{k-1}(\Gamma_T)$.
 \end{remark}
 
-\subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
+\subsection{Boundary-restricted Hodge decomposition and Poincar\'e--Lefschetz
+    duality}
 \label{sec:bc_topology}
 
 Applying \Cref{thm:discrete_hodge,lem:sublaplacian_ranks} to the complex
 $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ immediately characterizes the
-boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
+boundary-restricted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
 
-\begin{corollary}[Boundary-adapted Hodge decomposition and ranks]
+\begin{corollary}[Boundary-restricted Hodge decomposition and ranks]
     \label{cor:bc_hodge}
     For any boundary subcomplex $\Gamma_T \subseteq \partial K$ and SPD mass
-    matrices $M_j$:
+    matrices $M_k$:
     \begin{enumerate}
         \item The harmonic space of $S_k^\Gamma$ is
               \begin{equation}
@@ -2331,11 +2381,10 @@ boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
               \end{equation}
               with dimension equal to the relative Betti number
               \begin{equation}
-                  \dim \mathcal{H}_\Gamma^k
-                  = b_k^\Gamma
-                  = b_k(K, \Gamma_T)
-                  = \dim\ker(d_k^\Gamma)
-                    - \rank(d_{k-1}^\Gamma). \label{eq:direct_betti}
+                  b_k^\Gamma := \dim \mathcal{H}_\Gamma^k
+                             =  b_k(K, \Gamma_T)
+                             =  \nullity(d_k^\Gamma)
+                                - \rank(d_{k-1}^\Gamma). \label{eq:direct_betti}
               \end{equation}
               In particular, $\dim \mathcal{H}_{\mathrm{abs}}^k = b_k(K)$ for
               $\Gamma_T = \varnothing$ and
@@ -2360,27 +2409,11 @@ boundary-adapted harmonic space $\mathcal{H}_\Gamma^k := \ker(S_k^\Gamma)$.
     \end{enumerate}
 \end{corollary}
 
-Formula \eqref{eq:direct_betti} computes $b_k(K, \Gamma_T)$ directly from
-matrices already assembled for the solver and requires no manifold hypothesis on
-$K$ or $\Gamma_T$. To understand qualitatively how $\Gamma_T$ alters the
-nullspace dimension, one uses the long exact sequence of the pair
-$(K, \Gamma_T)$ \cite{Hatcher}:
-\begin{equation}
-    \cdots \longrightarrow H^{k-1}(\Gamma_T)
-           \longrightarrow H^k(K, \Gamma_T)
-           \longrightarrow H^k(K)
-           \longrightarrow H^k(\Gamma_T)
-           \longrightarrow \cdots . \label{eq:long_exact_sequence}
-\end{equation}
-Equation \eqref{eq:long_exact_sequence} shows that changing the boundary
-partition can create or annihilate harmonic gauge modes even on a fixed mesh
-$K$; moreover, $b_k(K)$ and $b_j(\Gamma_T)$ alone do not determine
-$b_k(K, \Gamma_T)$ without knowing the ranks of the restriction maps
-$H^j(K) \to H^j(\Gamma_T)$.
-
 When $K$ and the boundary partition are sufficiently regular,
 Poincar\'e--Lefschetz duality relates relative and complementary boundary
-conditions cleanly.
+conditions cleanly; for arbitrary simplicial complexes and general boundary
+subcomplexes, the exact-sequence analysis of \Cref{sec:bc_exact_sequence}
+explains how $\Gamma_T$ creates or annihilates harmonic modes.
 
 \begin{proposition}[Poincar\'e--Lefschetz duality for manifold boundary partitions]
     \label{prop:lefschetz_duality}
@@ -2414,15 +2447,228 @@ conditions cleanly.
     automatic just because $\Gamma_T \subseteq \partial K$ is a simplicial
     subcomplex. For example, let $K$ triangulate the closed disk $D^2$ ($n = 2$,
     $\partial K = S^1$) and take $\Gamma_T = \{v_a, v_b\}$ to be two isolated
-    boundary vertices (a $0$-dimensional subcomplex of $\partial K$). The long
-    exact sequence \eqref{eq:long_exact_sequence} gives
-    $b_1(D^2, \{v_a, v_b\}) = 2 - 1 = 1$. Yet every boundary edge of $S^1$ lies
-    outside $\Gamma_T$, so the closure of the complementary boundary
+    boundary vertices (a $0$-dimensional subcomplex of $\partial K$). As shown
+    via the long exact sequence in \Cref{sec:bc_exact_sequence}
+    (\Cref{prop:relative_betti_exact_seq}), $b_0(\Gamma_T) = 2$, $b_1(D^2) = 0$,
+    and $\rank(H^0 Q^T) = 1$ yield
+    $b_1(D^2, \{v_a, v_b\}) = (2 - 1) + (0 - 0) = 1$. Yet every boundary edge of
+    $S^1$ lies outside $\Gamma_T$, so the closure of the complementary boundary
     $1$-simplices is all of $\Gamma_N = S^1$, for which
     $b_{2-1}(D^2, \Gamma_N) = b_1(D^2, S^1) = b_1(D^2) = 0 \neq 1$. On
     nonmanifold meshes or lower-dimensional/pinched boundary sets $\Gamma_T$,
     always use the algebraic formula \eqref{eq:direct_betti}.
 \end{remark}
+
+\subsection{Exact sequences and relative Betti numbers}
+\label{sec:bc_exact_sequence}
+
+While \eqref{eq:direct_betti} computes $b_k(K, \Gamma_T)$ directly from
+assembled matrices and \Cref{prop:lefschetz_duality} handles regular manifold
+partitions, neither explains qualitatively how an arbitrary constrained
+subcomplex $\Gamma_T \subseteq \partial K$ creates or annihilates harmonic modes
+on a fixed mesh $K$. To characterize this algebraically, we link the three
+cochain complexes $C^\bullet(K, \Gamma_T)$, $C^\bullet(K)$, and
+$C^\bullet(\Gamma_T)$ via a short exact sequence and read off a Betti-number
+decomposition from the induced long exact sequence in cohomology.
+
+\begin{definition}[Exact and short exact sequences]
+    \label{def:exact_sequence}
+    A sequence of vector spaces and linear maps
+    \begin{equation}
+        \cdots \longrightarrow V_{m-1} \xrightarrow{\,f_{m-1}\,} V_m \xrightarrow{\,f_m\,} V_{m+1}
+               \longrightarrow \cdots
+    \end{equation}
+    is \emph{exact at $V_m$} if $\img(f_{m-1}) = \ker(f_m)$, and \emph{exact} if
+    this holds at every term with both an incoming and an outgoing map. A
+    \emph{short exact sequence} is a five-term exact sequence of the form
+    \begin{equation}
+        0 \longrightarrow U \xrightarrow{\,f\,} V \xrightarrow{\,g\,} W
+          \longrightarrow 0. \label{eq:abstract_ses}
+    \end{equation}
+\end{definition}
+
+\begin{lemma}[Characterization of short exact sequences]
+    \label{lem:short_exact_char}
+    A sequence $0 \to U \xrightarrow{f} V \xrightarrow{g} W \to 0$ of vector
+    spaces and linear maps is exact if and only if $f$ is injective, $g$ is
+    surjective, and $\img(f) = \ker(g)$.
+\end{lemma}
+
+\begin{proof}
+    Exactness at $U$ states $\ker(f) = \img(0 \to U) = \{0\}$, which is
+    equivalent to injectivity of $f$. Exactness at $W$ states
+    $\img(g) = \ker(W \to 0) = W$, which is equivalent to surjectivity of $g$.
+    Exactness at $V$ is $\img(f) = \ker(g)$.
+\end{proof}
+
+\begin{definition}[Cochain maps and short exact sequences]
+    \label{def:cochain_map}
+    Given two cochain complexes $(A^\bullet, d^A)$ and $(B^\bullet, d^B)$, a
+    \emph{cochain map} $f_\bullet : A^\bullet \to B^\bullet$ is a family of
+    linear maps $f_k : A^k \to B^k$ commuting with the coboundary operators:
+    \begin{equation}
+        d_k^B f_k = f_{k+1} d_k^A \qquad \forall\, k. \label{eq:cochain_map_def}
+    \end{equation}
+    A \emph{short exact sequence of cochain complexes}
+    $0 \to A^\bullet \xrightarrow{f_\bullet} B^\bullet \xrightarrow{g_\bullet} E^\bullet \to 0$
+    consists of cochain maps $f_\bullet$ and $g_\bullet$ such that
+    $0 \to A^k \xrightarrow{f_k} B^k \xrightarrow{g_k} E^k \to 0$ is a short
+    exact sequence of vector spaces in every degree $k$.
+\end{definition}
+
+Recall from \eqref{eq:cohomology_def} that elements of the $k$th cohomology
+quotient $H^k(A^\bullet) = \ker(d_k^A) / \img(d_{k-1}^A)$ are equivalence
+classes (cosets) modulo exact cochains: for any closed $k$-cochain
+$\phi \in \ker(d_k^A)$, its \emph{cohomology class} is
+\begin{equation}
+    [\phi]
+    := \phi + \img(d_{k-1}^A)
+    =  \bigl\{ \phi + d_{k-1}^A \alpha : \alpha \in A^{k-1} \bigr\}, \label{eq:cohomology_class_def}
+\end{equation}
+so that $[\phi] = [\phi']$ if and only if $\phi' - \phi \in \img(d_{k-1}^A)$.
+Any closed cochain $\phi' \in [\phi]$ is a \emph{representative} of the class;
+the next lemma shows that cochain maps act cleanly on cohomology classes
+independently of the chosen representative.
+
+\begin{lemma}[Induced maps on cohomology]
+    \label{lem:induced_cohomology_map}
+    Any cochain map $f_\bullet : (A^\bullet, d^A) \to (B^\bullet, d^B)$ induces,
+    in each degree $k$, a well-defined linear map on cohomology
+    \begin{equation}
+        H^k f : H^k(A^\bullet)
+        \longrightarrow H^k(B^\bullet), \qquad (H^k f)([\phi])
+        :=              [f_k \phi]. \label{eq:induced_cohomology_map}
+    \end{equation}
+\end{lemma}
+
+\begin{proof}
+    If $\phi \in \ker(d_k^A)$, then \eqref{eq:cochain_map_def} gives
+    $d_k^B(f_k \phi) = f_{k+1}(d_k^A \phi) = 0$, so $f_k \phi \in \ker(d_k^B)$.
+    If $\phi' = \phi + d_{k-1}^A \alpha$ represents the same cohomology class
+    $[\phi'] = [\phi]$, then
+    $f_k \phi' = f_k \phi + f_k d_{k-1}^A \alpha = f_k \phi + d_{k-1}^B(f_{k-1}\alpha)$,
+    whence $[f_k \phi'] = [f_k \phi]$ in $H^k(B^\bullet)$. Linearity of $H^k f$
+    follows directly from linearity of $f_k$.
+\end{proof}
+
+Note that by \eqref{eq:cohomology_class_def}, $H^k f$ acts on cohomology classes
+$[\phi]$ via any closed representative $\phi \in \ker(d_k^A)$---not only the
+unique harmonic representative of \Cref{thm:discrete_hodge}. Even when
+$A^\bullet$ and $B^\bullet$ carry mass matrices, $f_k$ does not in general map
+harmonic representatives in $\mathcal{H}^k(A^\bullet)$ to harmonic
+representatives in $\mathcal{H}^k(B^\bullet)$, because co-closedness depends on
+the metric.
+
+\begin{lemma}[Short exact sequence of the pair $(K, \Gamma_T)$]
+    \label{lem:relative_ses}
+    For any boundary subcomplex $\Gamma_T \subseteq \partial K$, the selector
+    maps $R_\bullet$ and $Q_\bullet^T$ of \eqref{eq:R_selector_def} and
+    \eqref{eq:Q_selector_def} form a short exact sequence of cochain complexes,
+    represented by the commutative diagram
+    \begin{equation}
+        \begin{tikzcd}[column sep=2.0em,row sep=1.5em]
+                        & \vdots \arrow[d]                                                & \vdots \arrow[d]                                       & \vdots \arrow[d]                                    &   \\
+            0 \arrow[r] & C^k(K, \Gamma_T) \arrow[r, hook, "R_k"] \arrow[d, "d_k^\Gamma"] & C^k(K) \arrow[r, two heads, "Q_k^T"] \arrow[d, "d_k"]  & C^k(\Gamma_T) \arrow[r] \arrow[d, "d_k^{\Gamma_T}"] & 0 \\
+            0 \arrow[r] & C^{k+1}(K, \Gamma_T) \arrow[r, hook, "R_{k+1}"] \arrow[d]       & C^{k+1}(K) \arrow[r, two heads, "Q_{k+1}^T"] \arrow[d] & C^{k+1}(\Gamma_T) \arrow[r] \arrow[d]               & 0 \\
+                        & \vdots                                                          & \vdots                                                 & \vdots                                              & 
+        \end{tikzcd}
+        \label{eq:short_exact_cochain_diagram}
+    \end{equation}
+    where hooked arrows denote injections and double-headed arrows denote
+    surjections.
+\end{lemma}
+
+\begin{proof}
+    By the selector identities \eqref{eq:selector_identities},
+    $R_k^T R_k = I_{N_k^\free}$ implies that $R_k$ is injective, and
+    $Q_k^T Q_k = I_{N_k^\con}$ implies that $Q_k^T$ is surjective. Moreover,
+    $Q_k^T R_k = 0$ gives $\img(R_k) \subseteq \ker(Q_k^T)$, while any
+    $\phi \in \ker(Q_k^T)$ satisfies
+    $\phi = (R_k R_k^T + Q_k Q_k^T)\phi = R_k(R_k^T \phi) \in \img(R_k)$, so
+    $\img(R_k) = \ker(Q_k^T)$. By \Cref{lem:short_exact_char}, each horizontal
+    row is exact. By \eqref{eq:bc_commuting_injection} of
+    \Cref{prop:relative_complex}, both $R_\bullet$ and $Q_\bullet^T$ commute
+    with the coboundary operators, so every square in
+    \eqref{eq:short_exact_cochain_diagram} commutes.
+\end{proof}
+
+\begin{lemma}[Snake lemma]
+    \label{lem:snake_lemma}
+    Every short exact sequence of cochain complexes
+    $0 \to A^\bullet \xrightarrow{f_\bullet} B^\bullet \xrightarrow{g_\bullet} E^\bullet \to 0$
+    admits a family of linear maps
+    $D_k : H^k(E^\bullet) \to H^{k+1}(A^\bullet)$, called the connecting
+    homomorphisms, that fit with the induced cohomology maps of
+    \Cref{lem:induced_cohomology_map} into a long exact sequence \cite{Hatcher}:
+    \begin{equation}
+        \cdots \longrightarrow H^{k-1}(E^\bullet) \xrightarrow{\,D_{k-1}\,} H^k(A^\bullet) \xrightarrow{\,H^k f\,} H^k(B^\bullet) \xrightarrow{\,H^k g\,} H^k(E^\bullet) \xrightarrow{\,D_k\,} H^{k+1}(A^\bullet)
+               \longrightarrow \cdots . \label{eq:abstract_les}
+    \end{equation}
+\end{lemma}
+
+Applying \Cref{lem:snake_lemma} to \Cref{lem:relative_ses} yields the \emph{long
+exact sequence of the pair $(K, \Gamma_T)$}:
+\begin{equation}
+    \cdots \longrightarrow H^{k-1}(\Gamma_T) \xrightarrow{\,D_{k-1}\,} H^k(K, \Gamma_T) \xrightarrow{\,H^k R\,} H^k(K) \xrightarrow{\,H^k Q^T\,} H^k(\Gamma_T) \xrightarrow{\,D_k\,} H^{k+1}(K, \Gamma_T)
+           \longrightarrow \cdots . \label{eq:long_exact_sequence}
+\end{equation}
+Here $(H^k R)([\phi]) = [R_k \phi]$ forgets the boundary constraint,
+$(H^k Q^T)([\phi]) = [Q_k^T \phi]$ restricts a closed cochain on $K$ to
+$\Gamma_T$, and the connecting homomorphism $D_{k-1}$ admits an explicit matrix
+representative: given any boundary cocycle
+$\gamma \in \ker(d_{k-1}^{\Gamma_T})$, lift it by zeros to
+$\widetilde{\gamma} := Q_{k-1}\gamma \in C^{k-1}(K)$ and apply $d_{k-1}$.
+Because $Q_k^T d_{k-1} Q_{k-1}\gamma = d_{k-1}^{\Gamma_T}\gamma = 0$, the
+resulting $k$-cochain vanishes on $\Gamma_T$ and hence equals $R_k \eta$ with
+$\eta := R_k^T d_{k-1} Q_{k-1}\gamma \in \ker(d_k^\Gamma)$, giving
+\begin{equation}
+    D_{k-1}([\gamma]) = \bigl[ R_k^T d_{k-1} Q_{k-1}\gamma \bigr] \label{eq:connecting_hom_explicit}
+\end{equation}
+(independent of the choice of lift $\widetilde{\gamma}$ extending $\gamma$ to
+$K$). Exactness of \eqref{eq:long_exact_sequence} immediately yields an explicit
+dimension formula for $b_k(K, \Gamma_T)$.
+
+\begin{proposition}[Relative Betti numbers from the long exact sequence]
+    \label{prop:relative_betti_exact_seq}
+    For any boundary subcomplex $\Gamma_T \subseteq \partial K$ and every degree
+    $k \ge 0$ (with $b_{-1}(\Gamma_T) := 0$ and $H^{-1} Q^T := 0$),
+    \begin{equation}
+        b_k(K, \Gamma_T)
+        = \bigl( b_{k-1}(\Gamma_T) - \rank(H^{k-1} Q^T) \bigr)
+          + \bigl( b_k(K) - \rank(H^k Q^T) \bigr). \label{eq:relative_betti_decomp}
+    \end{equation}
+\end{proposition}
+
+\begin{proof}
+    Applying \Cref{thm:rank_nullity} to $H^k R$ gives
+    $b_k(K, \Gamma_T) = \nullity(H^k R) + \dim\img(H^k R)$. Exactness of
+    \eqref{eq:long_exact_sequence} at $H^k(K)$ implies
+    $\img(H^k R) = \ker(H^k Q^T)$, so rank--nullity on $H^k Q^T$ yields
+    \begin{equation}
+        \dim\img(H^k R) = \nullity(H^k Q^T) = b_k(K) - \rank(H^k Q^T).
+    \end{equation}
+    At $H^k(K, \Gamma_T)$ and $H^{k-1}(\Gamma_T)$, exactness yields
+    $\ker(H^k R) = \img(D_{k-1})$ and $\ker(D_{k-1}) = \img(H^{k-1} Q^T)$, so
+    rank--nullity on $D_{k-1}$ gives
+    \begin{equation}
+        \nullity(H^k R) = \dim\img(D_{k-1})
+                        = b_{k-1}(\Gamma_T) - \nullity(D_{k-1})
+                        = b_{k-1}(\Gamma_T) - \rank(H^{k-1} Q^T).
+    \end{equation}
+    Adding the two identities proves \eqref{eq:relative_betti_decomp}.
+\end{proof}
+
+Equation \eqref{eq:relative_betti_decomp} makes transparent how changing the
+boundary partition $\Gamma_T$ can both annihilate and create harmonic gauge
+modes on a fixed mesh $K$: any independent $k$-cohomology mode of $K$ that
+restricts nontrivially to $\Gamma_T$ contributes to $\rank(H^k Q^T)$ and is
+annihilated, whereas any independent $(k - 1)$-cohomology class on $\Gamma_T$
+that does not extend to a closed $(k - 1)$-cochain on $K$ lies outside
+$\img(H^{k-1} Q^T)$ and is mapped by $D_{k-1}$ to a new relative harmonic
+$k$-mode. Moreover, \eqref{eq:relative_betti_decomp} shows that the intrinsic
+Betti numbers $b_k(K)$ and $b_j(\Gamma_T)$ alone do not determine
+$b_k(K, \Gamma_T)$ without knowing $\rank(H^j Q^T)$---that is, how $\Gamma_T$
+sits topologically inside $K$ (see \Cref{ex:torus_strips}).
 
 \subsection{Worked matrix and topological examples}
 \label{sec:bc_examples}
@@ -2463,7 +2709,7 @@ conditions cleanly.
     \end{equation}
     Equation \eqref{eq:direct_betti} gives $b_0(K, \Gamma_T) = 1 - 1 = 0$ and
     \begin{equation}
-        b_1(K, \Gamma_T) = \dim\ker(d_1^\Gamma) - \rank(d_0^\Gamma) = 2 - 1 = 1.
+        b_1(K, \Gamma_T) = \nullity(d_1^\Gamma) - \rank(d_0^\Gamma) = 2 - 1 = 1.
     \end{equation}
     Indeed, $(d_0^\Gamma)^T M_1^\Gamma = \begin{bmatrix}
                                              1 & -1
@@ -2481,7 +2727,7 @@ conditions cleanly.
                          1  & -1 \\
                          -1 & 1
                      \end{bmatrix}
-        \qquad (\rank = 1,\ \dim\ker = 1),
+        \qquad (\rank = 1,\ \nullity = 1),
     \end{equation}
     which correctly captures the relative harmonic mode $[1,1]^T$. Assembling
     the full down-Laplacian first and restricting afterward gives instead
@@ -2491,7 +2737,7 @@ conditions cleanly.
                                   2  & -1 \\
                                   -1 & 2
                               \end{bmatrix}
-        \qquad (\rank = 2,\ \dim\ker = 0),
+        \qquad (\rank = 2,\ \nullity = 0),
     \end{equation}
     which destroys the relative harmonic space because $M_0^{-1} = I_3$ retains
     couplings through the constrained vertices $v_0$ and $v_2$.
@@ -2515,18 +2761,16 @@ conditions cleanly.
     components ($\dim H^0(\Gamma_T) = 2$). The low-degree terms of
     \eqref{eq:long_exact_sequence} read
     \begin{equation}
-        0 \longrightarrow H^0(K, \Gamma_T)
-          \longrightarrow H^0(K)
-          \longrightarrow H^0(\Gamma_T)
-          \longrightarrow H^1(K, \Gamma_T)
-          \longrightarrow H^1(K)
-          \longrightarrow 0,
+        0 \longrightarrow H^0(K, \Gamma_T) \xrightarrow{\,H^0 R\,} H^0(K) \xrightarrow{\,H^0 Q^T\,} H^0(\Gamma_T) \xrightarrow{\,D_0\,} H^1(K, \Gamma_T) \xrightarrow{\,H^1 R\,} H^1(K)
+          \longrightarrow 0.
     \end{equation}
-    with dimensions $0 \to 0 \to 1 \to 2 \to b_1(K,\Gamma_T) \to 0 \to 0$,
-    whence $b_1(K, \Gamma_T) = 2 - 1 = 1$. Just as in \Cref{ex:two_edge_strip},
-    grounding two disconnected electrodes on a contractible domain creates a
-    one-dimensional harmonic $1$-form space representing a net potential drop /
-    current path between the electrodes.
+    Because global constants on $K$ restrict to equal constants on both end
+    disks, $\rank(H^0 Q^T) = 1$, so \eqref{eq:relative_betti_decomp} yields
+    $b_0(K, \Gamma_T) = 1 - 1 = 0$ and
+    $b_1(K, \Gamma_T) = (2 - 1) + (0 - 0) = 1$. Just as in
+    \Cref{ex:two_edge_strip}, grounding two disconnected electrodes on a
+    contractible domain creates a one-dimensional harmonic $1$-form space
+    representing a net potential drop / current path between the electrodes.
 \end{example}
 
 \begin{example}[Loops vs.\ cavities in 3D]
@@ -2541,6 +2785,32 @@ conditions cleanly.
     the inner and outer boundary spheres).
 \end{example}
 
+\begin{example}[Embedding dependence: meridian vs.\ longitudinal strips on a solid torus]
+    \label{ex:torus_strips}
+    Let $K$ triangulate the solid torus $D^2 \times S^1$ ($b_0(K) = 1$,
+    $b_1(K) = 1$, $b_2(K) = 0$), and take $\Gamma_T \subseteq \partial K$ to be
+    a single annular strip on its boundary torus. Intrinsically, $\Gamma_T$
+    always has $b_0(\Gamma_T) = 1$, $b_1(\Gamma_T) = 1$, $b_2(\Gamma_T) = 0$,
+    and $\rank(H^0 Q^T) = 1$ because both $K$ and $\Gamma_T$ are connected.
+    \begin{itemize}
+        \item \emph{Meridian strip} (wrapping around $\partial D^2$): the strip
+              bounds a cross-sectional disk inside $K$, so every closed $1$-form
+              on $K$ has zero circulation around $\Gamma_T$. Hence
+              $\rank(H^1 Q^T) = 0$, and \eqref{eq:relative_betti_decomp} gives
+              $b_1(K, \Gamma_T) = (1 - 1) + (1 - 0) = 1$ and
+              $b_2(K, \Gamma_T) = (1 - 0) + (0 - 0) = 1$.
+        \item \emph{Longitudinal strip} (running along the $S^1$ factor): the
+              azimuthal circulation $1$-form on $K$ integrates nontrivially
+              along $\Gamma_T$. Hence $\rank(H^1 Q^T) = 1$, and
+              \eqref{eq:relative_betti_decomp} gives
+              $b_1(K, \Gamma_T) = (1 - 1) + (1 - 1) = 0$ and
+              $b_2(K, \Gamma_T) = (1 - 1) + (0 - 0) = 0$.
+    \end{itemize}
+    Both partitions have identical standalone Betti numbers $b_j(K)$ and
+    $b_j(\Gamma_T)$ in every degree, yet different relative harmonic nullspace
+    dimensions because $\rank(H^1 Q^T)$ depends on how $\Gamma_T$ embeds in $K$.
+\end{example}
+
 % ==============================================================================
 \section{Gauge freedom and gauge-fixed linear solvers}
 \label{sec:gauge}
@@ -2550,7 +2820,7 @@ Throughout this section $(C^\bullet, d, M)$ denotes \emph{any} finite cochain
 complex with SPD mass matrices---either the full complex of a mesh or the
 relative complex $(C^\bullet(K,\Gamma_T), d^\Gamma, M^\Gamma)$ of \Cref{sec:bc}.
 All formulas therefore apply directly to boundary-constrained problems simply by
-reading $C^k, d_k, M_k, S_k, \mathcal{H}^k, b_k$ as their boundary-adapted
+reading $C^k, d_k, M_k, S_k, \mathcal{H}^k, b_k$ as their boundary-restricted
 counterparts
 $C_\Gamma^k, d_k^\Gamma, M_k^\Gamma, S_k^\Gamma, \mathcal{H}_\Gamma^k, b_k^\Gamma$.
 
@@ -2986,25 +3256,13 @@ $k = 0$, all degree-$(-1)$ objects and the auxiliary unknown $\psi$ are omitted.
 \subsection{Selectors, affine trial sets, and boundary lifts}
 \label{sec:bc_inhom_affine}
 
-Alongside the free-simplex scatter matrix
-$R_j : \mathbb{R}^{N_j^\free} \to \mathbb{R}^{N_j}$ from
-\eqref{eq:R_selector_def}, let
-\begin{equation}
-    Q_j : \mathbb{R}^{N_j^\con}
-    \longrightarrow \mathbb{R}^{N_j}, \qquad N_j^\con
-    =               |\Sigma_j(\Gamma_T)|, \label{eq:Q_selector_def}
-\end{equation}
-be the Boolean scatter matrix for constrained simplices in $\Sigma_j(\Gamma_T)$.
-Because $\Sigma_j(K \setminus \Gamma_T)$ and $\Sigma_j(\Gamma_T)$ partition all
-$j$-simplices of $K$,
-\begin{equation}
-    R_j^T R_j = I_{N_j^\free}, \qquad Q_j^T Q_j
-              = I_{N_j^\con}, \qquad R_j^T Q_j
-              = 0, \qquad R_j R_j^T + Q_j Q_j^T
-              = I_{N_j}. \label{eq:selector_identities}
-\end{equation}
-In code, $R_j^T$ and $Q_j^T$ are simple index-gather slices rather than stored
-matrices.
+Recall from \Cref{sec:bc_relative_complex} the complementary Boolean scatter
+matrices $R_j : \mathbb{R}^{N_j^\free} \to \mathbb{R}^{N_j}$
+\eqref{eq:R_selector_def} and $Q_j : \mathbb{R}^{N_j^\con} \to \mathbb{R}^{N_j}$
+\eqref{eq:Q_selector_def} for free and constrained $j$-simplices, satisfying the
+partition identities \eqref{eq:selector_identities}:
+$R_j^T R_j = I_{N_j^\free}$, $Q_j^T Q_j = I_{N_j^\con}$, $R_j^T Q_j = 0$, and
+$R_j R_j^T + Q_j Q_j^T = I_{N_j}$.
 
 Let $g_T^k \in \mathbb{R}^{N_k^\con}$ and
 $g_T^{k-1} \in \mathbb{R}^{N_{k-1}^\con}$ be the prescribed essential boundary
@@ -3975,7 +4233,7 @@ For any mesh $K$, boundary selection, and target degree $k$:
           $M_j^\Gamma$ is symmetric positive definite
           (\Cref{prop:relative_complex,prop:restrict_first}).
     \item \textbf{Count topology directly:} Compute
-          $b_k(K, \Gamma_T) = \dim\ker(d_k^\Gamma) - \rank(d_{k-1}^\Gamma)$ from
+          $b_k(K, \Gamma_T) = \nullity(d_k^\Gamma) - \rank(d_{k-1}^\Gamma)$ from
           \eqref{eq:direct_betti} (cross-checking against
           \Cref{prop:lefschetz_duality} when $K$ and $(\Gamma_T, \Gamma_N)$
           satisfy the manifold-partition hypothesis).
