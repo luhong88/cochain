@@ -2239,8 +2239,8 @@ principal submatrix $R_k^T S_k^\up R_k$ on free $k$-simplices.
 \end{proof}
 
 Another way to see the problem with taking the principal submatrix
-$R_k^T S_k R_k$ is to note that it implements the wrong boundary conditions. To
-see why, let $\phi \in C^k(K, \Gamma)$ be the solution to the linear system
+$R_k^T S_k R_k$ is that it implements the wrong boundary conditions. To see why,
+let $\phi \in C^k(K, \Gamma)$ be the solution to the linear system
 $(R_k^T S_k R_k) \phi = f$, which expands to
 \begin{equation}
     f
@@ -2266,11 +2266,12 @@ $\widehat{\psi} := M_{k-1}^{-1} d_{k-1}^T M_k R_k\phi \in C^{k-1}(K)$, yielding
       \end{bmatrix}.
     \label{eq:bc_mixed_half_restricted}
 \end{equation}
-Therefore, even though $\phi$ is a member of $C^k(K, \Gamma)$, the system
-$(R_k^TS_kR_k)\phi = f$ leaves the auxiliary cochain $\widehat\psi$ in the full
-cochain group $C^{k-1}(K)$; in particular, $\widehat\psi$ has free entries on
-$\Sigma_{k-1}(\Gamma_T)$, as shown in the proof of \Cref{prop:restrict_first}.
-By \Cref{prop:dec_flux_balance,prop:feec_weak_identities},
+Therefore, even though $\phi$ is a member of $C^k(K, \Gamma)$, the principal
+submatrix system leaves the auxiliary cochain $\widehat\psi$ in the full cochain
+group $C^{k-1}(K)$; in particular, $\widehat\psi$ can have free, nonzero entries
+on $\Sigma_{k-1}(\Gamma_T)$, as shown in the proof of
+\Cref{prop:restrict_first}. By
+\Cref{prop:dec_flux_balance,prop:feec_weak_identities},
 $\phi \in C^k(K, \Gamma)$ enforces $\trt u = 0$ on $|\Gamma_T|$ and
 $\widehat\psi$ free on $\Sigma_{k-1}(\Gamma_T)$ enforces $\trn u = 0$ on
 $|\Gamma_T|$, which is not the correct specification of the homogeneous relative
@@ -2279,30 +2280,34 @@ boundary condition on $|\Gamma_T|$.
 \begin{remark}[Variational interpretation and Loewner ordering]
     \label{rem:restrict_first_variational}
     The variational picture provides yet another way to see the problem with
-    taking principal submatrices. For any $\phi \in \mathbb{R}^{N_k^\free}$ with
-    zero-extended cochain $\widehat{\phi} := R_k\phi \in C_\Gamma^k$, the
+    taking principal submatrices. For any $\phi \in C^k(K, \Gamma_T)$ with
+    zero-extended embedding $\widehat{\phi} := R_k\phi \in C_\Gamma^k$, the
     commuting relation \eqref{eq:bc_commuting_injection} implies that
     \[
         -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi \rangle_{M_k^\Gamma}
-        = -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2
-          + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k}
+        = -\frac{1}{2}\|R_{k-1}\psi\|_{M_{k-1}}^2
+          + \langle d_{k-1}(R_{k-1}\psi), \widehat{\phi} \rangle_{M_k}
     \]
-    for every $\psi \in \mathbb{R}^{N_{k-1}^\free}$ and
-    $\widehat{\psi} := R_{k-1}\psi \in C_\Gamma^{k-1}$. Applying
-    \eqref{eq:down_energy_dual} on both the relative complex and the full
-    complex then yields
+    for every $\psi \in C^{k-1}(K, \Gamma_T)$. Applying
+    \eqref{eq:down_energy_dual} on the relative complex, substituting
+    $\eta = R_{k-1}\psi \in C_\Gamma^{k-1}$, then relaxing the maximization
+    variable $\eta$ to all of $C^{k-1}(K)$ and applying
+    \eqref{eq:down_energy_dual} on the full complex to $\widehat{\phi}$ yields
     \begin{align}
-        \frac{1}{2}\phi^T (S_k^\Gamma)^\down \phi & = \max_{\widehat{\psi} \in C_\Gamma^{k-1}} \left( -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2 + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k} \right) \\
-                                                  & \le \max_{\widehat{\psi} \in C^{k-1}} \left( -\frac{1}{2}\|\widehat{\psi}\|_{M_{k-1}}^2 + \langle d_{k-1}\widehat{\psi}, \widehat{\phi} \rangle_{M_k} \right)      \\
-                                                  & = \frac{1}{2}\phi^T (R_k^T S_k^\down R_k) \phi,
+        \frac{1}{2}\phi^T (S_k^\Gamma)^\down \phi & = \frac{1}{2}\|\delta_k^\Gamma \phi\|_{M_{k-1}^\Gamma}^2 = \max_{\psi \in C^{k-1}(K, \Gamma_T)} \left( -\frac{1}{2}\|\psi\|_{M_{k-1}^\Gamma}^2 + \langle d_{k-1}^\Gamma\psi, \phi \rangle_{M_k^\Gamma} \right) \\
+                                                  & = \max_{\eta \in C_\Gamma^{k-1}} \left( -\frac{1}{2}\|\eta\|_{M_{k-1}}^2 + \langle d_{k-1}\eta, \widehat{\phi} \rangle_{M_k} \right)                                                                           \\
+                                                  & \le \max_{\eta \in C^{k-1}(K)} \left( -\frac{1}{2}\|\eta\|_{M_{k-1}}^2 + \langle d_{k-1}\eta, \widehat{\phi} \rangle_{M_k} \right)                                                                             \\
+                                                  & = \frac{1}{2}\|\delta_k\widehat{\phi}\|_{M_{k-1}}^2 = \frac{1}{2}\widehat{\phi}^T S_k^\down \widehat{\phi}                                                                                                     \\
+                                                  & = \frac{1}{2}\phi^T (R_k^T S_k^\down R_k)\phi,
     \end{align}
-    because $C_\Gamma^{k-1} \subseteq C^{k-1}(K)$. Thus slicing after assembly
-    always overestimates the down-energy in the Loewner order:
+    where the inequality follows from $C_\Gamma^{k-1} \subseteq C^{k-1}(K)$.
+    Thus slicing after assembly always overestimates the down-energy in the
+    Loewner order:
     \begin{equation}
         R_k^T S_k^\down R_k \succeq (S_k^\Gamma)^\down, \label{eq:down_loewner_order}
     \end{equation}
     where the nonnegative gap is the spurious boundary energy contributed by
-    leaving $\widehat{\psi}$ unconstrained on $\Sigma_{k-1}(\Gamma_T)$.
+    leaving $\eta$ free on $\Sigma_{k-1}(\Gamma_T)$.
 \end{remark}
 
 \subsection{Relative cohomology, ranks, and Poincar\'e--Lefschetz duality}
