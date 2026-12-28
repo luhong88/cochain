@@ -1,7 +1,6 @@
 \documentclass[11pt,letterpaper]{article}
 
 \usepackage{mathtools}
-\usepackage{amsthm}
 \usepackage{unicode-math}
 
 \setmainfont{STIXTwoText}[
@@ -15,8 +14,7 @@
 \usepackage[table]{xcolor}
 \usepackage{tikz-cd}
 \tikzcdset{arrow style=tikz, diagrams={>={Straight Barb[scale=0.85]}}}
-\usepackage{hyperref}
-\usepackage{cleveref}
+\usepackage{../cochain_note}
 
 \DeclareMathOperator{\rank}{rank}
 \DeclareMathOperator{\nullity}{nullity}
@@ -32,34 +30,6 @@
 \newcommand{\down}{\mathrm{down}}
 \newcommand{\free}{\mathrm{free}}
 \newcommand{\con}{\mathrm{con}}
-
-\hypersetup{colorlinks=true,linkcolor=blue,citecolor=green,urlcolor=cyan}
-
-\theoremstyle{plain}
-\newtheorem{theorem}{Theorem}[section]
-\newtheorem{proposition}[theorem]{Proposition}
-\newtheorem{lemma}[theorem]{Lemma}
-\newtheorem{corollary}[theorem]{Corollary}
-
-\theoremstyle{definition}
-\newtheorem{definition}[theorem]{Definition}
-\newtheorem{example}[theorem]{Example}
-\newtheorem{remark}[theorem]{Remark}
-
-\crefname{theorem}{Theorem}{Theorems}
-\Crefname{theorem}{Theorem}{Theorems}
-\crefname{proposition}{Proposition}{Propositions}
-\Crefname{proposition}{Proposition}{Propositions}
-\crefname{lemma}{Lemma}{Lemmas}
-\Crefname{lemma}{Lemma}{Lemmas}
-\crefname{corollary}{Corollary}{Corollaries}
-\Crefname{corollary}{Corollary}{Corollaries}
-\crefname{definition}{Definition}{Definitions}
-\Crefname{definition}{Definition}{Definitions}
-\crefname{example}{Example}{Examples}
-\Crefname{example}{Example}{Examples}
-\crefname{remark}{Remark}{Remarks}
-\Crefname{remark}{Remark}{Remarks}
 
 \title{Note on gauge freedom and boundary conditions\\
     in discrete Hodge Laplacians}
@@ -320,15 +290,17 @@ $d_0, \delta_1, d_1, \delta_2$ are interpreted in vector calculus.
 
 \begin{table}[h]
     \centering
-    \begin{tabular}{c|c|cc}
-        \hline
+    \renewcommand{\arraystretch}{1.16}
+    \begin{tabular}{cccc}
+        \toprule
                          &   Three dimensions    &                         \multicolumn{2}{c}{Two dimensions}                         \\
-        cochain operator & vector-calculus proxy &  circulation proxy $\symbf{u}$  & flux proxy $\tilde{\symbf{u}} = \symbf{u}^\perp$ \\
-        \hline
+        \cmidrule(lr){3-4}
+        Cochain operator & Vector-calculus proxy &  Circulation proxy $\symbf{u}$  & Flux proxy $\tilde{\symbf{u}} = \symbf{u}^\perp$ \\
+        \midrule
         $d_0,\ \delta_1$ &  $\grad,\  - \dive$   &       $\grad,\  - \dive$        &         $\curl_{\mathrm{2D}},\  + \rot$          \\
         $d_1,\ \delta_2$ &  $\curl,\  + \curl$   & $\rot,\  + \curl_{\mathrm{2D}}$ &                $\dive,\  - \grad$                \\
         $d_2,\ \delta_3$ &  $\dive,\  - \grad$   &               ---               &                       ---                        \\
-        \hline
+        \bottomrule
     \end{tabular}
     \caption{Relation between cochain operators and their vector-calculus
         proxies in $\mathbb R^3$ and under both $1$-form proxy conventions in
@@ -641,14 +613,15 @@ $b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
 \eqref{eq:full_kernel_rank},
 \begin{table}[h]
     \centering
+    \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{cccc}
-        \hline
+        \toprule
         Degree  &              $\rank(S_k)$               & $\rank(S_k^\up)$ & $\rank(S_k^\down)$ \\
-        \hline
+        \midrule
         $k = 0$ &               $|V| - b_0$               &   $|V| - b_0$    &        ---         \\
         $k = 1$ & $|E| - b_1 = (|V| + |F|) - (b_0 + b_2)$ &   $|F| - b_2$    &    $|V| - b_0$     \\
         $k = 2$ &               $|F| - b_2$               &       ---        &    $|F| - b_2$     \\
-        \hline
+        \bottomrule
     \end{tabular}
     \caption{Rank-nullity relations on a 2D mesh.}
     \label{tab:rank_nullity_2d}
@@ -669,15 +642,16 @@ As in the 2D case, these results, together with \eqref{eq:down_kernel_rank},
 \eqref{eq:up_kernel_rank} and \eqref{eq:full_kernel_rank}, yield
 \begin{table}[h]
     \centering
+    \renewcommand{\arraystretch}{1.16}
     \begin{tabular}{cccc}
-        \hline
+        \toprule
         Degree  & $\rank(S_k)$ &    $\rank(S_k^\up)$     &   $\rank(S_k^\down)$    \\
-        \hline
+        \midrule
         $k = 0$ & $|V| - b_0$  &       $|V| - b_0$       &           ---           \\
         $k = 1$ & $|E| - b_1$  & $|E| - |V| + b_0 - b_1$ &       $|V| - b_0$       \\
         $k = 2$ & $|F| - b_2$  &       $|T| - b_3$       & $|E| - |V| + b_0 - b_1$ \\
         $k = 3$ & $|T| - b_3$  &           ---           &       $|T| - b_3$       \\
-        \hline
+        \bottomrule
     \end{tabular}
     \caption{Rank-nullity relations on a 3D mesh.}
     \label{tab:rank_nullity_3d}
@@ -1884,16 +1858,17 @@ unchanged while shifting $\trt u$ by an arbitrary $\trt(\delta\beta)$.
 \begin{table}[h]
     \centering
     \small
-    \renewcommand{\arraystretch}{1.22}
-    \begin{tabular}{l|rl|rl}
-        \hline
-                                    &                             \multicolumn{2}{c|}{Relative (essential)}                             &                                    \multicolumn{2}{c}{Absolute (natural)}                                     \\
-        Form                        &                               Continuum & Discrete                                                &                               Continuum & Discrete                                                            \\
-        \hline
-        $du \in \Omega^{k+1}$       &                          $\trt(du) = 0$ & implied by $\phi_\sigma = 0$                            &                          $\trn(du) = 0$ & $\phi_\sigma$ free ($\sigma \in C^k$, AFW row 2)                    \\
-        $\phantom{d}u \in \Omega^k$ &                            $\trt u = 0$ & $\phi_\sigma = 0$ ($\sigma \in C^k$)                    &         \cellcolor{gray!12}$\trn u = 0$ & \cellcolor{gray!12}$\psi_\tau$ free ($\tau \in C^{k-1}$, AFW row 1) \\
-        $\delta u \in \Omega^{k-1}$ & \cellcolor{gray!12}$\trt(\delta u) = 0$ & \cellcolor{gray!12}$\psi_\tau = 0$ ($\tau \in C^{k-1}$) & \cellcolor{gray!12}$\trn(\delta u) = 0$ & \cellcolor{gray!12}implied by $\psi_\tau$ free                      \\
-        \hline
+    \renewcommand{\arraystretch}{1.24}
+    \begin{tabular}{lrlrl}
+        \toprule
+                                    &                                      \multicolumn{2}{c}{Relative (essential)}                                       &                                             \multicolumn{2}{c}{Absolute (natural)}                                              \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+        Form                        &                                        Continuum & Discrete                                                         &                                        Continuum & Discrete                                                                     \\
+        \midrule
+        $du \in \Omega^{k+1}$       &                                   $\trt(du) = 0$ & implied by $\phi_\sigma = 0$                                     &                                   $\trn(du) = 0$ & $\phi_\sigma$ free ($\sigma \in C^k$, AFW row 2)                             \\
+        $\phantom{d}u \in \Omega^k$ &                                     $\trt u = 0$ & $\phi_\sigma = 0$ ($\sigma \in C^k$)                             &         \cellcolor{cochainTableTint}$\trn u = 0$ & \cellcolor{cochainTableTint}$\psi_\tau$ free ($\tau \in C^{k-1}$, AFW row 1) \\
+        $\delta u \in \Omega^{k-1}$ & \cellcolor{cochainTableTint}$\trt(\delta u) = 0$ & \cellcolor{cochainTableTint}$\psi_\tau = 0$ ($\tau \in C^{k-1}$) & \cellcolor{cochainTableTint}$\trn(\delta u) = 0$ & \cellcolor{cochainTableTint}implied by $\psi_\tau$ free                      \\
+        \bottomrule
     \end{tabular}
     \caption{Summary of relative and absolute homogeneous boundary conditions
         across the three coupled degrees of the Hodge $k$-Laplacian. Unshaded
@@ -1951,36 +1926,36 @@ $\symbf{t}$).
     \small
     \renewcommand{\arraystretch}{1.18}
     \begin{tabular}{lcll}
-        \hline
-        Hodge system \& proxy                                                          & $\partial K$ DOF & Relative (DOF $= 0$)                                          & Absolute (DOF free)                             \\
-        \hline
-        \multicolumn{4}{l}{\textbf{1D mesh ($n = 1$; $\partial K$ has endpoint vertices only)}}                                                                                                                             \\
-        \hline
-        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\partial_n u = 0$                              \\
-        \hline
-        $L_1$ (density $u$)                                                            &     $\psi_v$     & $\partial_n u = 0$                                            & $u = 0$                                         \\
-        \hline
-        \multicolumn{4}{l}{\textbf{2D mesh ($n = 2$; $\partial K$ has vertices and edges)}}                                                                                                                                 \\
-        \hline
-        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
-        \hline
-        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)} &     $\phi_e$     & $\symbf{u} \cdot \symbf{t} = 0$                               & $\rot\symbf{u} = 0$                             \\
-                                                                                       &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
-        \hline
-        $L_2$ (density $u$)                                                            &     $\psi_e$     & $(\curl_{\mathrm{2D}} u) \cdot \symbf{t} = -\partial_n u = 0$ & $u = 0$                                         \\
-        \hline
-        \multicolumn{4}{l}{\textbf{3D mesh ($n = 3$; $\partial K$ has vertices, edges, and triangles)}}                                                                                                                     \\
-        \hline
-        $L_0$ (scalar $u$)                                                             &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
-        \hline
-        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)} &     $\phi_e$     & $\symbf{u} \times \symbf{n} = \symbf{0}$                      & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$ \\
-                                                                                       &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
-        \hline
-        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_2$ (flux $\symbf{u}$)}        &     $\phi_t$     & $\symbf{u} \cdot \symbf{n} = 0$                               & $\dive\symbf{u} = 0$                            \\
-                                                                                       &     $\psi_e$     & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$               & $\symbf{u} \times \symbf{n} = \symbf{0}$        \\
-        \hline
-        $L_3$ (density $u$)                                                            &     $\psi_t$     & $\grad u \cdot \symbf{n} = 0$                                 & $u = 0$                                         \\
-        \hline
+        \toprule
+        Hodge system \& proxy                                                                                                                              & $\partial K$ DOF & Relative (DOF $= 0$)                                          & Absolute (DOF free)                             \\
+        \midrule
+        \rowcolor{cochainMist} \multicolumn{4}{l}{\textcolor{cochainPrimary}{\textbf{1D mesh}} ($n = 1$; $\partial K$ has endpoint vertices only)}                                                                                                                                              \\
+        \addlinespace[2pt]
+        $L_0$ (scalar $u$)                                                                                                                                 &     $\phi_v$     & $u = 0$                                                       & $\partial_n u = 0$                              \\
+        \addlinespace[2pt]
+        $L_1$ (density $u$)                                                                                                                                &     $\psi_v$     & $\partial_n u = 0$                                            & $u = 0$                                         \\
+        \addlinespace[4pt]
+        \rowcolor{cochainMist} \multicolumn{4}{l}{\textcolor{cochainPrimary}{\textbf{2D mesh}} ($n = 2$; $\partial K$ has vertices and edges)}                                                                                                                                                  \\
+        \addlinespace[2pt]
+        $L_0$ (scalar $u$)                                                                                                                                 &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
+        \addlinespace[3pt]
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)}                                                                     &     $\phi_e$     & $\symbf{u} \cdot \symbf{t} = 0$                               & $\rot\symbf{u} = 0$                             \\
+                                                                                                                                                           &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
+        \addlinespace[3pt]
+        $L_2$ (density $u$)                                                                                                                                &     $\psi_e$     & $(\curl_{\mathrm{2D}} u) \cdot \symbf{t} = -\partial_n u = 0$ & $u = 0$                                         \\
+        \addlinespace[4pt]
+        \rowcolor{cochainMist} \multicolumn{4}{l}{\textcolor{cochainPrimary}{\textbf{3D mesh}} ($n = 3$; $\partial K$ has vertices, edges, and triangles)}                                                                                                                                      \\
+        \addlinespace[2pt]
+        $L_0$ (scalar $u$)                                                                                                                                 &     $\phi_v$     & $u = 0$                                                       & $\grad u \cdot \symbf{n} = 0$                   \\
+        \addlinespace[3pt]
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_1$ (circulation $\symbf{u}$)}                                                                     &     $\phi_e$     & $\symbf{u} \times \symbf{n} = \symbf{0}$                      & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$ \\
+                                                                                                                                                           &     $\psi_v$     & $\dive\symbf{u} = 0$                                          & $\symbf{u} \cdot \symbf{n} = 0$                 \\
+        \addlinespace[3pt]
+        \raisebox{-0.59\normalbaselineskip}[0pt][0pt]{$L_2$ (flux $\symbf{u}$)}                                                                            &     $\phi_t$     & $\symbf{u} \cdot \symbf{n} = 0$                               & $\dive\symbf{u} = 0$                            \\
+                                                                                                                                                           &     $\psi_e$     & $(\curl\symbf{u}) \times \symbf{n} = \symbf{0}$               & $\symbf{u} \times \symbf{n} = \symbf{0}$        \\
+        \addlinespace[3pt]
+        $L_3$ (density $u$)                                                                                                                                &     $\psi_t$     & $\grad u \cdot \symbf{n} = 0$                                 & $u = 0$                                         \\
+        \bottomrule
     \end{tabular}
     \caption{Specialization of \Cref{tab:bc_3x2_summary} to scalar and
         vector-calculus proxy boundary conditions across 1D, 2D, and 3D meshes
@@ -3163,16 +3138,17 @@ below enforce the codifferential relation on the reconstructed total vectors
 $(\psi, \phi)$.
 
 \begin{center}
+    \renewcommand{\arraystretch}{1.18}
     \begin{tabular}{ccl}
-        \hline
-               symbol        &                         space                         & meaning                                                                         \\
-        \hline
+        \toprule
+               Symbol        &                         Space                         & Meaning                                                                         \\
+        \midrule
         $g_T^k,\ g_T^{k-1}$  &  $\mathbb{R}^{N_k^\con},\ \mathbb{R}^{N_{k-1}^\con}$  & prescribed essential boundary data on $\Gamma_T$                                \\
          $\phi_g,\ \psi_g$   &       $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$       & full-mesh lifts with $Q_k^T\phi_g = g_T^k$ and $Q_{k-1}^T\psi_g = g_T^{k-1}$    \\
          $\phi_0,\ \psi_0$   & $\mathbb{R}^{N_k^\free},\ \mathbb{R}^{N_{k-1}^\free}$ & unknown homogeneous-boundary corrections on free simplices                      \\
            $\phi,\ \psi$     &       $\mathbb{R}^{N_k},\ \mathbb{R}^{N_{k-1}}$       & total cochains, $\phi = R_k\phi_0 + \phi_g$ and $\psi = R_{k-1}\psi_0 + \psi_g$ \\
         $n_\phi,\ n_{d\phi}$ &       $\mathbb{R}^{N_{k-1}},\ \mathbb{R}^{N_k}$       & natural boundary loads assembled on $\Gamma_N$                                  \\
-        \hline
+        \bottomrule
     \end{tabular}
 \end{center}
 
