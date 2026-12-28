@@ -74,50 +74,13 @@
 % * Exclusively use the words "constrained" vs "free" to describe simplices
 %   subject to relative vs absolute conditions and avoid the term "pin".
 % * Use := to define new symbols.
+% * When using the word "mixed", be careful not to cause confusion between the
+%   AFW mixed formulation and mixed boundary conditions.
 
 \begin{document}
 
 \maketitle
 \tableofcontents
-
-\paragraph{How to read this note.}
-
-The core algebraic development is finite-dimensional and matrix-explicit.
-\Cref{sec:hodge} introduces discrete Hodge operators, proves the
-finite-dimensional Hodge theorem, derives incidence and Laplacian rank formulas
-on two- and three-dimensional meshes, and sets up linear systems in both primal
-and mixed forms. \Cref{sec:bc_continuum_discretization} motivates purely
-relative (tangential) and purely absolute (normal) homogeneous boundary
-conditions by discretizing continuum differential forms on the geometric
-realization $|K|$ via both discrete exterior calculus (DEC) dual fluxes and
-finite element exterior calculus (FEEC) integration by parts, concluding with a
-terminology guide and vector-calculus proxy dictionary (readers focused solely
-on the fixed-mesh linear algebra may skip directly to \Cref{sec:bc}).
-\Cref{sec:bc} formalizes homogeneous discrete boundary conditions---generalizing
-to mixed boundary partitions---algebraically via a relative cochain complex,
-showing how boundary partitions govern the harmonic nullspace and why complex
-restriction must precede operator assembly. \Cref{sec:gauge} analyzes the
-resulting harmonic, exact, and co-exact gauge freedoms and constructs
-nonsingular gauge-fixed solvers. \Cref{sec:bc_inhomogeneous} reduces
-inhomogeneous boundary data to affine shifts and boundary loads on the same
-homogeneous operators, and \Cref{sec:spectrum} treats generalized eigenproblems
-and reverse-mode automatic differentiation through eigensolvers and gauge-fixed
-linear solves. Finally, \Cref{sec:continuum} delineates what lies beyond
-fixed-mesh linear algebra (analytic mesh-refinement convergence) and collects a
-self-contained implementation checklist.
-
-\paragraph{Note on the word ``mixed.''}
-
-Two standard but unrelated uses of ``mixed'' appear in Hodge Laplacian problems:
-\begin{enumerate}
-    \item the \emph{AFW mixed formulation} (\Cref{sec:systems,sec:gauge_afw}),
-          which introduces an auxiliary $(k - 1)$-cochain $\psi = \delta_k\phi$
-          to avoid inverting $M_{k-1}$; and
-    \item \emph{mixed boundary conditions} (\Cref{sec:bc,sec:bc_inhomogeneous}),
-          which partition the mesh boundary $\partial K$ into a constrained
-          subcomplex $\Gamma_T$ and a complementary free portion $\Gamma_N$.
-\end{enumerate}
-To avoid ambiguity, we always qualify which sense is meant.
 
 % ==============================================================================
 \section{Discrete Hodge operators and the Hodge decomposition}
@@ -2140,9 +2103,10 @@ $k$-simplices of $K$, $R_k$ and $Q_k$ satisfy the following identities,
               = 0, \qquad R_k R_k^T + Q_k Q_k^T
               = I_{N_k}. \label{eq:selector_identities}
 \end{equation}
-In particular, the first two identities imply that $R_k$ and $Q_k$ are injective
-maps, while $R_k^T$ and $Q_k^T$ are surjective maps. With $Q_k$, we can also
-define the coboundary matrix on $\Gamma_T$ as
+In particular, the first two identities imply that the scatter matrices $R_k$
+and $Q_k$ are injective maps, while the gather matrices $R_k^T$ and $Q_k^T$ are
+surjective maps. With $Q_k$, we can also define the coboundary matrix on
+$\Gamma_T$ as
 \begin{equation}
     d_k^{\Gamma_T}
     :=  Q_{k+1}^T d_k Q_k
