@@ -1172,8 +1172,8 @@ compatible, $E$ is flat along $\ker(A)$, so no reaction force is needed and
 $\lambda = 0$. Therefore, $\|\lambda\|$ can be used as an \emph{a posteriori}
 compatibility diagnostic for the compatibility of $f$.
 
-\subsection{Harmonic gauge fixing, Hodge completion, and sparse AFW systems}
-\label{sec:gauge_completion}
+\subsection{Harmonic gauge fixing, Hodge augmentation, and sparse AFW systems}
+\label{sec:gauge_augmentation}
 
 For the full Hodge Laplacian $S_k$, following the construction of
 \Cref{sec:gauge_kkt} gives the bordered system
@@ -1199,26 +1199,28 @@ minimum-$M_k$-norm representative $\phi_\perp$). For a sub-Laplacian $S_k^\up$
 or $S_k^\down$, applying \eqref{eq:general_kkt} directly would require a basis
 $Z$ of the much larger nullspaces \eqref{eq:up_kernel_rank} or
 \eqref{eq:down_kernel_rank}, whose dimensions grow extensively with mesh size
-(see \Cref{rem:gauge_space_scaling}). Instead, as we show below, working with
-complemented Hodge systems,
+(see \Cref{rem:gauge_space_scaling}). Instead, as we show below, augmenting a
+sub-Laplacian with a positive multiple of its complementary sub-Laplacian---a
+procedure we refer to as Hodge augmentation---yields the augmented
+sub-Laplacians
 \begin{equation}
     A_{k,\tau}^\up := S_k^\up + \tau S_k^\down, \qquad A_{k,\tau}^\down
                    := S_k^\down
-                      + \tau S_k^\up, \label{eq:tau_completed_operators}
+                      + \tau S_k^\up, \label{eq:tau_augmented_operators}
 \end{equation}
-where $\tau > 0$ is a tunable hyperparameter, eliminate the entire exact or
+where $\tau > 0$ is a tunable parameter, and eliminates the entire exact or
 co-exact gauge space automatically, leaving only the $b_k$-dimensional harmonic
-kernel (ref?).
+kernel.
 
-\begin{theorem}[Sub-Laplacian gauge fixing by complementary Hodge completion]
-    \label{thm:tau_completion}
+\begin{theorem}[Sub-Laplacian gauge fixing by Hodge augmentation]
+    \label{thm:tau_augmentation}
     For every $\tau > 0$ and any $M_k$-orthonormal basis
     $H \in \mathbb{R}^{N_k \times b_k}$ of $\mathcal{H}^k$
     ($H^T M_k H = I_{b_k}$), the matrices $A_{k,\tau}^\up$ and
     $A_{k,\tau}^\down$ are SPSD with
     \begin{equation}
         \ker(A_{k,\tau}^\up) = \ker(A_{k,\tau}^\down)
-                             = \mathcal{H}^k, \label{eq:tau_completion_kernel}
+                             = \mathcal{H}^k, \label{eq:tau_augmentation_kernel}
     \end{equation}
     so for every $f \in \mathbb{R}^{N_k}$ and every $g \in \mathbb{R}^{b_k}$,
     the harmonic-bordered KKT systems
@@ -1248,20 +1250,20 @@ kernel (ref?).
               f \\
               g
           \end{bmatrix}
-        \label{eq:tau_completed_kkt}
+        \label{eq:tau_augmented_kkt}
     \end{equation}
     are nonsingular. Moreover:
     \begin{enumerate}
         \item If $S_k^\up\phi = f$ is consistent ($f \perp \ker(d_k)$), then the
               unique solution of the first system in
-              \eqref{eq:tau_completed_kkt} is $\lambda = 0$ and $\phi = c + H g$
-              (for some $c \in \img(\delta_{k+1})$); $\phi$, is independent of
+              \eqref{eq:tau_augmented_kkt} is $\lambda = 0$ and $\phi = c + H g$
+              (for some $c \in \img(\delta_{k+1})$); $\phi$ is independent of
               $\tau$, satisfies $d_{k-1}^T M_k \phi = 0$ and $H^T M_k \phi = g$,
               and reduces to the minimum-$M_k$-norm solution $\phi = c$ when
               $g = 0$.
         \item If $S_k^\down\phi = f$ is consistent
               ($f \perp \ker(d_{k-1}^T M_k)$), then the unique solution of the
-              second system in \eqref{eq:tau_completed_kkt} is $\lambda = 0$ and
+              second system in \eqref{eq:tau_augmented_kkt} is $\lambda = 0$ and
               $\phi = e + H g$ (for some $e \in \img(d_{k-1})$); $\phi$ is
               independent of $\tau$, satisfies $d_k\phi = 0$ and
               $H^T M_k \phi = g$, and reduces to the minimum-$M_k$-norm solution
@@ -1310,7 +1312,7 @@ kernel (ref?).
     yielding $\phi = e + H g$ with $d_k\phi = d_k e + d_k(H g) = 0$.
 \end{proof}
 
-\begin{remark}[Behavior of $\tau$-completion under incompatible loads]
+\begin{remark}[Behavior of Hodge augmentation under incompatible loads]
     \label{rem:tau_inconsistent_load}
     Since the kernels of $S_k^\up$ and $S_k^\down$ are larger than that of
     $S_k$, consistency of $S_k^\up\phi = f$ and $S_k^\down\phi = f$ is both
@@ -1320,9 +1322,9 @@ kernel (ref?).
     $f_\up \in \img(S_k^\up)$ and $f_\down \in \img(S_k^\down)$. If one intends
     to solve $S_k^\up\phi = f$ and $f$ contains a nonzero exact contamination
     $f_\down \neq 0$, the Lagrange multiplier $\lambda = H^T f$ in
-    \eqref{eq:tau_completed_kkt} only removes harmonic incompatibility and does
+    \eqref{eq:tau_augmented_kkt} only removes harmonic incompatibility and does
     not vanish or warn about $f_\down \neq 0$; instead, the solution of
-    \eqref{eq:tau_completed_kkt} becomes
+    \eqref{eq:tau_augmented_kkt} becomes
     \begin{equation}
         \phi = c + \frac{1}{\tau} e_{\mathrm{spurious}} + H g, \qquad S_k^\up c
              = f_\up, \qquad S_k^\down e_{\mathrm{spurious}}
@@ -1359,8 +1361,8 @@ $H^T M_k \phi = g$:
       \end{bmatrix}.
     \label{eq:afw_harmonic_kkt}
 \end{equation}
-The same $3 \times 3$ block structure handles the completed sub-Laplacians
-\eqref{eq:tau_completed_kkt} as well. For
+The same $3 \times 3$ block structure handles the augmented sub-Laplacians
+\eqref{eq:tau_augmented_kkt} as well. For
 $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply the $(2,2)$ block
 $d_k^T M_{k+1} d_k$ in \eqref{eq:afw_harmonic_kkt} by $\tau$. For
 $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$, multiply the $(1,2)$ and $(2,1)$
@@ -1373,21 +1375,58 @@ $S_k^\up\phi = f$ is consistent, since $\phi = c + H g$ and $\delta_k c = 0$).
     Whenever $M_{k-1}$, $M_k$, and $M_{k+1}$ are SPD and
     $H \in \mathbb{R}^{N_k \times b_k}$ is a basis of $\mathcal{H}^k$, the
     $3 \times 3$ block matrix in \eqref{eq:afw_harmonic_kkt} (as well as its
-    $\tau$-completed variants) is symmetric and nonsingular, and its
-    $(\phi, \lambda)$ components coincide with the solution of
-    \eqref{eq:harmonic_saddle_system} (or \eqref{eq:tau_completed_kkt} for the
-    $\tau$-completed systems).
+    augmented variants) is symmetric and nonsingular, and its $(\phi, \lambda)$
+    components coincide with the solution of \eqref{eq:harmonic_saddle_system}
+    (or \eqref{eq:tau_augmented_kkt} for the augmented systems).
 \end{corollary}
 
 \begin{proof}
     The $(1,1)$ pivot block $-M_{k-1}$ is symmetric negative definite and hence
     invertible. Eliminating $\psi$ via its Schur complement yields the
     $2 \times 2$ KKT matrix in \eqref{eq:harmonic_saddle_system} (or
-    \eqref{eq:tau_completed_kkt}), which is nonsingular by
-    \Cref{thm:kkt_nonsingular,thm:tau_completion}. A block matrix with an
+    \eqref{eq:tau_augmented_kkt}), which is nonsingular by
+    \Cref{thm:kkt_nonsingular,thm:tau_augmentation}. A block matrix with an
     invertible pivot block is nonsingular iff its Schur complement is
     nonsingular.
 \end{proof}
+
+% TODO: check the references.
+% \begin{remark}[Terminology and related formulations in the literature]
+%     \label{rem:hodge_aug_terminology}
+%     There is no single standard name in the FEEC/DEC literature for the
+%     general-$k$ construction \eqref{eq:tau_augmented_operators}; rather, special
+%     cases appear under several domain-specific names, most commonly at $k = 1$
+%     in 3D where $S_1^\up + \tau S_1^\down$ corresponds to
+%     $\curl\curl - \tau\,\grad\dive$:
+%     \begin{itemize}
+%         \item \textbf{Computational electromagnetics and Maxwell FEM:} Adding a
+%               weighted $-\tau\,\grad\dive$ term to the $\curl\curl$ operator is
+%               widely termed grad-div regularization or the regularized Maxwell
+%               formulation \cite{Costabel1991, CostabelDauge2002, Monk2003}, and
+%               in 3D magnetostatics is also called Coulomb-gauge penalization or
+%               a penalty-gauged formulation \cite{BiroPreis1989, Kikuchi1989}.
+%         \item \textbf{Mixed FEM and saddle-point linear algebra:} Rescaling the
+%               auxiliary variable in the AFW system \eqref{eq:afw_harmonic_kkt}
+%               for $A_{k,\tau}^\up$ to $p := \tau\delta_k\phi$ turns the $(1,1)$
+%               block into $-\tau^{-1} M_{k-1}$ with unscaled off-diagonal blocks
+%               $d_{k-1}^T M_k$ and $M_k d_{k-1}$. Its $\tau \to \infty$ limit
+%               (zero $(1,1)$ block) is Kikuchi's mixed formulation enforcing
+%               $d_{k-1}^T M_k \phi = 0$ via a Lagrange multiplier
+%               \cite{Kikuchi1989, Hiptmair2002}; retaining the
+%               $-\tau^{-1} M_{k-1}$ pivot is classical saddle-point
+%               regularization or augmentation \cite{BenziGolubLiesen2005}, whose
+%               Schur complement is precisely $A_{k,\tau}^\up$.
+%         \item \textbf{FEEC and gauge field theory:} In FEEC
+%               \cite{ArnoldFalkWinther2006, Arnold2018}, the same property is
+%               typically used directly at $\tau = 1$ by solving the full Hodge
+%               Laplacian on exact or co-exact loads. In mathematical physics,
+%               augmenting the Maxwell action $\frac{1}{2}\|d A\|^2$ by
+%               $\frac{1}{2\xi}\|\delta A\|^2$ (corresponding to $\tau = 1/\xi$)
+%               is the covariant $R_\xi$ gauge-fixing term, with $\tau = \xi = 1$
+%               giving the Feynman gauge (where the operator reduces to the full
+%               Hodge Laplacian).
+%     \end{itemize}
+% \end{remark}
 
 % ==============================================================================
 \section{Discretization of continuum boundary conditions}
@@ -3456,7 +3495,7 @@ Consider an inhomogeneous up-Laplacian problem,
     R_k^T d_k^T M_{k+1} d_k \phi = R_k^T(f + n_{d\phi}), \qquad Q_k^T\phi
                                  = g_T^k,
 \]
-solved via the completed operator
+solved via the augmented sub-Laplacian
 $A_{k,\tau}^{\Gamma,\up} := (S_k^\Gamma)^\up + \tau (S_k^\Gamma)^\down$. Since
 there are no physical essential boundary data for $\psi = \delta\phi$, set
 $\psi_g = 0$ and $n_\phi = 0$, scale the off-diagonal blocks
@@ -3585,11 +3624,11 @@ real and nonnegative,
       \le \mu_{N_k}, \label{eq:spectrum_ordering}
 \end{equation}
 with zero eigenspace equal to $\mathcal{H}^k$ and positive spectral gap
-$\mu_{b_k+1} > 0$. Replacing $S_k$ in \eqref{eq:primal_gep} by a completed
+$\mu_{b_k+1} > 0$. Replacing $S_k$ in \eqref{eq:primal_gep} by an augmented
 sub-Laplacian $A_{k,\tau}^\up$ or $A_{k,\tau}^\down$ ($\tau > 0$) preserves the
-exact same zero eigenspace $\mathcal{H}^k$ by \eqref{eq:tau_completion_kernel},
-whereas an uncompleted sub-Laplacian has a mesh-sized zero eigenspace and is
-inefficient for extracting $\mathcal{H}^k$.
+exact same zero eigenspace $\mathcal{H}^k$ by
+\eqref{eq:tau_augmentation_kernel}, whereas an unaugmented sub-Laplacian has a
+mesh-sized zero eigenspace and is inefficient for extracting $\mathcal{H}^k$.
 
 \paragraph{Matrix-free forward action vs.\ shift-and-invert via the AFW matrix.}
 
@@ -4153,9 +4192,8 @@ finite-dimensional linear algebra:
           $\dim\mathcal{H}_\Gamma^k = b_k(K, \Gamma_T)$, and the rank identities
           \eqref{eq:bc_ranks};
     \item KKT nonsingularity (\Cref{thm:kkt_nonsingular}), $\tau$-independent
-          sub-Laplacian completion on compatible loads
-          (\Cref{thm:tau_completion}), and sparse AFW equivalence
-          (\Cref{cor:afw_kkt_nonsingular});
+          Hodge augmentation on compatible loads (\Cref{thm:tau_augmentation}),
+          and sparse AFW equivalence (\Cref{cor:afw_kkt_nonsingular});
     \item affine inhomogeneous reduction
           (\Cref{prop:inhom_mixed_reduction,cor:inhom_primal_reduction}), lift
           independence (\Cref{prop:lift_independence}), and inhomogeneous data
@@ -4202,10 +4240,10 @@ For any mesh $K$, boundary selection, and target degree $k$:
           \Cref{sec:spectrum_primal}, confirm a clear gap
           $\mu_{b_k^\Gamma+1} > 0$, and check the operator-norm-scaled residuals
           \eqref{eq:harmonic_checks}.
-    \item \textbf{Solve full or completed systems:} Assemble the $3 \times 3$
+    \item \textbf{Solve full or augmented systems:} Assemble the $3 \times 3$
           AFW KKT system \eqref{eq:afw_harmonic_kkt} (or
           \eqref{eq:inhom_reduced_mixed} for inhomogeneous data; for
-          sub-Laplacians use $\tau$-completion and verify $\|\psi\| \approx 0$
+          sub-Laplacians use Hodge augmentation and verify $\|\psi\| \approx 0$
           to confirm exact/co-exact load compatibility,
           \Cref{rem:tau_inconsistent_load}).
     \item \textbf{Verify affine invariance and compatibility:} Check
@@ -4228,7 +4266,7 @@ Useful regression geometries include a 2D annulus, a 3D solid torus
 ($b_1 = 0, b_2 = 1$), and the contractible two-electrode 3D cylinder
 (\Cref{ex:cylinder_electrodes}).
 
-\begin{thebibliography}{15}
+\begin{thebibliography}{20}
 
     \bibitem{Arnold2018}
     D.~N. Arnold, \emph{Finite Element Exterior Calculus}, CBMS-NSF Regional
@@ -4243,6 +4281,24 @@ Useful regression geometries include a 2D annulus, a 3D solid torus
     D.~N. Arnold, R.~S. Falk, and R. Winther, Finite element exterior calculus:
     from Hodge theory to numerical stability, \emph{Bulletin of the American
     Mathematical Society} 47 (2010), 281--354.
+
+    \bibitem{BenziGolubLiesen2005}
+    M. Benzi, G.~H. Golub, and J. Liesen, Numerical solution of saddle point
+    problems, \emph{Acta Numerica} 14 (2005), 1--137.
+
+    \bibitem{BiroPreis1989}
+    O. B\'ir\'o and K. Preis, On the use of the magnetic vector potential in the
+    finite-element analysis of three-dimensional eddy currents, \emph{IEEE
+    Transactions on Magnetics} 25 (1989), 3145--3159.
+
+    \bibitem{Costabel1991}
+    M. Costabel, A coercive bilinear form for Maxwell's equations, \emph{Journal
+    of Mathematical Analysis and Applications} 157 (1991), 527--541.
+
+    \bibitem{CostabelDauge2002}
+    M. Costabel and M. Dauge, Weighted regularization of Maxwell equations in
+    polyhedral domains: a rehabilitation of nodal finite elements,
+    \emph{Numerische Mathematik} 93 (2002), 239--277.
 
     \bibitem{DesbrunEtAl2005}
     M. Desbrun, A.~N. Hirani, M. Leok, and J.~E. Marsden, Discrete exterior
@@ -4273,6 +4329,11 @@ Useful regression geometries include a 2D annulus, a 3D solid torus
     M.~F. Kasim, Derivatives of partial eigendecomposition of a real symmetric
     matrix for degenerate cases, arXiv:2011.04366, 2020.
 
+    \bibitem{Kikuchi1989}
+    F. Kikuchi, Mixed formulations for finite element analysis of magnetostatic
+    and electrostatic problems, \emph{Japan Journal of Applied Mathematics} 6
+    (1989), 209--221.
+
     \bibitem{LiaoEtAl2019}
     H.-J. Liao, J.-G. Liu, L. Wang, and T. Xiang, Differentiable programming
     tensor networks, \emph{Physical Review X} 9 (2019), 031041.
@@ -4280,6 +4341,10 @@ Useful regression geometries include a 2D annulus, a 3D solid torus
     \bibitem{Licht2016}
     M.~W. Licht, \emph{Finite Element Exterior Calculus with Boundary
     Conditions}, Ph.D.\ thesis, University of California, San Diego, 2016.
+
+    \bibitem{Monk2003}
+    P. Monk, \emph{Finite Element Methods for Maxwell's Equations}, Oxford
+    University Press, Oxford, 2003.
 
     \bibitem{Schwarz1995}
     G. Schwarz, \emph{Hodge Decomposition---A Method for Solving Boundary Value
