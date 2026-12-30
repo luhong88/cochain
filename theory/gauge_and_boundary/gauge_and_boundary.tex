@@ -524,29 +524,28 @@ Note that this decomposition is invariant to any shifts of $\phi$ by an
 arbitrary harmonic vector, because both $L_k^\down$ and $L_k^\up$ annihilate
 $\mathcal{H}^k$.
 
-\subsection{Rank--nullity identities on 2D and 3D meshes}
-\label{sec:ranks}
+\subsection{Kernels, ranks, and gauge spaces of Hodge Laplacians}
+\label{sec:laplacian_kernels_gauge}
 
 Combining \Cref{thm:discrete_hodge} with the quadratic forms
-\eqref{eq:up_down_quadratics}, this section gives an explicit account of the
-rank and nullity of the (weak) Hodge Laplacians and its down and up components
-on 2D and 3D meshes. Note that the tables below hold true regardless of the
-ambient dimension. We will make use of the rank--nullity theorem, which we
-record here without proof.
+\eqref{eq:up_down_quadratics}, we now determine the exact kernels and ranks of
+the weak Hodge Laplacian $S_k$ and its down and up components $S_k^\down$ and
+$S_k^\up$ on any finite cochain complex. We will make use of the rank--nullity
+theorem, which we record here without proof.
 
 \begin{lemma}[Rank--nullity]
     \label{lem:rank_nullity}
     Let $T : V \to W$ be a linear transformation with finite-dimensional domain
-    $V$,
+    $V$. Then
     \begin{equation}
-        \dim V = \rank(A) + \nullity(A).
+        \dim V = \rank(T) + \nullity(T).
     \end{equation}
 \end{lemma}
 
 \begin{theorem}[Kernels and ranks of Laplacians]
     \label{thm:sublaplacian_ranks}
     For any finite cochain complex $(C^\bullet, d, M)$, the kernel and rank of
-    $S_k^\down$ and $S_K^\up$ are
+    $S_k^\down$ and $S_k^\up$ are
     \begin{alignat}{2}
         \ker(S_k^\down) & = \ker(d_{k-1}^T M_k) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k, & \quad \rank(S_k^\down) & = \rank(d_{k-1}), \label{eq:down_kernel_rank} \\
         \ker(S_k^\up)   & = \ker(d_k) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k,                & \quad \rank(S_k^\up)   & = \rank(d_k). \label{eq:up_kernel_rank}
@@ -565,21 +564,20 @@ record here without proof.
 
 \begin{proof}
     By \cref{lem:spsd_quadratic_form} and \eqref{eq:up_down_quadratics},
-    $\phi \in \ker(S_k^\down)$ iff $\|d_{k-1}^T M_k\phi\|_{M_{k-1}^{-1}}^2 = 0$,
-    or, equivalently, $d_{k-1}^T M_k\phi = 0$; therefore,
-    $\phi \in \ker(S_k^\down)$ iff $\phi \in \img(d_{k-1})^{\perp_{M_k}}$. By
+    $\phi \in \ker(S_k^\down)$ if and only if
+    $\|d_{k-1}^T M_k\phi\|_{M_{k-1}^{-1}}^2 = 0$, or, equivalently,
+    $d_{k-1}^T M_k\phi = 0$; therefore, $\phi \in \ker(S_k^\down)$ if and only
+    if $\phi \in \img(d_{k-1})^{\perp_{M_k}}$. By
     \eqref{eq:discrete_hodge_decomposition}, this orthogonal complement equals
     $\img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$. Writing $S_k^\down = B B^T$
     with $B := M_k d_{k-1} M_{k-1}^{-1/2}$ shows
     $\rank(S_k^\down) = \rank(B) = \rank(d_{k-1})$ by
     \cref{lem:rank_preservation} because both $M_k$ and $M_{k-1}^{-1/2}$ are
-    invertible. Similarly, $\phi \in \ker(S_k^\up)$ iff
+    invertible. Similarly, $\phi \in \ker(S_k^\up)$ if and only if
     $\|d_k\phi\|_{M_{k+1}}^2 = 0$, or, equivalently $d_k\phi = 0$; the
     orthogonal decomposition of $\ker(d_k)$ is \eqref{eq:ker_d_split}, and
     \Cref{lem:rank_nullity} gives
-    $\rank(S_k^\up) = N_k - \nullity(d_k) = \rank(d_k)$.
-
-    Lastly,
+    $\rank(S_k^\up) = N_k - \nullity(d_k) = \rank(d_k)$. Lastly,
     \begin{equation}
         \rank(S_k) = N_k - \nullity(S_k)
                    = N_k - b_k \label{eq:laplacian_rank_nullity}
@@ -599,6 +597,49 @@ record here without proof.
     \end{equation}
 \end{proof}
 
+\begin{definition}[Gauge freedom and gauge space]
+    \label{def:gauge_space}
+    For a linear operator $A$ on $C^k$ (such as $S_k$, $S_k^\up$, or
+    $S_k^\down$), shifting a cochain $\phi \in C^k$ by any $z \in \ker(A)$
+    leaves $A\phi$ invariant; i.e., $A(\phi + z) = A\phi$. This ambiguity is
+    called the gauge freedom of $A$, a shift $\phi \mapsto \phi + z$ with
+    $z \in \ker(A)$ is a gauge transformation, and $\ker(A)$ is the gauge space
+    of $A$.
+\end{definition}
+
+By \Cref{thm:sublaplacian_ranks}, the Hodge operator and its components carry
+distinct gauge spaces:
+\begin{itemize}
+    \item $S_k$: a harmonic gauge space $\mathcal{H}^k$ of purely topological
+          dimension $b_k$;
+    \item $S_k^\up$: an exact+harmonic gauge space
+          $\img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$ of dimension
+          $\rank(d_{k-1}) + b_k$;
+    \item $S_k^\down$: a co-exact+harmonic gauge space
+          $\img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$ of dimension
+          $\rank(d_k) + b_k$.
+\end{itemize}
+
+\begin{remark}[Numerical vs.\ physical gauge freedom]
+    \label{rem:gauge_terminology}
+    In \Cref{def:gauge_space}, the term gauge freedom is used in the broad
+    linear-algebraic sense of any nullspace direction left undetermined by the
+    discrete operator. In a physical theory, an exact shift of the form
+    $\phi \mapsto \phi + d_{k-1}\alpha$ (or a co-exact shift of the form
+    $\phi \mapsto \psi + \delta_{k+1}\beta$) is a redundancy of potential
+    representation and a matter of numerical convenience, whereas harmonic modes
+    in $\mathcal{H}^k$ may encode physically observable properties that can only
+    be fixed after imposing additional physical laws. Mathematically, both enter
+    $\ker(A)$ on the same footing.
+\end{remark}
+
+\subsection{Explicit rank--nullity relations on 2D and 3D meshes}
+\label{sec:ranks}
+
+We now specialize \Cref{thm:sublaplacian_ranks} to give an explicit account of
+the ranks of $S_k$, $S_k^\up$, and $S_k^\down$ on 2D and 3D simplicial meshes.
+Note that the tables below hold true regardless of the ambient dimension.
+
 \paragraph{Explicit ranks on a 2D mesh.}
 
 Let $K$ be a finite simplicial complex of dimension at most two, with
@@ -606,7 +647,7 @@ $N_0 = |V|$ vertices, $N_1 = |E|$ edges, and $N_2 = |F|$ triangles. By
 \eqref{eq:rank_recursion}, $\rank(d_0) = |V| - b_0$ at $k = 0$ (concretely,
 $(d_0\alpha)_{e_{ij}} = \alpha_j - \alpha_i$ vanishes iff $\alpha$ is constant
 on each of the $b_0$ connected components of $K$). At $k = 2$, $d_2 = 0$ and
-$\ker(d_2) = C^2(K) \cong \mathbb{R}^{|F|}$ because there is no
+$\ker(d_2) = C^2(K) \cong \mathbb{R}^{|F|}$ because there are no
 three-dimensional simplices; thus
 $b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
 \eqref{eq:down_kernel_rank}, \eqref{eq:up_kernel_rank} and
@@ -623,7 +664,7 @@ $b_2 = \dim(C^2(K)/\img(d_1)) = |F| - \rank(d_1)$. Together with
         $k = 2$ &               $|F| - b_2$               &       ---        &    $|F| - b_2$     \\
         \bottomrule
     \end{tabular}
-    \caption{Rank-nullity relations on a 2D mesh.}
+    \caption{Rank--nullity relations on a 2D mesh.}
     \label{tab:rank_nullity_2d}
 \end{table}
 For $k = 1$, note that $|E| - b_1 = (|V| + |F|) - (b_0 + b_2)$ is a restatement
@@ -653,7 +694,7 @@ As in the 2D case, these results, together with \eqref{eq:down_kernel_rank},
         $k = 3$ & $|T| - b_3$  &           ---           &       $|T| - b_3$       \\
         \bottomrule
     \end{tabular}
-    \caption{Rank-nullity relations on a 3D mesh.}
+    \caption{Rank--nullity relations on a 3D mesh.}
     \label{tab:rank_nullity_3d}
 \end{table}
 For $k = 2$,
@@ -661,24 +702,31 @@ $\rank(d_2) + \rank(d_1) = (|T| - b_3) + (|E| - |V| + b_0 - b_1) = |F| - b_2$ is
 again a restatement of the Euler--Poincar\'e identity
 $\chi(K) = |V| - |E| + |F| - |T| = b_0 - b_1 + b_2 - b_3$.
 
+\begin{remark}[Gauge space size]
+    \label{rem:gauge_space_scaling}
+    Comparing the columns of \Cref{tab:rank_nullity_2d,tab:rank_nullity_3d}
+    highlights the scaling difference between the gauge spaces of $S_k$ and
+    those of the sub-Laplacians: while $\nullity(S_k) = b_k$ is purely
+    topological, the sub-Laplacian nullities grow extensively with mesh size;
+    for example, on a 3D mesh at $k = 1$, $\nullity(S_1^\up) = |V| - b_0 + b_1$
+    and $\nullity(S_1^\down) = |E| - |V| + b_0$.
+\end{remark}
+
 % ==============================================================================
-\section{Hodge linear systems, gauge freedom, and gauge-fixed solvers}
+\section{Hodge linear systems and gauge-fixed solvers}
 \label{sec:gauge}
 % ==============================================================================
 
-Throughout this section $(C^\bullet, d, M)$ denotes \emph{any} finite cochain
-complex with SPD mass matrices. All formulas and theorems therefore apply both
-to the full complex of a mesh $K$ and, verbatim, to the boundary-restricted
-relative complexes $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ introduced in
-\Cref{sec:bc} simply by reading $C^k, d_k, M_k, S_k, \mathcal{H}^k, b_k$ as
-$C_\Gamma^k, d_k^\Gamma, M_k^\Gamma, S_k^\Gamma, \mathcal{H}_\Gamma^k, b_k^\Gamma$.
+In this section, we focus on the problem of solving linear systems governed by
+the weak Hodge Laplacians, and consider how such linear systems can be
+represented, the existence and uniqueness of their solutions, and how to handle
+the gauge freedom of the Hodge operators.
 
-\subsection{Linear systems, solvability, gauge spaces, and the AFW mixed
-    formulation}
+\subsection{Linear systems, solvability, and the AFW mixed formulation}
 \label{sec:systems}
 
-In applications we solve Hodge Laplacian systems for an unknown $k$-cochain
-$\phi \in C^k$ in either strong form or weak form:
+In many applications, we are interested in solving the Hodge Laplacian systems
+for an unknown $k$-cochain $\phi \in C^k$ in either strong form or weak form:
 \begin{equation}
     L_k \phi =                   \omega \qquad
              \Longleftrightarrow \qquad S_k \phi
@@ -714,38 +762,6 @@ More generally, for any symmetric operator $A$ on $C^k$ (such as $S_k$,
 $S_k^\up$, or $S_k^\down$), a linear system $A\phi = f$ is \emph{consistent} if
 and only if its load $f$ is compatible with $A$; i.e.,
 $f \in \img(A) = \ker(A)^\perp$.
-
-\paragraph{Kernels and gauge spaces.}
-
-Whenever $A\phi = f$ is consistent and $\phi_0$ is a particular solution, the
-complete solution set is the affine subspace $\phi_0 + \ker(A)$. By
-\Cref{thm:discrete_hodge,thm:sublaplacian_ranks}, the three Hodge operators have
-distinct nullspaces:
-\begin{align}
-    \ker(S_k)       & = \mathcal{H}^k                                 &  & \text{(\emph{harmonic} gauge, $\dim = b_k$)}, \label{eq:gauge_full_kernel}                           \\
-    \ker(S_k^\up)   & = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k      &  & \text{(\emph{exact $+$ harmonic} gauge, $\dim = \rank(d_{k-1}) + b_k$)}, \label{eq:gauge_up_kernel}  \\
-    \ker(S_k^\down) & = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k &  & \text{(\emph{co-exact $+$ harmonic} gauge, $\dim = \rank(d_k) + b_k$)}. \label{eq:gauge_down_kernel}
-\end{align}
-Note that in \eqref{eq:gauge_up_kernel}, exact gauge transformations take the
-form $\phi \mapsto \phi + d_{k-1}\chi$ with $\chi \in C^{k-1}$, and two
-potentials $\chi, \tilde{\chi}$ produce the same shift whenever
-$\chi - \tilde{\chi} \in \ker(d_{k-1})$; thus the exact gauge space has
-dimension $\rank(d_{k-1})$ rather than $N_{k-1}$.
-
-\begin{remark}[Numerical vs.\ physical gauge freedom]
-    \label{rem:gauge_terminology}
-    Here \emph{gauge freedom} is used in the broad linear-algebraic sense of any
-    nullspace direction left undetermined by the discrete operator. In a
-    physical theory (such as magnetostatics
-    $\curl\mu^{-1}\curl\symbf{A} = \symbf{J}$ at $k = 1$), exact shifts
-    $\phi \mapsto \phi + d_0\chi$ ($\symbf{A} \mapsto \symbf{A} + \grad\chi$)
-    are pure redundancies of potential representation, whereas harmonic modes in
-    $\mathcal{H}^k$ may encode physically observable global fluxes,
-    circulations, or electrode potential differences that must be fixed by
-    auxiliary physical laws (e.g.\ prescribed periods or zero-flux conditions)
-    rather than arbitrary numerical convenience. Mathematically, both enter
-    $\ker(A)$ on the same footing.
-\end{remark}
 
 \paragraph{The AFW mixed formulation.}
 
@@ -845,7 +861,8 @@ min--max problem. We will refer to $\phi$ as the primary cochain solution to
     \begin{equation}
         S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k
     \end{equation}
-    is called the Schur complement (of the first block $-M_{k-1}$).
+    is called the Schur complement (of the first block $-M_{k-1}$), and the
+    block $-M_{k-1}$ is sometimes called the pivot block.
 \end{remark}
 
 \subsection{Variational saddle-point interpretation of Hodge systems}
@@ -905,7 +922,7 @@ functional
 \end{equation}
 on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}} \times \mathbb{R}^{N_k}$. Because
 $\mathcal{L}$ is strictly concave in $\psi$ and convex in $\phi$, it is a
-\emph{saddle-point} functional, and setting both multivariable gradients to zero
+saddle-point functional, and setting both multivariable gradients to zero
 produces the Euler--Lagrange equations
 \begin{equation}
     \begin{aligned}
@@ -922,15 +939,21 @@ Schur-complement elimination above.
 \subsection{Minimum-norm representatives and KKT bordering}
 \label{sec:gauge_kkt}
 
+Let $A \in \mathbb{R}^{N_k \times N_k}$ be a SPSD matrix. Whenever a linear
+system $A\phi = f$ with nontrivial gauge freedom is consistent and $\phi_0$ is a
+particular solution, the complete solution set can be written in the form of an
+affine subspace $\phi_0 + \ker(A)$; one type of solutions that is of special
+interest is the minimum-$M_k$-norm solution.
+
 \begin{proposition}[Minimum-$M_k$-norm representative]
     \label{prop:min_norm}
     Let $A \in \mathbb{R}^{N_k \times N_k}$ be any matrix such that $A\phi = f$
     is consistent. There exists a unique solution $\phi_\perp$ of $A\phi = f$
     satisfying
     \begin{equation}
-        \phi_\perp \perp_{M_k} \ker(A), \label{eq:min_norm_orthogonality}
+        \phi_\perp \perp_{M_k} \ker(A). \label{eq:min_norm_orthogonality}
     \end{equation}
-    and $\phi_\perp$ is the unique solution of $A\phi = f$ of minimum
+    In addition, $\phi_\perp$ is the unique solution of $A\phi = f$ of minimum
     $\| \cdot \|_{M_k}$-norm.
 \end{proposition}
 
@@ -944,76 +967,32 @@ Schur-complement elimination above.
     uniquely minimized at $z = 0$.
 \end{proof}
 
-To enforce a gauge condition algebraically without altering the operator $A$ on
-its range, recall from the variational interpretation of
-\eqref{eq:primal_energy} that when $A \in \mathbb{R}^{N_k \times N_k}$ is SPSD,
-solutions of $A\phi = f$ are stationary points (and global minimizers) of the
-convex quadratic energy
+One approach to determining $\phi_\perp$, or any general solution
+$\phi_\perp + \phi_{\ker}$ with a prescribed gauge space component
+$\phi_{\ker} \in \ker(A)$, is Karush--Kuhn--Tucker (KKT) bordering, also known
+more simply as bordering. To motivate this method, let us revisit the
+variational framework of \Cref{sec:variational_interpretation}, but modify the
+derivation by introducing gauge constraints. Recall that $A\phi = f$ is the
+stationarity condition of the convex quadratic energy
 \begin{equation}
     E(\phi) := \frac{1}{2}\phi^T A\phi - f^T\phi. \label{eq:kkt_quad_energy}
 \end{equation}
-Because $A$ is singular and symmetric, shifting any $\phi$ along a kernel
-direction $z \in \ker(A)$ ($Az = 0$) changes the energy purely linearly:
-\begin{equation}
-    E(\phi + t z)
-    = \frac{1}{2}(\phi + t z)^T A(\phi + t z) - f^T(\phi + t z)
-    = E(\phi)
-      - t (f^T z) \qquad (t \in \mathbb{R}). \label{eq:kkt_energy_kernel_shift}
-\end{equation}
-When $A\phi = f$ is consistent ($f \perp \ker(A)$, so $f^T z = 0$ for all
-$z \in \ker(A)$), $E(\phi + t z) = E(\phi)$ is flat along $\ker(A)$ and
-minimizers are non-unique. Conversely, when $f \not \perp \ker(A)$, there exists
-$z \in \ker(A)$ with $f^T z \neq 0$, and choosing the sign of $t$ so that
-$t (f^T z) \to +\infty$ drives $E(\phi + t z) \to -\infty$; hence $E$ is
-unbounded below along $\ker(A)$ and admits no unconstrained minimizer. Suppose
-we have a full-column-rank basis matrix $Z \in \mathbb{R}^{N_k \times r}$
-spanning $\ker(A)$ ($\img(Z) = \ker(A)$). Imposing the $r$ linear equality
-constraints $Z^T M_k \phi = g$ for a prescribed vector $g \in \mathbb{R}^r$
-(with $g = 0$ enforcing the $M_k$-orthogonality condition
-\eqref{eq:min_norm_orthogonality} that selects $\phi_\perp$) restricts $\phi$ to
-an affine subspace on which $A$ is strictly positive definite, yielding the
-strictly convex constrained quadratic optimization problem
-\begin{equation}
-    \min_{\phi \in \mathbb{R}^{N_k}} \; \Bigl( \frac{1}{2}\phi^T A\phi - f^T\phi \Bigr) \qquad\text{subject to}\qquad Z^T M_k \phi = g. \label{eq:kkt_constrained_qp}
-\end{equation}
-
-By the method of Lagrange multipliers, we incorporate the linear constraint into
-the objective by introducing a multiplier vector
-$\lambda \in \mathbb{R}^r$---one scalar multiplier $\lambda_j$ per scalar
-constraint $[Z^T M_k \phi]_j = g_j$---and forming the \emph{Lagrangian}
+Given a full-column-rank basis $Z \in \mathbb{R}^{N_k \times r}$ that spans
+$\ker(A)$, we want to impose $r$ linear gauge constraints $Z^T M_k \phi = g$ for
+a prescribed vector $g \in \mathbb{R}^r$; when $g = 0$, this enforces the
+$M_k$-orthogonality condition \eqref{eq:min_norm_orthogonality}. To do so, we
+introduce a Lagrange multiplier vector $\lambda \in \mathbb{R}^r$ (one
+$\lambda_j$ for each constraint $[Z^T M_k \phi]_j = g_j$) and form the
+Lagrangian
 \begin{equation}
     \mathcal{L}(\phi, \lambda)
     := \frac{1}{2}\phi^T A\phi
        - f^T\phi
        + \lambda^T(Z^T M_k \phi - g). \label{eq:kkt_lagrangian}
 \end{equation}
-For fixed $\phi$,
-$\mathcal{L}(\phi, \lambda) = E(\phi) + (Z^T M_k \phi - g)^T \lambda$ is an
-\emph{affine} function of $\lambda$ (a constant plus a linear term, with
-identically zero Hessian $\nabla_{\lambda\lambda}^2 \mathcal{L} = 0$). Because
-an affine function satisfies the defining inequality of both convexity and
-concavity with equality, $\mathcal{L}$ is in particular concave in $\lambda$
-while convex in $\phi$. Moreover, maximizing this affine function over
-unconstrained $\lambda \in \mathbb{R}^r$ yields $E(\phi)$ when
-$Z^T M_k \phi = g$ and $+\infty$ whenever $Z^T M_k \phi \neq g$, so the
-constrained problem \eqref{eq:kkt_constrained_qp} is equivalent to the
-unconstrained min--max problem
-$\min_{\phi} \max_{\lambda} \mathcal{L}(\phi, \lambda)$, whose solutions are
-\emph{saddle points} satisfying
-$\mathcal{L}(\phi^*, \lambda) \le \mathcal{L}(\phi^*, \lambda^*) \le \mathcal{L}(\phi, \lambda^*)$
-for all $\phi \in \mathbb{R}^{N_k}$ and $\lambda \in \mathbb{R}^r$. The
-first-order optimality conditions for constrained optimization---known generally
-as the \emph{Karush--Kuhn--Tucker (KKT) conditions}---reduce for equality
-constraints to vanishing of both gradients:
-\begin{equation}
-    \nabla_\phi \mathcal{L}(\phi, \lambda)
-    = A\phi - f + M_k Z \lambda
-    = 0, \qquad \nabla_\lambda \mathcal{L}(\phi, \lambda)
-    = Z^T M_k \phi - g
-    = 0. \label{eq:kkt_stationarity}
-\end{equation}
-Written in block-matrix form, \eqref{eq:kkt_stationarity} is the symmetric
-\emph{KKT saddle-point system}
+Setting $\nabla_\phi \mathcal{L}(\phi, \lambda) = 0$ and
+$\nabla_\lambda \mathcal{L}(\phi, \lambda) = 0$ yields the symmetric KKT
+saddle-point system
 \begin{equation}
     \begin{bmatrix}
         A       & M_k Z \\
@@ -1029,54 +1008,39 @@ Written in block-matrix form, \eqref{eq:kkt_stationarity} is the symmetric
       \end{bmatrix}.
     \label{eq:general_kkt}
 \end{equation}
-In numerical linear algebra, augmenting the singular $N_k \times N_k$ matrix $A$
-by appending $r$ columns ($M_k Z$) on the right, $r$ rows ($Z^T M_k$) on the
-bottom, and an $r \times r$ zero block in the corner is called \emph{bordering}
-(or \emph{KKT bordering}). Rather than modifying the entries of $A$ or
-explicitly constructing a basis for the $(N_k - r)$-dimensional complement
-$\ker(A)^{\perp_{M_k}}$, KKT bordering embeds $A$ into a slightly larger
-$(N_k + r) \times (N_k + r)$ nonsingular symmetric indefinite system that
-preserves the exact action of $A$ while enforcing $Z^T M_k \phi = g$.
+As we will see below, reformulating $A\phi = f$ as \eqref{eq:general_kkt}
+guarantees a unique solution $\phi$ that satisfies the gauge constraints
+$Z^TM_k\phi = g$, even when $f$ is inconsistent.
 
-\begin{theorem}[Nonsingularity and projection property of KKT gauge fixing]
+\begin{theorem}[Nonsingularity and decoupled structure of KKT bordering]
     \label{thm:kkt_nonsingular}
     Let $A \in \mathbb{R}^{N_k \times N_k}$ be SPSD, let $M_k$ be SPD, and let
     $Z \in \mathbb{R}^{N_k \times r}$ have full column rank with
-    $\img(Z) = \ker(A)$.
+    $\img(Z) = \ker(A)$. Set $G := Z^T M_k Z$ (so $G = I_r$ when $Z$ is
+    $M_k$-orthonormal).
     \begin{enumerate}
         \item The block matrix in \eqref{eq:general_kkt} is nonsingular, so
               \eqref{eq:general_kkt} admits a unique solution $(\phi, \lambda)$
               for every $f \in \mathbb{R}^{N_k}$ and every $g \in \mathbb{R}^r$.
-        \item Set $G := Z^T M_k Z$ (so $G = I_r$ when $Z$ is chosen
-              $M_k$-orthonormal). The Lagrange multiplier is explicitly
+        \item The Lagrange multiplier is independent of $g$ and is given by
               \begin{equation}
-                  \lambda = G^{-1} Z^T f \qquad (\lambda = Z^T f \text{ when } Z^T M_k Z = I_r), \label{eq:kkt_multiplier_formula}
+                  \lambda = G^{-1} Z^T f \qquad (\text{or } \lambda = Z^T f \text{ when } Z^T M_k Z = I_r). \label{eq:kkt_multiplier_formula}
               \end{equation}
-              which is independent of $g$. Moreover, $\phi$ decomposes
+              In addition, the primary solution $\phi$ decomposes
               $M_k$-orthogonally as
               \begin{equation}
-                  \phi =   \phi_\perp + Z G^{-1} g, \qquad \phi_\perp
-                       \in \ker(A)^{\perp_{M_k}}, \label{eq:kkt_solution_decomp}
+                  \phi =   \phi_\perp + \phi_{\ker}, \qquad \phi_\perp
+                       \in \ker(A)^{\perp_{M_k}}, \qquad \phi_{\ker}
+                       :=  Z G^{-1} g
+                       \in \ker(A), \label{eq:kkt_solution_decomp}
               \end{equation}
-              where $\phi_\perp$ is the unique vector in $\ker(A)^{\perp_{M_k}}$
-              solving the projected equation
+              where $\phi_{\ker}$ is independent of $f$, while $\phi_\perp$ is
+              independent of $g$ and is the unique vector in
+              $\ker(A)^{\perp_{M_k}}$ solving the projected equation
               \begin{equation}
                   A\phi = A\phi_\perp
                         = (I - M_k Z G^{-1} Z^T) f. \label{eq:kkt_projected_rhs}
               \end{equation}
-              In particular, $\phi_\perp$ and the projected right-hand side
-              \eqref{eq:kkt_projected_rhs} depend only on $f$ and the subspace
-              $\ker(A)$ (not on $g$ or the choice of basis $Z$).
-        \item In particular, $A\phi = f$ is consistent if and only if
-              $\lambda = 0$ ($Z^T f = 0$), regardless of $g$. In that case,
-              $\phi = \phi_\perp + Z G^{-1} g$ is the unique solution of
-              $A\phi = f$ satisfying $Z^T M_k \phi = g$; equivalently, for any
-              reference vector $\phi_{\mathrm{ref}} \in \mathbb{R}^{N_k}$ with
-              $Z^T M_k \phi_{\mathrm{ref}} = g$ (for instance
-              $\phi_{\mathrm{ref}} = Z G^{-1} g$), $\phi$ is the unique solution
-              of $A\phi = f$ minimizing $\|\phi - \phi_{\mathrm{ref}}\|_{M_k}$.
-              When $g = 0$, this reduces to the minimum-$M_k$-norm solution
-              $\phi = \phi_\perp$.
     \end{enumerate}
 \end{theorem}
 
@@ -1084,12 +1048,12 @@ preserves the exact action of $A$ while enforcing $Z^T M_k \phi = g$.
     Suppose $(\phi, \lambda)$ lies in the kernel of the block matrix in
     \eqref{eq:general_kkt} (i.e.\ $f = 0$ and $g = 0$). The second block row
     gives $Z^T M_k \phi = 0$. Left-multiplying the first block row by $\phi^T$
-    yields $\phi^T A\phi + \phi^T M_k Z\lambda = \phi^T A\phi = 0$. Because $A$
-    is SPSD, this implies $\phi \in \ker(A) = \img(Z)$. Since $\phi$ also
-    satisfies $Z^T M_k \phi = 0$ and $M_k$ is SPD, we get $\phi = 0$. The first
-    block row then reduces to $M_k Z\lambda = 0$, and since $M_k$ is invertible
-    and $Z$ has full column rank, $\lambda = 0$. Thus the KKT matrix is
-    nonsingular, proving Claim 1.
+    yields $\phi^T A\phi + \phi^T M_k Z\lambda = \phi^T A\phi = 0$; this implies
+    $\phi \in \ker(A) = \img(Z)$ by \Cref{lem:spsd_quadratic_form}. Since $\phi$
+    also satisfies $Z^T M_k \phi = 0$ and $M_k$ is SPD, we get $\phi = 0$. The
+    first block row then reduces to $M_k Z\lambda = 0$, and since $M_k$ is
+    invertible and $Z$ has full column rank, $\lambda = 0$. Thus the KKT matrix
+    is nonsingular, proving the first claim.
 
     For arbitrary $f \in \mathbb{R}^{N_k}$ and $g \in \mathbb{R}^r$,
     left-multiplying the first block row $A\phi + M_k Z\lambda = f$ by $Z^T$ and
@@ -1100,113 +1064,119 @@ preserves the exact action of $A$ while enforcing $Z^T M_k \phi = g$.
     $\phi = \phi_\perp + \phi_{\ker}$ with
     $\phi_\perp \in \ker(A)^{\perp_{M_k}}$ and $\phi_{\ker} = Z c$ for a unique
     $c \in \mathbb{R}^r$. Because $Z^T M_k \phi_\perp = 0$, the second block row
-    $Z^T M_k \phi = g$ reduces to $G c = g$, whence $\phi_{\ker} = Z G^{-1} g$
-    and \eqref{eq:kkt_solution_decomp} follows. Since
+    $Z^T M_k \phi = g$ reduces to $G c = g$, hence $\phi_{\ker} = Z G^{-1} g$
+    (independently of $f$) and \eqref{eq:kkt_solution_decomp} follows. Since
     $A\phi_{\ker} = A Z G^{-1} g = 0$, we also have $A\phi_\perp = A\phi$,
     proving \eqref{eq:kkt_projected_rhs}; uniqueness of $\phi_\perp$ within
-    $\ker(A)^{\perp_{M_k}}$ follows because $A$ is injective on
-    $\ker(A)^{\perp_{M_k}}$. Moreover, $P_{\ker(A)} := Z G^{-1} Z^T M_k$ is the
-    $M_k$-orthogonal projector onto $\ker(A)$, which depends only on the
-    subspace $\ker(A)$ and not on the basis $Z$; hence its transpose
-    $M_k Z G^{-1} Z^T = P_{\ker(A)}^T$ (an oblique idempotent projector onto
-    $M_k\ker(A)$), the projected right-hand side \eqref{eq:kkt_projected_rhs},
-    and $\phi_\perp$ are all independent of $g$ and of the choice of basis $Z$.
-
-    For Claim 3, $A\phi = f$ is consistent iff $f \perp \ker(A) = \img(Z)$,
-    i.e.\ $Z^T f = 0 \iff \lambda = 0$. When this holds,
-    \eqref{eq:kkt_solution_decomp}--\eqref{eq:kkt_projected_rhs} show that
-    $\phi = \phi_\perp + Z G^{-1} g$ satisfies $A\phi = f$ and
-    $Z^T M_k \phi = g$, and uniqueness follows from Claim 1. Finally, given any
-    $\phi_{\mathrm{ref}} \in \mathbb{R}^{N_k}$ with
-    $Z^T M_k \phi_{\mathrm{ref}} = g$, decompose
-    $\phi_{\mathrm{ref}} = \phi_{\mathrm{ref}, \perp} + P_{\ker(A)}\phi_{\mathrm{ref}}$
-    with
-    $P_{\ker(A)}\phi_{\mathrm{ref}} = Z G^{-1} Z^T M_k \phi_{\mathrm{ref}} = Z G^{-1} g$.
-    Every solution of $A\tilde{\phi} = f$ has the form
-    $\tilde{\phi} = \phi_\perp + z$ ($z \in \ker(A)$), and $M_k$-orthogonality
-    gives
-    \begin{equation}
-        \|\tilde{\phi} - \phi_{\mathrm{ref}}\|_{M_k}^2
-        = \|\phi_\perp
-          - \phi_{\mathrm{ref}, \perp}\|_{M_k}^2
-          + \|z
-          - Z G^{-1} g\|_{M_k}^2,
-    \end{equation}
-    which is uniquely minimized at $z = Z G^{-1} g$,
-    i.e.\ $\tilde{\phi} = \phi$. Setting $g = 0$ and $\phi_{\mathrm{ref}} = 0$
-    recovers $\phi = \phi_\perp$.
+    $\ker(A)^{\perp_{M_k}}$ (and hence its independence of $g$) follows because
+    $A$ is injective on $\ker(A)^{\perp_{M_k}}$.
 \end{proof}
 
-Observe what \eqref{eq:kkt_multiplier_formula}--\eqref{eq:kkt_projected_rhs}
-mean both practically and variationally: $\lambda$ does \emph{not} make an
-incompatible load satisfy $A\phi = f$; rather, as the Lagrange multiplier of
-\eqref{eq:kkt_constrained_qp}, $\lambda$ represents the constraint reaction
-force $-M_k Z\lambda$ required to hold $\phi$ on the affine slice
-$Z^T M_k \phi = g$ against any component of $f$ along $\ker(A)$ (equivalently,
-evaluating the optimal energy $E(\phi) = E(\phi_\perp) - \lambda^T g$ shows that
-$\lambda = -\nabla_g E(\phi)$). When $f$ is compatible ($f \perp \ker(A)$), the
-energy $E$ is flat along $\ker(A)$, so no reaction force is needed and
-$\lambda = 0$; when $f$ is incompatible, $\|\lambda\|$ serves as a free a
-posteriori compatibility diagnostic while $\phi_\perp$ solves the cleanly
-projected problem \eqref{eq:kkt_projected_rhs} and $g$ independently prescribes
-the kernel component $Z G^{-1} g$. Equivalently, writing $A_{M_k}^+$ for the
-$M_k$-orthogonal generalized inverse mapping $f \mapsto \phi_\perp$, the block
-inverse of the KKT matrix has an identically zero $(2,2)$ block:
-\begin{equation}
-    \begin{bmatrix}
-        A       & M_k Z \\
-        Z^T M_k & 0
-    \end{bmatrix}^{-1}
-    = \begin{bmatrix}
-          A_{M_k}^+  & Z G^{-1} \\
-          G^{-1} Z^T & 0
-      \end{bmatrix},
-    \label{eq:kkt_block_inverse}
-\end{equation}
-reflecting the exact decoupling of $f$ and $g$ in
-\eqref{eq:kkt_multiplier_formula}--\eqref{eq:kkt_solution_decomp}.
+\begin{corollary}[Load consistency and gauge selection]
+    \label{cor:kkt_consistency_gauge}
+    Under the hypotheses of \Cref{thm:kkt_nonsingular}, let $(\phi, \lambda)$ be
+    the unique solution of \eqref{eq:general_kkt}.
+    \begin{enumerate}
+        \item The original system $A\phi = f$ is consistent if and only if
+              $\lambda = 0$ (equivalently $Z^T f = 0$), regardless of $g$.
+        \item When $A\phi = f$ is consistent, $\phi = \phi_\perp + Z G^{-1} g$
+              is the unique solution of $A\phi = f$ satisfying the gauge
+              constraint $Z^T M_k \phi = g$. In particular, $g = 0$ selects the
+              minimum-$M_k$-norm representative $\phi = \phi_\perp$ of
+              \Cref{prop:min_norm}.
+    \end{enumerate}
+\end{corollary}
 
-\begin{remark}[Basis invariance under nonzero gauge data]
+\begin{proof}
+    Because $A$ is symmetric, $A\phi = f$ is consistent if and only if
+    $f \perp \ker(A) = \img(Z)$; then, by \eqref{eq:kkt_multiplier_formula} and
+    the invertibility of $G$, $Z^T f = 0 \iff \lambda = 0$. When this holds,
+    \eqref{eq:kkt_projected_rhs} give $A\phi = f$ and
+    \eqref{eq:kkt_solution_decomp} gives $Z^T M_k \phi = g$, with uniqueness
+    following from the first claim of \Cref{thm:kkt_nonsingular}. Setting
+    $g = 0$ gives $\phi = \phi_\perp \perp_{M_k} \ker(A)$, which is the unique
+    minimum-$M_k$-norm solution by \Cref{prop:min_norm}.
+\end{proof}
+
+\begin{remark}[Gauge space basis invariance]
     \label{rem:kkt_basis_invariance}
-    Suppose the basis $Z$ of $\ker(A)$ is replaced by $\widetilde{Z} := Z C$ for
-    an invertible matrix $C \in \mathbb{R}^{r \times r}$. Then the Gram matrix
-    transforms as $\widetilde{G} = \widetilde{Z}^T M_k \widetilde{Z} = C^T G C$,
-    and the multiplier transforms contravariantly as
-    $\widetilde{\lambda} = C^{-1}\lambda$, leaving both the forcing correction
-    $M_k \widetilde{Z}\widetilde{\lambda} = M_k Z\lambda$ and the projected
-    component $\phi_\perp$ strictly invariant. For the kernel component
-    $\phi_{\ker} = Z G^{-1} g$, however, two cases arise when $g \neq 0$:
-    \begin{itemize}
-        \item If $g$ is held fixed as a raw coordinate vector while changing
-              $Z \mapsto Z C$, then
-              $\widetilde{Z}\widetilde{G}^{-1} g = Z G^{-1} C^{-T} g \neq Z G^{-1} g$
-              in general, so the total solution $\phi$ \emph{does} depend on the
-              choice of basis $Z$.
-        \item If $g$ transforms covariantly as $\widetilde{g} := C^T g$, then
-              $\widetilde{Z}\widetilde{G}^{-1}\widetilde{g} = Z C (C^T G C)^{-1} C^T g = Z G^{-1} g$,
-              so $\phi_{\ker}$ and the total solution $\phi$ remain completely
-              basis-invariant.
-    \end{itemize}
-    Covariant transformation $\widetilde{g} = C^T g$ holds automatically
-    whenever $g$ records the action of a basis-independent linear functional
-    $\ell : \ker(A) \to \mathbb{R}$ on the columns of $Z$
-    ($g_j = \ell(z_j)$)---in particular, when $g = Z^T M_k \phi_{\mathrm{ref}}$
-    for a fixed reference vector $\phi_{\mathrm{ref}}$ (as occurs with the
-    inhomogeneous boundary gauge shift $r_H = -\widehat{H}_\Gamma^T M_k \phi_g$
-    in \Cref{prop:inhom_mixed_reduction,cor:inhom_primal_reduction}) or when $g$
-    encodes prescribed physical periods or fluxes on $\mathcal{H}^k$
-    (\Cref{rem:gauge_terminology}).
+    The matrix $P_{\ker(A)} := Z G^{-1} Z^T M_k$ is the $M_k$-orthogonal
+    projector onto $\ker(A)$, which depends only on the subspace $\ker(A)$ and
+    not on the choice of basis $Z$. It then follows that $\phi_\perp$ and the
+    right-hand side of \eqref{eq:kkt_projected_rhs} are independent of the basis
+    choice $Z$ as well. Explicitly, if $Z$ is replaced by $\widetilde{Z} := Z C$
+    for an invertible matrix $C \in \mathbb{R}^{r \times r}$, then
+    $\widetilde{G} = \widetilde{Z}^T M_k \widetilde{Z} = C^T G C$ and
+    $\widetilde{\lambda} = C^{-1}\lambda$, leaving the right-hand side of
+    \eqref{eq:kkt_projected_rhs} invariant:
+    \begin{equation}
+        (I - M_k\widetilde{Z}\widetilde{G}^{-1}\widetilde{Z}^T)f
+        = f - M_k\widetilde{Z}\widetilde{\lambda}
+        = f - M_k Z \lambda.
+    \end{equation}
+    For the kernel component $\phi_{\ker} = Z G^{-1} g$, however, two cases
+    arise when $g \neq 0$. If $g$ is fixed while $Z \mapsto Z C$, then
+    $\widetilde{Z}\widetilde{G}^{-1} g = Z G^{-1} C^{-T} g$, which is not in
+    general equal to $Z G^{-1} g$, and therefore the total solution $\phi$ does
+    depend on the basis choice $Z$. On the other hand, if $g$ transforms as
+    $\widetilde{g} := C^T g$, then
+    $\widetilde{Z}\widetilde{G}^{-1}\widetilde{g} = Z C (C^T G C)^{-1} C^T g = Z G^{-1} g$,
+    so $\phi_{\ker}$, and therefore the total solution $\phi$ remain
+    basis-invariant.
 \end{remark}
 
-\subsection{Harmonic gauge fixing and complementary Hodge completion}
+\paragraph{Variational and reaction-force interpretation.}
+
+Although \Cref{thm:kkt_nonsingular,cor:kkt_consistency_gauge} are proved purely
+algebraically, the energy \eqref{eq:kkt_quad_energy} clarifies how both
+consistency and gauge fixing enter \eqref{eq:general_kkt}. Because $A$ is
+singular and symmetric, shifting any $\phi$ along a kernel direction
+$z \in \ker(A)$ changes the energy linearly:
+\begin{equation}
+    E(\phi + t z) =   \frac{1}{2}(\phi + t z)^T A(\phi + t z) - f^T(\phi + t z)
+                  =   E(\phi) - t (f^T z) \qquad \forall t
+                  \in \mathbb{R}. \label{eq:kkt_energy_kernel_shift}
+\end{equation}
+When $A\phi = f$ is consistent, $f^T z = 0$ for all $z \in \ker(A)$, and
+therefore $E(\phi + t z) = E(\phi)$ is flat along $\ker(A)$ and minimizers are
+non-unique; conversely, when $f$ has a nonzero component in $\ker(A)$, there
+exists $z \in \ker(A)$ with $f^T z \neq 0$, and $E$ is unbounded in both
+directions along $\ker(A)$ and admits no unconstrained minimizer.
+
+In either case, imposing $Z^T M_k \phi = g$ restricts $\phi$ to an affine
+subspace on which $A$ is strictly positive definite, yielding the strictly
+convex constrained quadratic optimization problem
+\begin{equation}
+    \min_{\phi \in \mathbb{R}^{N_k}} \; \Bigl( \frac{1}{2}\phi^T A\phi - f^T\phi \Bigr) \qquad\text{subject to}\qquad Z^T M_k \phi = g. \label{eq:kkt_constrained_qp}
+\end{equation}
+By the KKT theorem (ref), \eqref{eq:kkt_constrained_qp} can be recast as an
+unconstrained min--max problem
+$\min_{\phi} \max_{\lambda} \mathcal{L}(\phi, \lambda)$ of
+\eqref{eq:kkt_lagrangian}, whose solutions are saddle points satisfying the
+first-order optimality conditions,
+\begin{equation}
+    \nabla_\phi \mathcal{L}(\phi, \lambda)
+    = A\phi - f + M_k Z \lambda
+    = 0, \qquad \nabla_\lambda \mathcal{L}(\phi, \lambda)
+    = Z^T M_k \phi - g
+    = 0, \label{eq:kkt_stationarity}
+\end{equation}
+which can be assembled into the block-matrix form \eqref{eq:general_kkt}.
+
+Combined with \Cref{thm:kkt_nonsingular,cor:kkt_consistency_gauge}, this picture
+explains the exact role of $\lambda$ under incompatible loads: $\lambda$ does
+not make an incompatible load satisfy $A\phi = f$; rather, it represents the
+constraint reaction force $-M_k Z\lambda$ required to hold $\phi$ on the affine
+slice $Z^T M_k \phi = g$ against components of $f$ along $\ker(A)$. When $f$ is
+compatible, $E$ is flat along $\ker(A)$, so no reaction force is needed and
+$\lambda = 0$. Therefore, $\|\lambda\|$ can be used as an \emph{a posteriori}
+compatibility diagnostic for the compatibility of $f$.
+
+\subsection{Harmonic gauge fixing, Hodge completion, and sparse AFW systems}
 \label{sec:gauge_completion}
 
-For the full Hodge Laplacian $S_k$, $\ker(S_k) = \mathcal{H}^k$ has topological
-dimension $b_k$ (typically zero or a small integer). Choosing an
-$M_k$-orthonormal harmonic basis $H \in \mathbb{R}^{N_k \times b_k}$
-($H^T M_k H = I_{b_k}$) and harmonic gauge data $g \in \mathbb{R}^{b_k}$ (with
-$g = 0$ selecting the minimum-$M_k$-norm representative $\phi_\perp$),
-\eqref{eq:general_kkt} becomes the low-rank-bordered system
+For the full Hodge Laplacian $S_k$, following the construction of
+\Cref{sec:gauge_kkt} gives the bordered system
 \begin{equation}
     \begin{bmatrix}
         S_k     & M_k H \\
@@ -1219,23 +1189,26 @@ $g = 0$ selecting the minimum-$M_k$-norm representative $\phi_\perp$),
     = \begin{bmatrix}
           f \\
           g
-      \end{bmatrix}.
+      \end{bmatrix},
     \label{eq:harmonic_saddle_system}
 \end{equation}
-
-For a sub-Laplacian $S_k^\up$ or $S_k^\down$, applying \eqref{eq:general_kkt}
-directly would require a basis $Z$ of the much larger nullspaces
-\eqref{eq:gauge_up_kernel} or \eqref{eq:gauge_down_kernel}, whose dimensions
-$\rank(d_{k-1}) + b_k$ and $\rank(d_k) + b_k$ grow extensively with mesh
-refinement. Instead, adding the \emph{complementary} Hodge term with any
-positive scaling $\tau > 0$,
+after choosing an $M_k$-orthonormal harmonic basis
+$H \in \mathbb{R}^{N_k \times b_k}$ ($H^T M_k H = I_{b_k}$) and the harmonic
+gauge data $g \in \mathbb{R}^{b_k}$ (with $g = 0$ selecting the
+minimum-$M_k$-norm representative $\phi_\perp$). For a sub-Laplacian $S_k^\up$
+or $S_k^\down$, applying \eqref{eq:general_kkt} directly would require a basis
+$Z$ of the much larger nullspaces \eqref{eq:up_kernel_rank} or
+\eqref{eq:down_kernel_rank}, whose dimensions grow extensively with mesh size
+(see \Cref{rem:gauge_space_scaling}). Instead, as we show below, working with
+complemented Hodge systems,
 \begin{equation}
     A_{k,\tau}^\up := S_k^\up + \tau S_k^\down, \qquad A_{k,\tau}^\down
                    := S_k^\down
                       + \tau S_k^\up, \label{eq:tau_completed_operators}
 \end{equation}
-eliminates the entire exact or co-exact gauge space automatically, leaving only
-the $b_k$-dimensional harmonic kernel!
+where $\tau > 0$ is a tunable hyperparameter, eliminate the entire exact or
+co-exact gauge space automatically, leaving only the $b_k$-dimensional harmonic
+kernel (ref?).
 
 \begin{theorem}[Sub-Laplacian gauge fixing by complementary Hodge completion]
     \label{thm:tau_completion}
@@ -1281,34 +1254,35 @@ the $b_k$-dimensional harmonic kernel!
     \begin{enumerate}
         \item If $S_k^\up\phi = f$ is consistent ($f \perp \ker(d_k)$), then the
               unique solution of the first system in
-              \eqref{eq:tau_completed_kkt} has $\lambda = 0$, is independent of
-              $\tau > 0$ in exact arithmetic, and equals $\phi = c + H g$, the
-              unique solution of $S_k^\up\phi = f$ satisfying the discrete
-              Coulomb gauge $d_{k-1}^T M_k \phi = 0$ and the harmonic constraint
-              $H^T M_k \phi = g$ (reducing to the minimum-$M_k$-norm solution
-              $\phi = c$ when $g = 0$).
+              \eqref{eq:tau_completed_kkt} is $\lambda = 0$ and $\phi = c + H g$
+              (for some $c \in \img(\delta_{k+1})$); $\phi$, is independent of
+              $\tau$, satisfies $d_{k-1}^T M_k \phi = 0$ and $H^T M_k \phi = g$,
+              and reduces to the minimum-$M_k$-norm solution $\phi = c$ when
+              $g = 0$.
         \item If $S_k^\down\phi = f$ is consistent
               ($f \perp \ker(d_{k-1}^T M_k)$), then the unique solution of the
-              second system in \eqref{eq:tau_completed_kkt} has $\lambda = 0$,
-              is independent of $\tau > 0$ in exact arithmetic, and equals
-              $\phi = e + H g$, the unique closed ($d_k\phi = 0$) solution of
-              $S_k^\down\phi = f$ satisfying $H^T M_k \phi = g$ (reducing to the
-              minimum-$M_k$-norm solution $\phi = e$ when $g = 0$).
+              second system in \eqref{eq:tau_completed_kkt} is $\lambda = 0$ and
+              $\phi = e + H g$ (for some $e \in \img(d_{k-1})$); $\phi$ is
+              independent of $\tau$, satisfies $d_k\phi = 0$ and
+              $H^T M_k \phi = g$, and reduces to the minimum-$M_k$-norm solution
+              $\phi = e$ when $g = 0$.
     \end{enumerate}
 \end{theorem}
 
 \begin{proof}
+    The proof of this result will make repeated use of \Cref{thm:discrete_hodge}
+    and \Cref{thm:sublaplacian_ranks}; we cite these two theorems here once for
+    brevity in lieu of repeated references in the proof below.
+
     Because $S_k^\up$ and $S_k^\down$ are SPSD and $\tau > 0$,
     $\phi^T A_{k,\tau}^\up \phi = 0$ holds iff
     $\phi \in \ker(S_k^\up) \cap \ker(S_k^\down) = \mathcal{H}^k$, and similarly
     for $A_{k,\tau}^\down$. Nonsingularity of both KKT systems then follows from
-    \Cref{thm:kkt_nonsingular}.
-
-    Now assume $S_k^\up\phi = f$ is consistent, meaning
-    $f \perp \ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$ in the
-    Euclidean pairing. In particular $H^T f = 0$, so $\lambda = H^T f = 0$ by
-    \eqref{eq:kkt_multiplier_formula} (independently of $g$). Decompose the KKT
-    solution $\phi$ via \eqref{eq:discrete_hodge_decomposition} as
+    \Cref{thm:kkt_nonsingular}. Now assume $S_k^\up\phi = f$ is consistent,
+    meaning $f \perp \ker(S_k^\up) = \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$
+    by \Cref{thm:sublaplacian_ranks}. In particular, $H^T f = 0$, so
+    $\lambda = H^T f = 0$ by \eqref{eq:kkt_multiplier_formula}. Decompose the
+    KKT solution $\phi$ as
     \begin{equation}
         \phi =   e + c + h, \qquad e
              \in \img(d_{k-1}),\quad c
@@ -1316,63 +1290,56 @@ the $b_k$-dimensional harmonic kernel!
              \in \mathcal{H}^k.
     \end{equation}
     By $M_k$-orthogonality of the Hodge decomposition and $H^T M_k H = I_{b_k}$,
-    the constraint $H^T M_k \phi = g$ forces $h = H g$. Since both $S_k^\up$ and
+    the constraint $H^T M_k \phi = g$ forces $h = H g$. Both $S_k^\up$ and
     $S_k^\down$ annihilate $h \in \mathcal{H}^k$, while $S_k^\up$ annihilates
-    $e$ and $S_k^\down$ annihilates $c$ (by \Cref{thm:sublaplacian_ranks}), the
-    first block row reduces to $(S_k^\up + \tau S_k^\down)(e + c) = f$.
-    Left-multiplying by $e^T$ and using $e^T f = 0$ gives
+    $e$ and $S_k^\down$ annihilates $c$; the first block row then reduces to
+    $(S_k^\up + \tau S_k^\down)(e + c) = f$. Because
+    $e \in \img(d_{k-1}) \subseteq \ker(d_k)$ but $f \perp \ker(d_k)$, it
+    follows that $e^T f = 0$. Left-multiplying the reduced first block row by
+    $e^T$ and using $e^T f = 0$ gives
     \begin{equation}
         \tau\, e^T S_k^\down e = 0.
     \end{equation}
     Because $\tau > 0$ and $\ker(S_k^\down) \cap \img(d_{k-1}) = \{0\}$,
     $S_k^\down$ is strictly positive definite on $\img(d_{k-1})$, forcing
-    $e = 0$. Thus $\phi = c + H g$ solves $S_k^\up \phi = S_k^\up c = f$ and
-    satisfies both $d_{k-1}^T M_k \phi = 0$ (since
-    $c, H g \perp_{M_k} \img(d_{k-1})$) and $H^T M_k \phi = g$, independently of
-    $\tau > 0$; uniqueness follows from Claim 1 of \Cref{thm:kkt_nonsingular}
-    (or directly because $\phi - H g = c$ is the unique minimum-$M_k$-norm
-    solution of $S_k^\up \phi = f$). The proof for $A_{k,\tau}^\down$ is
-    identical upon exchanging the roles of $e$ and $c$, yielding
-    $\phi = e + H g$ with $d_k\phi = d_k e + d_k(H g) = 0$.
+    $e = 0$. Thus $\phi = c + H g$ solves $S_k^\up \phi = f$ and satisfies both
+    $d_{k-1}^T M_k \phi = 0$ (since both $c$ and $Hg$ are $M_k$-orthogonal to
+    $\img(d_{k-1})$) and $H^T M_k \phi = g$, independently of $\tau$; uniqueness
+    follows from the first claim of \Cref{thm:kkt_nonsingular}. The proof for
+    $A_{k,\tau}^\down$ is identical upon exchanging the roles of $e$ and $c$,
+    yielding $\phi = e + H g$ with $d_k\phi = d_k e + d_k(H g) = 0$.
 \end{proof}
 
-\begin{remark}[Caution: behavior of $\tau$-completion under incompatible loads]
+\begin{remark}[Behavior of $\tau$-completion under incompatible loads]
     \label{rem:tau_inconsistent_load}
-    Consistency of $S_k^\up\phi = f$
-    ($f \perp \img(d_{k-1}) \oplus_{M_k} \mathcal{H}^k$, requiring
-    $d_{k-1}^T f = 0$ and $H^T f = 0$) and consistency of $S_k^\down\phi = f$
-    ($f \perp \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$) are both strictly
-    stronger than consistency of the full Hodge problem $S_k\phi = f$
-    ($H^T f = 0$). Even when $\tau = 1$ makes $A_{k,1}^\up = S_k$, a load
-    $f \perp \mathcal{H}^k$ compatible with the full Hodge Laplacian splits
-    uniquely as $f = f_\up + f_\down$ with $f_\up \in \img(S_k^\up)$ and
-    $f_\down \in \img(S_k^\down)$. If one intends to solve $S_k^\up\phi = f$
-    (say curl-curl magnetostatics) and $f$ contains a nonzero exact
-    contamination $f_\down \neq 0$ ($d_{k-1}^T f \neq 0$, e.g.\ from quadrature
-    or numerical current divergence), the harmonic multiplier $\lambda = H^T f$
-    in \eqref{eq:tau_completed_kkt} \emph{only} removes harmonic incompatibility
-    and does \emph{not} vanish or warn about $f_\down \neq 0$! Instead, the
-    solution of \eqref{eq:tau_completed_kkt} becomes
+    Since the kernels of $S_k^\up$ and $S_k^\down$ are larger than that of
+    $S_k$, consistency of $S_k^\up\phi = f$ and $S_k^\down\phi = f$ is both
+    strictly stronger than consistency of the full Hodge problem $S_k\phi = f$.
+    In general, a load $f \perp \mathcal{H}^k$ compatible with the full Hodge
+    Laplacian splits uniquely as $f = f_\up + f_\down$ with
+    $f_\up \in \img(S_k^\up)$ and $f_\down \in \img(S_k^\down)$. If one intends
+    to solve $S_k^\up\phi = f$ and $f$ contains a nonzero exact contamination
+    $f_\down \neq 0$, the Lagrange multiplier $\lambda = H^T f$ in
+    \eqref{eq:tau_completed_kkt} only removes harmonic incompatibility and does
+    not vanish or warn about $f_\down \neq 0$; instead, the solution of
+    \eqref{eq:tau_completed_kkt} becomes
     \begin{equation}
         \phi = c + \frac{1}{\tau} e_{\mathrm{spurious}} + H g, \qquad S_k^\up c
              = f_\up, \qquad S_k^\down e_{\mathrm{spurious}}
-             = f_\down.
+             = f_\down,
     \end{equation}
-    Note that $d_k\phi = d_k c$ is still unaffected by
-    $e_{\mathrm{spurious}} \in \img(d_{k-1})$ and $H g \in \mathcal{H}^k$, so
-    physical fluxes such as $\symbf{B} = \curl\symbf{A}$ remain exact and
-    $\tau$-independent, whereas the potential $\phi$ itself acquires an
-    $O(\|f_\down\|/\tau)$ exact component. Checking $\|d_{k-1}^T f\|$
-    beforehand---or checking whether $\|\psi\| \approx 0$ after solving the
-    mixed system below---diagnoses any exact-space incompatibility immediately.
+    although $d_k\phi = d_k c$ remains unaffected because
+    $e_{\mathrm{spurious}} \in \img(d_{k-1})$. By \Cref{thm:sublaplacian_ranks},
+    $f_\up \perp \img(d_{k-1})$ and $d_{k-1}^T f_\up = 0$; checking
+    $\|d_{k-1}^T f\|$ beforehand therefore diagnoses any exact-space
+    incompatibility immediately.
 \end{remark}
 
-\subsection{Sparse AFW mixed gauge-fixed systems}
-\label{sec:gauge_afw}
+\paragraph{Sparse AFW mixed gauge-fixed systems.}
 
 Combining the AFW auxiliary variable $\psi = \delta_k\phi$ (\Cref{sec:systems})
-with harmonic KKT bordering (\Cref{sec:gauge_completion}) yields a completely
-sparse formulation for $S_k\phi = f$ with harmonic gauge constraint
+with the harmonic KKT bordering \eqref{eq:harmonic_saddle_system} yields a
+completely sparse formulation for $S_k\phi = f$ with harmonic gauge constraint
 $H^T M_k \phi = g$:
 \begin{equation}
     \begin{bmatrix}
@@ -1393,31 +1360,28 @@ $H^T M_k \phi = g$:
     \label{eq:afw_harmonic_kkt}
 \end{equation}
 The same $3 \times 3$ block structure handles the completed sub-Laplacians
-\eqref{eq:tau_completed_kkt} without assembling $M_{k-1}^{-1}$:
-\begin{itemize}
-    \item for $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$, multiply the $(1,2)$
-          and $(2,1)$ blocks in \eqref{eq:afw_harmonic_kkt} by $\sqrt{\tau}$ (so
-          the auxiliary unknown represents $\sqrt{\tau}\,\delta_k\phi$, which
-          vanishes at the solution whenever $S_k^\up\phi = f$ is consistent);
-    \item for $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply the
-          $(2,2)$ block $d_k^T M_{k+1} d_k$ in \eqref{eq:afw_harmonic_kkt} by
-          $\tau$.
-\end{itemize}
+\eqref{eq:tau_completed_kkt} as well. For
+$A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply the $(2,2)$ block
+$d_k^T M_{k+1} d_k$ in \eqref{eq:afw_harmonic_kkt} by $\tau$. For
+$A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$, multiply the $(1,2)$ and $(2,1)$
+blocks in \eqref{eq:afw_harmonic_kkt} by $\sqrt{\tau}$ (so the auxiliary unknown
+represents $\sqrt{\tau}\,\delta_k\phi$, which vanishes at the solution whenever
+$S_k^\up\phi = f$ is consistent, since $\phi = c + H g$ and $\delta_k c = 0$).
 
 \begin{corollary}[Nonsingularity of the AFW harmonic-gauge-fixed system]
     \label{cor:afw_kkt_nonsingular}
-    Whenever $M_{k-1}, M_k, M_{k+1}$ are SPD and
+    Whenever $M_{k-1}$, $M_k$, and $M_{k+1}$ are SPD and
     $H \in \mathbb{R}^{N_k \times b_k}$ is a basis of $\mathcal{H}^k$, the
     $3 \times 3$ block matrix in \eqref{eq:afw_harmonic_kkt} (as well as its
-    $\tau > 0$ completed variants) is symmetric and nonsingular, and its
+    $\tau$-completed variants) is symmetric and nonsingular, and its
     $(\phi, \lambda)$ components coincide with the solution of
-    \eqref{eq:harmonic_saddle_system} (respectively
-    \eqref{eq:tau_completed_kkt}).
+    \eqref{eq:harmonic_saddle_system} (or \eqref{eq:tau_completed_kkt} for the
+    $\tau$-completed systems).
 \end{corollary}
 
 \begin{proof}
-    The $(1,1)$ block $-M_{k-1}$ is symmetric negative definite and hence
-    invertible. Eliminating $\psi$ via its Schur complement yields precisely the
+    The $(1,1)$ pivot block $-M_{k-1}$ is symmetric negative definite and hence
+    invertible. Eliminating $\psi$ via its Schur complement yields the
     $2 \times 2$ KKT matrix in \eqref{eq:harmonic_saddle_system} (or
     \eqref{eq:tau_completed_kkt}), which is nonsingular by
     \Cref{thm:kkt_nonsingular,thm:tau_completion}. A block matrix with an
@@ -3912,9 +3876,9 @@ One should \emph{not} backpropagate through the eigensolver that produced $H$:
 doing so would encounter $0 - 0 = 0$ gaps inside $\mathcal{H}^k$ and require
 every nonzero eigenvector of $A$ in \eqref{eq:gep_boxed_grads}! Because $\phi$
 in \eqref{eq:ad_forward_kkt} is the basis-invariant minimum-$M_k$-norm
-representative (\Cref{thm:kkt_nonsingular}), it depends only on the
-\emph{subspace} $\ker(A) = \img(H)$, whose motion is completely captured by
-differentiating $A H = 0$.
+representative (\Cref{cor:kkt_consistency_gauge,rem:kkt_basis_invariance}), it
+depends only on the \emph{subspace} $\ker(A) = \img(H)$, whose motion is
+completely captured by differentiating $A H = 0$.
 
 \paragraph{Step 1: The adjoint KKT solve.}
 
