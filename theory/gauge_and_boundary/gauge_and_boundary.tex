@@ -758,20 +758,20 @@ $f \in C^k(K)^*$ is the weak-form right-hand side called the (volume) load.
     $h^T f = \omega^T M_k h = \langle \omega, h \rangle_{M_k}$.
 \end{proof}
 
-More generally, for any symmetric operator $A$ on $C^k$ (such as $S_k$,
-$S_k^\up$, or $S_k^\down$), a linear system $A\phi = f$ is \emph{consistent} if
-and only if its load $f$ is compatible with $A$; i.e.,
+More generally, for any symmetric matrix $A \in \mathbb{R}^{N_k \times N_k}$
+(such as $S_k$, $S_k^\up$, or $S_k^\down$), a linear system $A\phi = f$ is
+consistent if and only if its load $f$ is compatible with $A$; i.e.,
 $f \in \img(A) = \ker(A)^\perp$.
 
 \paragraph{The AFW mixed formulation.}
 
-When $M_{k-1}$ is diagonal (as in standard DEC), the down-Laplacian $S_k^\down$
-in \eqref{eq:weak_hodge_laplacian} is sparse and can be assembled directly. When
-$M_{k-1}$ is a consistent finite-element mass matrix, however, $M_{k-1}^{-1}$ is
-generally dense regardless of the sparsity of $M_{k-1}$, making explicit
-assembly of $S_k^\down$ prohibitive on large meshes. Following Arnold, Falk, and
-Winther (AFW) \cite{ArnoldFalkWinther2006}, we introduce the auxiliary
-$(k - 1)$-cochain
+When $k \ge 1$ and $M_{k-1}$ is diagonal (as in standard DEC), the
+down-Laplacian $S_k^\down$ in \eqref{eq:weak_hodge_laplacian} is sparse and can
+be assembled directly. When $M_{k-1}$ is a consistent finite-element mass
+matrix, however, $M_{k-1}^{-1}$ is generally dense regardless of the sparsity of
+$M_{k-1}$, making explicit assembly of $S_k^\down$ prohibitive on large meshes.
+Following Arnold, Falk, and Winther (AFW) \cite{ArnoldFalkWinther2006}, we
+introduce the auxiliary $(k - 1)$-cochain
 \begin{equation}
     \psi := \delta_k \phi
          =  M_{k-1}^{-1} d_{k-1}^T M_k \phi \label{eq:auxiliary_psi_def}
@@ -789,21 +789,23 @@ and rewrite $S_k\phi = f$ as a block system
     = \begin{bmatrix}
           0 \\
           f
-      \end{bmatrix}.
+      \end{bmatrix},
     \label{eq:afw_mixed}
 \end{equation}
-This is called the (AFW) mixed formulation of the Hodge Laplacian $S_k$; it is
-also described as a saddle-point system because the negative sign on the
-$(1, 1)$ block makes the block matrix symmetric indefinite and, as shown below,
-identifies \eqref{eq:afw_mixed} as the optimality condition of a concave--convex
-min--max problem. We will refer to $\phi$ as the primary cochain solution to
+where the $(2,2)$ block $d_k^T M_{k+1} d_k$ is omitted and set to zero at the
+top degree $k = n$. This is called the AFW mixed formulation of the Hodge
+Laplacian $S_k$; it is also described as a saddle-point system because the
+negative sign on the $(1, 1)$ block makes the block matrix symmetric indefinite
+and, as shown below, identifies \eqref{eq:afw_mixed} as the optimality condition
+of a saddle-point (min--max) problem that is strictly concave in $\psi$ and
+convex in $\phi$. We will refer to $\phi$ as the primary cochain solution to
 \eqref{eq:afw_mixed} to distinguish it from the auxiliary cochain $\psi$.
 
 \begin{lemma}[Equivalence and kernel of the AFW mixed matrix]
     \label{lem:afw_kernel}
-    Because $-M_{k-1}$ is invertible, $(\psi, \phi)$ solves \eqref{eq:afw_mixed}
-    if and only if $\psi = \delta_k\phi$ and $S_k\phi = f$. In particular, the
-    kernel of the block matrix in \eqref{eq:afw_mixed} is
+    For $1 \le k \le n$, because $-M_{k-1}$ is invertible, $(\psi, \phi)$ solves
+    \eqref{eq:afw_mixed} if and only if $\psi = \delta_k\phi$ and $S_k\phi = f$.
+    In particular, the kernel of the block matrix in \eqref{eq:afw_mixed} is
     \begin{equation}
         \ker \begin{bmatrix}
                  -M_{k-1}    & d_{k-1}^T M_k     \\
@@ -832,7 +834,7 @@ min--max problem. We will refer to $\phi$ as the primary cochain solution to
           \end{bmatrix},
         \label{eq:down_mixed}
     \end{equation}
-    then the kernel enlarges to $\{(0,\phi) : \phi \in \ker(S_k^\down)\}$ of
+    then the kernel becomes $\{(0,\phi) : \phi \in \ker(S_k^\down)\}$ of
     dimension $\rank(d_k) + b_k$.
 \end{lemma}
 
@@ -850,19 +852,18 @@ min--max problem. We will refer to $\phi$ as the primary cochain solution to
 \end{proof}
 
 \begin{remark}[Schur complement]
-    As shown from the proof of \cref{lem:afw_kernel}, the explicit expression
-    for $S_k$ can be recovered from \eqref{eq:afw_mixed} by eliminating the
+    As seen in the proof of \Cref{lem:afw_kernel}, the explicit expression for
+    $S_k$ can be recovered from \eqref{eq:afw_mixed} by eliminating the
     auxiliary cochain $\psi$. From this point of view, the linear system
     \begin{equation}
         (M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k)\phi = f
     \end{equation}
     with the explicit matrix inverse $M_{k-1}^{-1}$ is called the reduced
-    equation and the matrix in this reduced equation
+    equation. Its system matrix
     \begin{equation}
         S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k
     \end{equation}
-    is called the Schur complement (of the first block $-M_{k-1}$), and the
-    block $-M_{k-1}$ is sometimes called the pivot block.
+    is the Schur complement of the $(1,1)$ pivot block $-M_{k-1}$.
 \end{remark}
 
 \subsection{Variational saddle-point interpretation of Hodge systems}
@@ -883,9 +884,10 @@ Applying this to the SPSD weak Hodge Laplacian $S_k$ and using
 over $\phi \in \mathbb{R}^{N_k}$, whose gradient condition
 $\nabla_\phi \mathcal{E}(\phi) = S_k\phi - f = 0$ is precisely $S_k\phi = f$.
 
-In \eqref{eq:primal_energy}, the inverse mass matrix $M_{k-1}^{-1}$ is tucked
-inside the codifferential $\delta_k\phi = M_{k-1}^{-1} d_{k-1}^T M_k \phi$. To
-eliminate $M_{k-1}^{-1}$ variationally, we unpack the down-energy term
+In \eqref{eq:primal_energy}, for $k \ge 1$ the inverse mass matrix
+$M_{k-1}^{-1}$ is tucked inside the codifferential
+$\delta_k\phi = M_{k-1}^{-1} d_{k-1}^T M_k \phi$. To eliminate $M_{k-1}^{-1}$
+variationally, we unpack the down-energy term
 $\frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2$ by introducing an auxiliary variable
 $\psi \in \mathbb{R}^{N_{k-1}}$: for any fixed $\phi \in \mathbb{R}^{N_k}$,
 consider the strictly concave quadratic function
@@ -901,29 +903,31 @@ $\psi = M_{k-1}^{-1} d_{k-1}^T M_k\phi = \delta_k\phi$. Evaluating $q_\phi$ at
 this maximizer via the adjoint identity \eqref{eq:codiff_adjoint_def},
 $\langle d_{k-1}\psi, \phi \rangle_{M_k} = \langle \psi, \delta_k\phi \rangle_{M_{k-1}}$,
 yields
-\[
+\begin{equation}
     q_\phi(\delta_k\phi) = -\frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2
                            + \|\delta_k\phi\|_{M_{k-1}}^2
                          = \frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2,
-\]
+\end{equation}
 and hence the quadratic maximization identity
 \begin{equation}
     \frac{1}{2}\|\delta_k\phi\|_{M_{k-1}}^2 = \max_{\psi \in \mathbb{R}^{N_{k-1}}} \Bigl( -\frac{1}{2}\|\psi\|_{M_{k-1}}^2 + \langle d_{k-1}\psi, \phi \rangle_{M_k} \Bigr). \label{eq:down_energy_dual}
 \end{equation}
-Substituting \eqref{eq:down_energy_dual} into \eqref{eq:primal_energy} recasts
-$\min_\phi \mathcal{E}(\phi)$ as the min--max problem
-$\min_\phi \max_\psi \mathcal{L}(\psi, \phi)$ for the two-variable quadratic
-functional
+Substituting \eqref{eq:down_energy_dual} into \eqref{eq:primal_energy} gives the
+identity $\mathcal{E}(\phi) = \max_\psi \mathcal{L}(\psi, \phi)$ for every
+$\phi$ and $f$, where $\mathcal{L}(\psi, \phi)$ is the the two-variable
+quadratic functional
 \begin{equation}
     \mathcal{L}(\psi, \phi) := -\frac{1}{2}\|\psi\|_{M_{k-1}}^2
                                + \langle d_{k-1}\psi, \phi \rangle_{M_k}
                                + \frac{1}{2}\|d_k\phi\|_{M_{k+1}}^2
                                - f^T \phi \label{eq:afw_mixed_lagrangian}
 \end{equation}
-on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}} \times \mathbb{R}^{N_k}$. Because
+on $(\psi, \phi) \in \mathbb{R}^{N_{k-1}} \times \mathbb{R}^{N_k}$; this recasts
+$\min_\phi \mathcal{E}(\phi)$ as the min--max problem
+$\min_\phi \max_\psi \mathcal{L}(\psi, \phi)$ (for compatible $f$). Because
 $\mathcal{L}$ is strictly concave in $\psi$ and convex in $\phi$, it is a
-saddle-point functional, and setting both multivariable gradients to zero
-produces the Euler--Lagrange equations
+saddle-point functional, and setting both partial gradients to zero produces the
+Euler--Lagrange equations
 \begin{equation}
     \begin{aligned}
         \nabla_\psi \mathcal{L}(\psi, \phi) & = -M_{k-1}\psi + d_{k-1}^T M_k \phi = 0,            \\
@@ -939,10 +943,10 @@ Schur-complement elimination above.
 \subsection{Minimum-norm representatives and KKT bordering}
 \label{sec:gauge_kkt}
 
-Let $A \in \mathbb{R}^{N_k \times N_k}$ be a SPSD matrix. Whenever a linear
+Let $A \in \mathbb{R}^{N_k \times N_k}$ be an SPSD matrix. Whenever a linear
 system $A\phi = f$ with nontrivial gauge freedom is consistent and $\phi_0$ is a
 particular solution, the complete solution set can be written in the form of an
-affine subspace $\phi_0 + \ker(A)$; one type of solutions that is of special
+affine subspace $\phi_0 + \ker(A)$; one representative that is of special
 interest is the minimum-$M_k$-norm solution.
 
 \begin{proposition}[Minimum-$M_k$-norm representative]
@@ -985,14 +989,14 @@ introduce a Lagrange multiplier vector $\lambda \in \mathbb{R}^r$ (one
 $\lambda_j$ for each constraint $[Z^T M_k \phi]_j = g_j$) and form the
 Lagrangian
 \begin{equation}
-    \mathcal{L}(\phi, \lambda)
+    \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda)
     := \frac{1}{2}\phi^T A\phi
        - f^T\phi
        + \lambda^T(Z^T M_k \phi - g). \label{eq:kkt_lagrangian}
 \end{equation}
-Setting $\nabla_\phi \mathcal{L}(\phi, \lambda) = 0$ and
-$\nabla_\lambda \mathcal{L}(\phi, \lambda) = 0$ yields the symmetric KKT
-saddle-point system
+Setting $\nabla_\phi \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda) = 0$ and
+$\nabla_\lambda \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda) = 0$ yields the
+symmetric KKT saddle-point system
 \begin{equation}
     \begin{bmatrix}
         A       & M_k Z \\
@@ -1009,15 +1013,16 @@ saddle-point system
     \label{eq:general_kkt}
 \end{equation}
 As we will see below, reformulating $A\phi = f$ as \eqref{eq:general_kkt}
-guarantees a unique solution $\phi$ that satisfies the gauge constraints
-$Z^TM_k\phi = g$, even when $f$ is inconsistent.
+guarantees a unique solution $(\phi, \lambda)$ of \eqref{eq:general_kkt} whose
+primary component $\phi$ satisfies the gauge constraints $Z^T M_k \phi = g$,
+even when $f$ is incompatible.
 
 \begin{theorem}[Nonsingularity and decoupled structure of KKT bordering]
     \label{thm:kkt_nonsingular}
     Let $A \in \mathbb{R}^{N_k \times N_k}$ be SPSD, let $M_k$ be SPD, and let
     $Z \in \mathbb{R}^{N_k \times r}$ have full column rank with
-    $\img(Z) = \ker(A)$. Set $G := Z^T M_k Z$ (so $G = I_r$ when $Z$ is
-    $M_k$-orthonormal).
+    $\img(Z) = \ker(A)$. Set $G := Z^T M_k Z$, which is SPD and hence invertible
+    (with $G = I_r$ when $Z$ is $M_k$-orthonormal).
     \begin{enumerate}
         \item The block matrix in \eqref{eq:general_kkt} is nonsingular, so
               \eqref{eq:general_kkt} admits a unique solution $(\phi, \lambda)$
@@ -1091,7 +1096,7 @@ $Z^TM_k\phi = g$, even when $f$ is inconsistent.
     Because $A$ is symmetric, $A\phi = f$ is consistent if and only if
     $f \perp \ker(A) = \img(Z)$; then, by \eqref{eq:kkt_multiplier_formula} and
     the invertibility of $G$, $Z^T f = 0 \iff \lambda = 0$. When this holds,
-    \eqref{eq:kkt_projected_rhs} give $A\phi = f$ and
+    \eqref{eq:kkt_projected_rhs} gives $A\phi = f$ and
     \eqref{eq:kkt_solution_decomp} gives $Z^T M_k \phi = g$, with uniqueness
     following from the first claim of \Cref{thm:kkt_nonsingular}. Setting
     $g = 0$ gives $\phi = \phi_\perp \perp_{M_k} \ker(A)$, which is the unique
@@ -1119,10 +1124,11 @@ $Z^TM_k\phi = g$, even when $f$ is inconsistent.
     $\widetilde{Z}\widetilde{G}^{-1} g = Z G^{-1} C^{-T} g$, which is not in
     general equal to $Z G^{-1} g$, and therefore the total solution $\phi$ does
     depend on the basis choice $Z$. On the other hand, if $g$ transforms as
-    $\widetilde{g} := C^T g$, then
+    $\widetilde{g} := C^T g$ (which occurs naturally whenever
+    $g = Z^T M_k \phi_{\mathrm{ref}}$ is defined by taking $M_k$-inner products
+    against a fixed reference cochain $\phi_{\mathrm{ref}}$), then
     $\widetilde{Z}\widetilde{G}^{-1}\widetilde{g} = Z C (C^T G C)^{-1} C^T g = Z G^{-1} g$,
-    so $\phi_{\ker}$, and therefore the total solution $\phi$ remain
-    basis-invariant.
+    so both $\phi_{\ker}$ and the total solution $\phi$ remain basis-invariant.
 \end{remark}
 
 \paragraph{Variational and reaction-force interpretation.}
@@ -1139,25 +1145,31 @@ $z \in \ker(A)$ changes the energy linearly:
 \end{equation}
 When $A\phi = f$ is consistent, $f^T z = 0$ for all $z \in \ker(A)$, and
 therefore $E(\phi + t z) = E(\phi)$ is flat along $\ker(A)$ and minimizers are
-non-unique; conversely, when $f$ has a nonzero component in $\ker(A)$, there
-exists $z \in \ker(A)$ with $f^T z \neq 0$, and $E$ is unbounded in both
-directions along $\ker(A)$ and admits no unconstrained minimizer.
+non-unique; conversely, when $f$ is incompatible, there exists $z \in \ker(A)$
+with $f^T z \neq 0$, and $E$ is unbounded below (and above) along $\ker(A)$ and
+admits no unconstrained minimizer.
 
-In either case, imposing $Z^T M_k \phi = g$ restricts $\phi$ to an affine
-subspace on which $A$ is strictly positive definite, yielding the strictly
-convex constrained quadratic optimization problem
+In either case, imposing $Z^T M_k \phi = g$ restricts $\phi$ to the affine
+subspace $\phi_{\ker} + \ker(A)^{\perp_{M_k}}$ (with
+$\phi_{\ker} = Z G^{-1} g$). Because $A$ is strictly positive definite on
+$\ker(A)^{\perp_{M_k}}$, the energy $E$ restricted to this affine slice is
+strictly convex, yielding the constrained quadratic optimization problem
+
 \begin{equation}
     \min_{\phi \in \mathbb{R}^{N_k}} \; \Bigl( \frac{1}{2}\phi^T A\phi - f^T\phi \Bigr) \qquad\text{subject to}\qquad Z^T M_k \phi = g. \label{eq:kkt_constrained_qp}
 \end{equation}
-By the KKT theorem (ref), \eqref{eq:kkt_constrained_qp} can be recast as an
-unconstrained min--max problem
-$\min_{\phi} \max_{\lambda} \mathcal{L}(\phi, \lambda)$ of
-\eqref{eq:kkt_lagrangian}, whose solutions are saddle points satisfying the
-first-order optimality conditions,
+Because \eqref{eq:kkt_constrained_qp} is a strictly convex quadratic program
+with linear equality constraints and a full-row-rank constraint matrix
+$Z^T M_k$, the KKT optimality conditions are both necessary and sufficient:
+$\phi$ is the unique global minimizer of \eqref{eq:kkt_constrained_qp} if and
+only if there exists $\lambda \in \mathbb{R}^r$ such that $(\phi, \lambda)$ is a
+saddle point of the unconstrained min--max problem
+$\min_{\phi} \max_{\lambda} \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda)$ for
+\eqref{eq:kkt_lagrangian}, satisfying the first-order stationarity conditions
 \begin{equation}
-    \nabla_\phi \mathcal{L}(\phi, \lambda)
+    \nabla_\phi \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda)
     = A\phi - f + M_k Z \lambda
-    = 0, \qquad \nabla_\lambda \mathcal{L}(\phi, \lambda)
+    = 0, \qquad \nabla_\lambda \mathcal{L}_{\mathrm{KKT}}(\phi, \lambda)
     = Z^T M_k \phi - g
     = 0, \label{eq:kkt_stationarity}
 \end{equation}
@@ -1170,7 +1182,7 @@ constraint reaction force $-M_k Z\lambda$ required to hold $\phi$ on the affine
 slice $Z^T M_k \phi = g$ against components of $f$ along $\ker(A)$. When $f$ is
 compatible, $E$ is flat along $\ker(A)$, so no reaction force is needed and
 $\lambda = 0$. Therefore, $\|\lambda\|$ can be used as an \emph{a posteriori}
-compatibility diagnostic for the compatibility of $f$.
+diagnostic for the compatibility of $f$.
 
 \subsection{Harmonic gauge fixing, Hodge augmentation, and sparse AFW systems}
 \label{sec:gauge_augmentation}
@@ -1257,17 +1269,19 @@ kernel.
         \item If $S_k^\up\phi = f$ is consistent ($f \perp \ker(d_k)$), then the
               unique solution of the first system in
               \eqref{eq:tau_augmented_kkt} is $\lambda = 0$ and $\phi = c + H g$
-              (for some $c \in \img(\delta_{k+1})$); $\phi$ is independent of
-              $\tau$, satisfies $d_{k-1}^T M_k \phi = 0$ and $H^T M_k \phi = g$,
-              and reduces to the minimum-$M_k$-norm solution $\phi = c$ when
-              $g = 0$.
+              (for a unique $c \in \img(\delta_{k+1})$); $\phi$ solves
+              $S_k^\up\phi = f$, is independent of $\tau$, satisfies
+              $d_{k-1}^T M_k \phi = 0$ and $H^T M_k \phi = g$, and reduces to
+              the minimum-$M_k$-norm solution $\phi = c$ of $S_k^\up\phi = f$
+              when $g = 0$.
         \item If $S_k^\down\phi = f$ is consistent
               ($f \perp \ker(d_{k-1}^T M_k)$), then the unique solution of the
               second system in \eqref{eq:tau_augmented_kkt} is $\lambda = 0$ and
-              $\phi = e + H g$ (for some $e \in \img(d_{k-1})$); $\phi$ is
-              independent of $\tau$, satisfies $d_k\phi = 0$ and
-              $H^T M_k \phi = g$, and reduces to the minimum-$M_k$-norm solution
-              $\phi = e$ when $g = 0$.
+              $\phi = e + H g$ (for a unique $e \in \img(d_{k-1})$); $\phi$
+              solves $S_k^\down\phi = f$, is independent of $\tau$, satisfies
+              $d_k\phi = 0$ and $H^T M_k \phi = g$, and reduces to the
+              minimum-$M_k$-norm solution $\phi = e$ of $S_k^\down\phi = f$ when
+              $g = 0$.
     \end{enumerate}
 \end{theorem}
 
@@ -1295,8 +1309,8 @@ kernel.
     the constraint $H^T M_k \phi = g$ forces $h = H g$. Both $S_k^\up$ and
     $S_k^\down$ annihilate $h \in \mathcal{H}^k$, while $S_k^\up$ annihilates
     $e$ and $S_k^\down$ annihilates $c$; the first block row then reduces to
-    $(S_k^\up + \tau S_k^\down)(e + c) = f$. Because
-    $e \in \img(d_{k-1}) \subseteq \ker(d_k)$ but $f \perp \ker(d_k)$, it
+    $S_k^\up c + \tau S_k^\down e = f$. Because
+    $e \in \img(d_{k-1}) \subseteq \ker(d_k)$ and $f \perp \ker(d_k)$, it
     follows that $e^T f = 0$. Left-multiplying the reduced first block row by
     $e^T$ and using $e^T f = 0$ gives
     \begin{equation}
@@ -1304,26 +1318,33 @@ kernel.
     \end{equation}
     Because $\tau > 0$ and $\ker(S_k^\down) \cap \img(d_{k-1}) = \{0\}$,
     $S_k^\down$ is strictly positive definite on $\img(d_{k-1})$, forcing
-    $e = 0$. Thus $\phi = c + H g$ solves $S_k^\up \phi = f$ and satisfies both
-    $d_{k-1}^T M_k \phi = 0$ (since both $c$ and $Hg$ are $M_k$-orthogonal to
-    $\img(d_{k-1})$) and $H^T M_k \phi = g$, independently of $\tau$; uniqueness
-    follows from the first claim of \Cref{thm:kkt_nonsingular}. The proof for
-    $A_{k,\tau}^\down$ is identical upon exchanging the roles of $e$ and $c$,
-    yielding $\phi = e + H g$ with $d_k\phi = d_k e + d_k(H g) = 0$.
+    $e = 0$. Thus $S_k^\up c = f$, which does not depend on $\tau$ and uniquely
+    determines $c \in \img(\delta_{k+1})$ because
+    $\ker(S_k^\up) \cap \img(\delta_{k+1}) = \{0\}$. Consequently,
+    $\phi = c + H g$ is independent of $\tau$, solves $S_k^\up \phi = f$, and
+    satisfies both $d_{k-1}^T M_k \phi = 0$ (since both $c$ and $Hg$ are
+    $M_k$-orthogonal to $\img(d_{k-1})$) and $H^T M_k \phi = g$. When $g = 0$,
+    $\phi = c \in \img(\delta_{k+1}) = \ker(S_k^\up)^{\perp_{M_k}}$, which is
+    the unique minimum-$M_k$-norm solution of $S_k^\up\phi = f$ by
+    \Cref{prop:min_norm}. The proof for $A_{k,\tau}^\down$ is identical upon
+    exchanging the roles of $e$ and $c$, yielding $\phi = e + H g$ solving
+    $S_k^\down\phi = f$ with $d_k\phi = d_k e + d_k(H g) = 0$.
 \end{proof}
 
 \begin{remark}[Behavior of Hodge augmentation under incompatible loads]
     \label{rem:tau_inconsistent_load}
-    Since the kernels of $S_k^\up$ and $S_k^\down$ are larger than that of
-    $S_k$, consistency of $S_k^\up\phi = f$ and $S_k^\down\phi = f$ is both
-    strictly stronger than consistency of the full Hodge problem $S_k\phi = f$.
-    In general, a load $f \perp \mathcal{H}^k$ compatible with the full Hodge
-    Laplacian splits uniquely as $f = f_\up + f_\down$ with
+    Whenever the complementary sub-Laplacian is nontrivial, the kernels of
+    $S_k^\up$ and $S_k^\down$ are strictly larger than that of $S_k$, so
+    consistency of $S_k^\up\phi = f$ and consistency of $S_k^\down\phi = f$ are
+    each strictly stronger than consistency of the full Hodge problem
+    $S_k\phi = f$. In general, a load $f \perp \mathcal{H}^k$ compatible with
+    the full Hodge Laplacian splits uniquely as $f = f_\up + f_\down$ with
     $f_\up \in \img(S_k^\up)$ and $f_\down \in \img(S_k^\down)$. If one intends
     to solve $S_k^\up\phi = f$ and $f$ contains a nonzero exact contamination
     $f_\down \neq 0$, the Lagrange multiplier $\lambda = H^T f$ in
-    \eqref{eq:tau_augmented_kkt} only removes harmonic incompatibility and does
-    not vanish or warn about $f_\down \neq 0$; instead, the solution of
+    \eqref{eq:tau_augmented_kkt} only detects and removes harmonic
+    incompatibility; when $f \perp \mathcal{H}^k$, it remains zero and gives no
+    warning about $f_\down \neq 0$. Instead, the solution of the first system in
     \eqref{eq:tau_augmented_kkt} becomes
     \begin{equation}
         \phi = c + \frac{1}{\tau} e_{\mathrm{spurious}} + H g, \qquad S_k^\up c
@@ -1332,17 +1353,23 @@ kernel.
     \end{equation}
     although $d_k\phi = d_k c$ remains unaffected because
     $e_{\mathrm{spurious}} \in \img(d_{k-1})$. By \Cref{thm:sublaplacian_ranks},
-    $f_\up \perp \img(d_{k-1})$ and $d_{k-1}^T f_\up = 0$; checking
-    $\|d_{k-1}^T f\|$ beforehand therefore diagnoses any exact-space
-    incompatibility immediately.
+    $f_\up \perp \img(d_{k-1})$ and $d_{k-1}^T f_\up = 0$; exact-space
+    incompatibility can therefore be diagnosed beforehand by checking
+    $\|d_{k-1}^T f\|$, or \emph{a posteriori} by checking $\|\delta_k \phi\|$.
+    Dually, when solving $S_k^\down\phi = f$ via $A_{k,\tau}^\down$, any
+    co-exact contamination $f_\up \neq 0$ adds a spurious co-exact term
+    $\frac{1}{\tau} c_{\mathrm{spurious}} \in \img(\delta_{k+1})$ (leaving
+    $\delta_k\phi$ unaffected) and is diagnosed beforehand by checking
+    $\|d_k M_k^{-1} f\|$ or \emph{a posteriori} by checking $\|d_k\phi\|$.
 \end{remark}
 
 \paragraph{Sparse AFW mixed gauge-fixed systems.}
 
-Combining the AFW auxiliary variable $\psi = \delta_k\phi$ (\Cref{sec:systems})
-with the harmonic KKT bordering \eqref{eq:harmonic_saddle_system} yields a
-completely sparse formulation for $S_k\phi = f$ with harmonic gauge constraint
-$H^T M_k \phi = g$:
+For $1 \le k \le n$, combining the AFW auxiliary variable $\psi = \delta_k\phi$
+(\Cref{sec:systems}) with the harmonic KKT bordering
+\eqref{eq:harmonic_saddle_system} yields a completely sparse formulation for
+$S_k\phi = f$ with harmonic gauge constraint $H^T M_k \phi = g$ (again with the
+$(2,2)$ block omitted at $k = n$):
 \begin{equation}
     \begin{bmatrix}
         -M_{k-1}    & d_{k-1}^T M_k     & 0     \\
@@ -1368,26 +1395,28 @@ $d_k^T M_{k+1} d_k$ in \eqref{eq:afw_harmonic_kkt} by $\tau$. For
 $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$, multiply the $(1,2)$ and $(2,1)$
 blocks in \eqref{eq:afw_harmonic_kkt} by $\sqrt{\tau}$ (so the auxiliary unknown
 represents $\sqrt{\tau}\,\delta_k\phi$, which vanishes at the solution whenever
-$S_k^\up\phi = f$ is consistent, since $\phi = c + H g$ and $\delta_k c = 0$).
+$S_k^\up\phi = f$ is consistent, since $d_{k-1}^T M_k \phi = 0$ by
+\Cref{thm:tau_augmentation}).
 
 \begin{corollary}[Nonsingularity of the AFW harmonic-gauge-fixed system]
     \label{cor:afw_kkt_nonsingular}
-    Whenever $M_{k-1}$, $M_k$, and $M_{k+1}$ are SPD and
-    $H \in \mathbb{R}^{N_k \times b_k}$ is a basis of $\mathcal{H}^k$, the
-    $3 \times 3$ block matrix in \eqref{eq:afw_harmonic_kkt} (as well as its
-    augmented variants) is symmetric and nonsingular, and its $(\phi, \lambda)$
-    components coincide with the solution of \eqref{eq:harmonic_saddle_system}
-    (or \eqref{eq:tau_augmented_kkt} for the augmented systems).
+    For $1 \le k \le n$, whenever $M_{k-1}$, $M_k$, and (for $k < n$) $M_{k+1}$
+    are SPD and $H \in \mathbb{R}^{N_k \times b_k}$ is a full-column-rank basis
+    matrix of $\mathcal{H}^k$, the $3 \times 3$ block matrix in
+    \eqref{eq:afw_harmonic_kkt} (as well as its augmented variants) is symmetric
+    and nonsingular, and the $(\phi, \lambda)$ components of its solution
+    coincide with the solution of \eqref{eq:harmonic_saddle_system} (or
+    \eqref{eq:tau_augmented_kkt} for the augmented systems).
 \end{corollary}
 
 \begin{proof}
     The $(1,1)$ pivot block $-M_{k-1}$ is symmetric negative definite and hence
     invertible. Eliminating $\psi$ via its Schur complement yields the
     $2 \times 2$ KKT matrix in \eqref{eq:harmonic_saddle_system} (or
-    \eqref{eq:tau_augmented_kkt}), which is nonsingular by
-    \Cref{thm:kkt_nonsingular,thm:tau_augmentation}. A block matrix with an
-    invertible pivot block is nonsingular iff its Schur complement is
-    nonsingular.
+    \eqref{eq:tau_augmented_kkt}), which is nonsingular for any full-column-rank
+    basis matrix $H$ of $\mathcal{H}^k$ by \Cref{thm:kkt_nonsingular} together
+    with \eqref{eq:tau_augmentation_kernel}. A block matrix with an invertible
+    pivot block is nonsingular iff its Schur complement is nonsingular.
 \end{proof}
 
 % TODO: check the references.
@@ -4244,8 +4273,8 @@ For any mesh $K$, boundary selection, and target degree $k$:
           AFW KKT system \eqref{eq:afw_harmonic_kkt} (or
           \eqref{eq:inhom_reduced_mixed} for inhomogeneous data; for
           sub-Laplacians use Hodge augmentation and verify $\|\psi\| \approx 0$
-          to confirm exact/co-exact load compatibility,
-          \Cref{rem:tau_inconsistent_load}).
+          for $S_k^\up$ or $\|d_k\phi\| \approx 0$ for $S_k^\down$ to confirm
+          exact/co-exact load compatibility, \Cref{rem:tau_inconsistent_load}).
     \item \textbf{Verify affine invariance and compatibility:} Check
           $Q_k^T\phi = g_T^k$, $Q_{k-1}^T\psi = g_T^{k-1}$, and $H_\Gamma^T r_k$
           (\eqref{eq:inhom_compatibility}); as a regression test, solve the same
