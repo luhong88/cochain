@@ -2764,6 +2764,21 @@ $\Gamma_T$ as
     :=  Q_{k+1}^T d_k Q_k
     \in \mathbb{R}^{N_{k+1}^\con \times N_k^\con}. \label{eq:boundary_subcomplex_d}
 \end{equation}
+Lastly, $Q_k^T$ is closely connected to the trace operator introduced in
+\Cref{def:cont_traces}. Under the de Rham map \eqref{eq:de_rham_map},
+integrating a $k$-form $u \in \Omega^k(|K|)$ over a boundary simplex
+$\sigma \in \Sigma_k(\Gamma_T)$ coincides with integrating its tangential trace
+$\trt_{|\Gamma_T|} u := \iota_{\Gamma_T}^* u$ over $\sigma$. Writing
+$\mathcal{R}_k^{\Gamma_T} : \Omega^k(|\Gamma_T|) \to C^k(\Gamma_T)$ for the
+boundary de Rham map on $\Gamma_T$, the restriction map
+$Q_k^T : C^k(K) \to C^k(\Gamma_T)$ satisfies the commuting relation
+\begin{equation}
+    Q_k^T \mathcal{R}_k u
+    =   \mathcal{R}_k^{\Gamma_T} (\trt_{|\Gamma_T|} u) \qquad \forall\, u
+    \in \Omega^k(|K|), \label{eq:cochain_trace_commutes}
+\end{equation}
+and therefore serves as the discrete cochain trace, the algebraic counterpart of
+the continuum tangential trace.
 
 \begin{proposition}[Well-posedness of the boundary-restricted complex]
     \label{prop:relative_complex}
@@ -3337,103 +3352,113 @@ is annihilated when $\Gamma_T$ is constrained.
 \label{sec:bc_inhomogeneous}
 % ==============================================================================
 
-The homogeneous boundary-value problems of \Cref{sec:bc} correspond to zero
-boundary data: cochain entries on the constrained subcomplex $\Gamma_T$ vanish,
-and no external boundary loads act on the complementary free boundary
-$\Gamma_N$. In general, however, a boundary-value problem supplies nonzero
-prescribed inputs---collectively called the \emph{data} of the
-problem---consisting of the bulk volume load $f$ together with nonzero boundary
-data on both $\Gamma_T$ and $\Gamma_N$.
-
-Unlike the homogeneous setting of \Cref{sec:bc}---where one restricts to the
-relative cochain complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ and can
-then work exclusively inside it---an inhomogeneous boundary-value problem
-requires working concurrently with all three cochain complexes of the short
-exact sequence (\Cref{lem:relative_ses}):
-\begin{itemize}
-    \item the \emph{boundary complex} $C^\bullet(\Gamma_T)$ holds the prescribed
-          relative boundary data on $\Gamma_T$;
-    \item the \emph{full (absolute) complex} $(C^\bullet(K), d, M)$ houses the
-          \emph{total} cochains $(\psi, \phi)$ (defined on all simplices of $K$,
-          including constrained simplices on $\Gamma_T$), the full-mesh boundary
-          lifts and assembled loads, and the full-mesh operators that couple
-          constrained boundary entries into free simplices; and
-    \item the \emph{relative complex}
-          $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ houses the unknown
-          \emph{reduced} (homogeneous-boundary) correction cochains on free
-          simplices, the \emph{reduced} system matrix (which coincides with the
-          homogeneous AFW matrix of \Cref{sec:bc}), and the relative harmonic
-          space $\mathcal{H}_\Gamma^k$ of dimension $b_k(K, \Gamma_T)$.
-\end{itemize}
-In particular, the full complex is needed to express the boundary-coupled
-equations on the total cochains and assemble the right-hand side, whereas the
-linear solve itself is performed on the relative complex via the reduced system.
-
-To develop this theory in step with
-\Cref{sec:gauge,sec:bc_continuum_discretization,sec:bc}, we begin in the
-continuum setting (\Cref{sec:bc_inhom_continuum}) and apply the FEEC and DEC
-identities of \Cref{sec:bc_continuum_discretization} directly to inhomogeneous
-mixed boundary conditions on $(\Gamma_T, \Gamma_N)$. We then move to the purely
-algebraic, fixed-mesh setting: \Cref{sec:bc_inhom_affine} formalizes affine
-trial sets and boundary lifts via \Cref{lem:relative_ses};
-\Cref{sec:bc_inhom_mixed} derives the reduced AFW mixed and primal systems both
-algebraically and variationally using the saddle-point and KKT framework of
-\Cref{sec:gauge}; \Cref{sec:bc_inhom_properties} establishes lift independence,
-discrete induced trace laws, and discrete--continuum compatibility (illustrated
-with two concrete examples); and \Cref{sec:bc_inhom_sublaplacians} extends Hodge
-augmentation to inhomogeneous sub-Laplacians.
+In this section, we generalize the homogeneous boundary value problems of
+\Cref{sec:bc} to their inhomogeneous counterparts; such problems prescribe
+nonzero inputs consisting of the bulk volume load $f$ together with nonzero
+boundary loads on both $\Gamma_T$ and $\Gamma_N$, which are collectively
+referred to as the data of the problem. Unlike the homogeneous setting of
+\Cref{sec:bc}, an inhomogeneous boundary-value problem requires working
+concurrently with all three cochain complexes of the short exact sequence of the
+pair $(K, \Gamma_T)$ (\Cref{lem:relative_ses}): the boundary complex of
+$C^\bullet(\Gamma_T)$, the absolute complex of $C^\bullet(K)$, and the relative
+complex of $C^\bullet(K, \Gamma_T)$. For the sake of clarity, we will refer to
+cochains in $C^\bullet(K)$ as the total cochains, in contrast to the reduced
+cochains in $C^\bullet(K, \Gamma_T)$.
 
 \subsection{Continuum inhomogeneous boundary conditions and discretization}
 \label{sec:bc_inhom_continuum}
 
-\paragraph{Continuum inhomogeneous BVP.}
-
-Let $K$ be a finite, orientable $n$-dimensional manifold simplicial mesh with
-geometric realization $|K|$ and boundary
-$|\partial K| = |\Gamma_T| \cup |\Gamma_N|$, where
-$\Gamma_T \subseteq \partial K$ is a boundary subcomplex and $\Gamma_N$ is the
-closure of the complementary boundary $(n - 1)$-simplices
-(\Cref{sec:bc_relative_complex}). For a smooth source
-$\omega \in \Omega^k(|K|)$, consider the continuum mixed Hodge system
-\eqref{eq:strong_hodge_system}, $v = \delta u$ and $dv + \delta(du) = \omega$,
-supplemented with inhomogeneous mixed boundary conditions specifying four smooth
-boundary forms \cite{Schwarz1995, Licht2016}:
+Let us start with the continuum inhomogeneous boundary value problem. Let $K$ be
+a finite, orientable $n$-dimensional manifold simplicial mesh with geometric
+realization $|K|$ and boundary $|\partial K| = |\Gamma_T| \cup |\Gamma_N|$,
+where $\Gamma_T$ and $\Gamma_N$ are defined just as in
+\Cref{sec:bc_relative_complex}. For a smooth source $\omega \in \Omega^k(|K|)$,
+consider the continuum Hodge system \eqref{eq:strong_hodge_system} supplemented
+with inhomogeneous mixed boundary conditions specified by four smooth boundary
+forms \cite{Schwarz1995, Licht2016}:
 \begin{align}
     \trt u & = \gamma_T^k,     & \trt(\delta u) & = \gamma_T^{k-1} &  & \text{on } |\Gamma_T| \quad\text{(relative / tangential pair)}, \label{eq:cont_inhom_rel} \\
     \trn u & = \gamma_N^{k-1}, & \trn(du)       & = \gamma_N^k     &  & \text{on } |\Gamma_N| \quad\text{(absolute / normal pair)}, \label{eq:cont_inhom_abs}
 \end{align}
-where each superscript matches the differential-form degree of the prescribed
-boundary data: $\gamma_T^k \in \Omega^k(|\Gamma_T|)$,
+where each superscript indicates the form degree of the prescribed boundary
+data: $\gamma_T^k \in \Omega^k(|\Gamma_T|)$,
 $\gamma_T^{k-1} \in \Omega^{k-1}(|\Gamma_T|)$,
 $\gamma_N^{k-1} \in \Omega^{k-1}(|\Gamma_N|)$, and
 $\gamma_N^k \in \Omega^k(|\Gamma_N|)$. Just as in the homogeneous setting of
-\Cref{sec:bc_traces}, the remaining two traces are fixed automatically by
-\eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs}: since $\trt$ commutes
-with $d$, prescribing $\trt u = \gamma_T^k$ forces
-$\trt(du) = d_{\Gamma_T}\gamma_T^k$ on $|\Gamma_T|$, while
-\eqref{eq:normal_trace_codiff} shows that prescribing $\trn u = \gamma_N^{k-1}$
-forces $\trn(\delta u) = -\delta_{\Gamma_N}\gamma_N^{k-1}$ on $|\Gamma_N|$.
+\Cref{sec:bc_traces}, two additional traces are fixed automatically by
+\eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs}: prescribing
+$\trt u = \gamma_T^k$ forces $\trt(du) = d_{\Gamma_T}\gamma_T^k$ on $|\Gamma_T|$
+since $\trt$ commutes with $d$, while prescribing $\trn u = \gamma_N^{k-1}$
+forces $\trn(\delta u) = -\delta_{\Gamma_N}\gamma_N^{k-1}$ on $|\Gamma_N|$ by
+\eqref{eq:normal_trace_codiff}. In order to work with these forms under boundary
+partitioning $|\partial K| = |\Gamma_T| \cup |\Gamma_N|$, we record here an
+extension of \Cref{lem:tr_whitney} to boundary subcomplexes.
+
+\begin{corollary}[Tangential trace of Whitney forms on boundary subcomplexes]
+    \label{cor:tr_whitney_subcomplex}
+    Let $\Gamma \subseteq \partial K$ be a boundary subcomplex, and let
+    $\lambda_\sigma \in \mathcal{P}_1^-\Lambda^k(K)$ be the Whitney $k$-form
+    basis function of a $k$-simplex $\sigma$ of $K$.
+    \begin{enumerate}
+        \item If $\sigma \notin \Gamma$, then $\trt_S \lambda_\sigma = 0$ on
+              every simplex $S \in \Gamma$ (of any dimension); in particular,
+              $\trt\lambda_\sigma = 0$ on $|\Gamma|$.
+        \item If $\Gamma$ is pure $(n - 1)$-dimensional (i.e., the closure of a
+              set of boundary $(n - 1)$-simplices), then
+              $\trt\lambda_\sigma = 0$ on $|\Gamma|$ if and only if
+              $\sigma \notin \Gamma$.
+    \end{enumerate}
+    For a boundary partition $(\Gamma_T, \Gamma_N)$ with both subcomplexes pure
+    $(n - 1)$-dimensional and $\Gamma_T \cup \Gamma_N = \partial K$:
+    \begin{itemize}
+        \item strictly interior simplices ($\sigma \notin \partial K$) have
+              $\trt\lambda_\sigma = 0$ on both $|\Gamma_T|$ and $|\Gamma_N|$;
+        \item free boundary simplices
+              ($\sigma \in \partial K \setminus \Gamma_T$) have
+              $\trt\lambda_\sigma = 0$ on $|\Gamma_T|$ (including the interface
+              $|\Gamma_T \cap \Gamma_N| \supseteq \partial|\Gamma_N|$) and
+              nonzero trace on $|\Gamma_N|$;
+        \item constrained simplices away from the interface
+              ($\sigma \in \Gamma_T \setminus \Gamma_N$) have nonzero trace on
+              $|\Gamma_T|$ and $\trt\lambda_\sigma = 0$ on $|\Gamma_N|$; and
+        \item interface simplices ($\sigma \in \Gamma_T \cap \Gamma_N$) have
+              nonzero trace on both $|\Gamma_T|$ and $|\Gamma_N|$.
+    \end{itemize}
+\end{corollary}
+
+\begin{proof}
+    If $\sigma \notin \Gamma$ and $S \in \Gamma$ is any simplex, then by
+    downward closure of the subcomplex $\Gamma$ (\Cref{rem:interior_chords}),
+    $\sigma$ cannot be a face of $S$. Hence $\sigma$ has a vertex $v_j$ not
+    belonging to $S$, so $b_j|_S = 0$ and $\trt_S(db_j) = d(b_j|_S) = 0$; since
+    every term in \eqref{eq:whitney_k_basis} contains either $b_j$ or $db_j$, it
+    follows that $\trt_S\lambda_\sigma = 0$. Conversely, when $\Gamma$ is pure
+    $(n - 1)$-dimensional and $\sigma \in \Gamma$, we may pick an
+    $(n - 1)$-simplex $F \in \Gamma$ with $\sigma \le F$, and the exact same
+    continuity argument as in \Cref{lem:tr_whitney} (contradicting
+    $\int_\sigma \lambda_\sigma = 1$ from \Cref{lem:dual_whitney}) shows
+    $\trt_F\lambda_\sigma \neq 0$. Applying (1)--(2) to $\Gamma = \Gamma_T$,
+    $\Gamma = \Gamma_N$, and $\Gamma = \Gamma_T \cap \Gamma_N$ yields the
+    four-way classification immediately.
+\end{proof}
 
 \paragraph{Discretization via FEEC.}
 
-The FEEC weak identities \eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak}
-of \Cref{prop:feec_weak_identities} were derived for arbitrary smooth solutions
-$(u, v)$ without assuming homogeneous boundary conditions; they therefore apply
-directly to \eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs}. The key
-ingredient for mixed boundary conditions is that the downward closure of the
-subcomplex $\Gamma_T \subseteq \partial K$ (\Cref{rem:interior_chords}) extends
-\Cref{lem:tr_whitney} verbatim from $\partial K$ to $\Gamma_T$: if a simplex
-$\sigma$ does not belong to $\Gamma_T$, then it cannot be a face of any boundary
-$(n - 1)$-simplex $F \in \Gamma_T$, so $\sigma$ possesses a vertex outside $F$
-and therefore satisfies $\trt_F \lambda_\sigma = 0$ on every
-$F \in \Gamma_T$---that is, $\trt\lambda_\sigma = 0$ on $|\Gamma_T|$. This
-single property has two immediate consequences for lowest-order Whitney
-expansions $u \approx \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'}$ and
+Just as in \Cref{sec:bc_continuum_discretization}, we investigate the
+discretization of \eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs} in the
+FEEC and DEC frameworks separately. The FEEC weak identities
+\eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak} apply directly to
+\eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs}, because they were
+derived for arbitrary smooth solutions $(u, v)$ without assuming homogeneous
+boundary conditions. \Cref{cor:tr_whitney_subcomplex} has two immediate
+consequences for lowest-order Whitney expansions
+$u \approx \sum_{\sigma'} \phi_{\sigma'}\lambda_{\sigma'}$ and
 $v \approx \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'}$:
+
 \begin{enumerate}
-    \item \emph{Relative boundary data on $\Gamma_T$:} Restricting $u$ to
-          $|\Gamma_T|$ eliminates every free basis form
-          $\sigma' \notin \Gamma_T$, leaving
+    \item \emph{Relative boundary data on $\Gamma_T$:} By
+          \Cref{cor:tr_whitney_subcomplex}, restricting $u$ to $|\Gamma_T|$
+          eliminates every free basis form $\sigma' \notin \Gamma_T$, leaving
           $\trt_{|\Gamma_T|} u = \sum_{\sigma' \in \Sigma_k(\Gamma_T)} \phi_{\sigma'}\,(\trt_{|\Gamma_T|}\lambda_{\sigma'})$
           (and analogously for $v$). Consequently, prescribing the constrained
           cochain entries on $\Gamma_T$ via the boundary de Rham map
@@ -3450,11 +3475,13 @@ $v \approx \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'}$:
           equations and retain
           \eqref{eq:feec_row1_weak}--\eqref{eq:feec_row2_weak} only on free
           simplices $\tau \in \Sigma_{k-1}(K \setminus \Gamma_T)$ and
-          $\sigma \in \Sigma_k(K \setminus \Gamma_T)$. On every free simplex,
-          $\trt\lambda_\tau$ and $\trt\lambda_\sigma$ vanish identically on
-          $|\Gamma_T|$, so the boundary integrals over $|\partial K|$ collapse
+          $\sigma \in \Sigma_k(K \setminus \Gamma_T)$. By
+          \Cref{cor:tr_whitney_subcomplex}, on every free simplex the tangential
+          traces $\trt\lambda_\tau$ and $\trt\lambda_\sigma$ vanish on
+          $|\Gamma_T|$---collapsing the boundary integrals over $|\partial K|$
           onto $|\Gamma_N|$, where $\trn u = \gamma_N^{k-1}$ and
-          $\trn(du) = \gamma_N^k$ are prescribed. Defining the full-mesh
+          $\trn(du) = \gamma_N^k$ are prescribed---and vanish on $|\Gamma_N|$ as
+          well whenever the simplex is strictly interior. Defining the full-mesh
           dual-space \emph{absolute boundary loads}
           $\ell_{k-1} \in C^{k-1}(K)^*$ and $\ell_k \in C^k(K)^*$ by
           \begin{equation}
@@ -3895,13 +3922,35 @@ affine domain $\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$.
         R_k^T d_k^T M_{k+1} d_k R_k & = (d_k R_k)^T M_{k+1} (d_k R_k) = (R_{k+1} d_k^\Gamma)^T M_{k+1} (R_{k+1} d_k^\Gamma) = (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma.
     \end{align*}
     Assembling these simplified blocks into matrix form produces
-    \eqref{eq:inhom_reduced_mixed}, and nonsingularity follows from
-    \Cref{cor:afw_kkt_nonsingular} applied to the relative complex. Finally,
-    when the unbordered system is consistent, any two solutions in
-    $\mathcal{A}_\phi(\phi_\con)$ differ by $\widehat{H}_\Gamma c$
-    ($c \in \mathbb{R}^{b_k^\Gamma}$); by \Cref{cor:kkt_consistency_gauge},
-    \eqref{eq:inhom_total_gauge} picks the unique representative with
-    $\widehat{H}_\Gamma^T M_k \phi = g$, and setting $g = 0$ gives
+    \eqref{eq:inhom_reduced_mixed}. Although the first block right-hand side
+    $r_{k-1}$ is generally nonzero here---unlike the homogeneous AFW system
+    \eqref{eq:afw_harmonic_kkt} in \Cref{sec:gauge_augmentation}, which has a
+    zero first block---the results of \Cref{sec:gauge} still apply directly for
+    two reasons. First, nonsingularity depends solely on the $3 \times 3$ system
+    matrix, which is identical to \eqref{eq:afw_harmonic_kkt} on the relative
+    complex; hence \Cref{cor:afw_kkt_nonsingular} guarantees a unique solution
+    $(\mathring{\psi}, \mathring{\phi}, \lambda)$ for every right-hand side
+    $(r_{k-1}, r_k, r_H)$. Second, because the $(1, 1)$ pivot block
+    $-M_{k-1}^\Gamma$ is invertible, eliminating
+    $\mathring{\psi} = \delta_k^\Gamma\mathring{\phi} - (M_{k-1}^\Gamma)^{-1} r_{k-1}$
+    from the first row of \eqref{eq:inhom_reduced_mixed} reduces the remaining
+    two rows to the standard $2 \times 2$ primal KKT system
+    \eqref{eq:harmonic_saddle_system} with operator $S_k^\Gamma$, effective
+    primal load
+    $r_k^{\mathrm{primal}} := r_k + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}$
+    (recorded explicitly in \Cref{cor:inhom_primal_reduction}), and gauge data
+    $r_H$. Since the first row uniquely determines $\mathring{\psi}$ for any
+    $\mathring{\phi}$, the unbordered system
+    \eqref{eq:inhom_unbordered_aux}--\eqref{eq:inhom_unbordered_primary} is
+    consistent if and only if
+    $S_k^\Gamma\mathring{\phi} = r_k^{\mathrm{primal}}$ is consistent. Applying
+    \Cref{cor:kkt_consistency_gauge} to this reduced $2 \times 2$ KKT system
+    therefore shows that consistency holds if and only if $\lambda = 0$, in
+    which case $\phi = R_k\mathring{\phi} + \phi_\lift$ is the unique solution
+    in $\mathcal{A}_\phi(\phi_\con)$ satisfying
+    $\widehat{H}_\Gamma^T M_k \phi = g$. Finally, any other solution in
+    $\mathcal{A}_\phi(\phi_\con)$ has the form $\phi + \widehat{H}_\Gamma c$
+    ($c \in \mathbb{R}^{b_k^\Gamma}$), so setting $g = 0$ gives
     $\|\phi + \widehat{H}_\Gamma c\|_{M_k}^2 = \|\phi\|_{M_k}^2 + \|c\|_2^2$,
     which is uniquely minimized at $c = 0$.
 \end{proof}
@@ -3921,20 +3970,7 @@ total-$M_k$-norm optimality and lift independence
 At $k = 0$, or in higher-degree DEC where $M_{k-1}$ is diagonal so
 $(M_{k-1}^\Gamma)^{-1}$ is trivially sparse, we can eliminate the auxiliary
 variable $\mathring{\psi}$ from \eqref{eq:inhom_reduced_mixed} to obtain a
-primal system in $(\mathring{\phi}, \lambda)$ alone. Equivalently, from the
-variational standpoint of \Cref{sec:variational_interpretation}, maximizing
-$\mathcal{L}_{\mathrm{inhom}}(R_{k-1}\mathring{\psi} + \psi_\lift,\, R_k\mathring{\phi} + \phi_\lift)$
-over $\mathring{\psi} \in C^{k-1}(K, \Gamma_T)$ yields the reduced primal Hodge
-energy
-\begin{equation}
-    \mathcal{E}_\Gamma(\mathring{\phi})
-    := \frac{1}{2}\mathring{\phi}^T S_k^\Gamma \mathring{\phi}
-       - \bigl( r_k^{\mathrm{primal}} \bigr)^T \mathring{\phi}
-       + \text{const},
-\end{equation}
-whose KKT optimality condition under
-$H_\Gamma^T M_k^\Gamma \mathring{\phi} = r_H$ gives the following
-Schur-complement reduction.
+primal system in $(\mathring{\phi}, \lambda)$ alone.
 
 \begin{corollary}[Primal inhomogeneous reduction]
     \label{cor:inhom_primal_reduction}
@@ -3953,9 +3989,13 @@ Schur-complement reduction.
               r_k^{\mathrm{primal}} \\
               r_H
           \end{bmatrix},
-        \qquad r_k^{\mathrm{primal}}
+        \label{eq:inhom_primal_system}
+    \end{equation}
+    with $r_k^{\mathrm{primal}}$ given by
+    \begin{equation}
+        r_k^{\mathrm{primal}}
         := r_k
-           + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}. \label{eq:inhom_primal_system}
+           + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}. \label{eq:inhom_primal_rhs_def}
     \end{equation}
     Once $\mathring{\phi}$ is found, the total primary cochain is reconstructed
     as $\phi = R_k\mathring{\phi} + \phi_\lift$, and if $\psi$ is also desired
@@ -3982,7 +4022,7 @@ Schur-complement reduction.
     therefore be tempted to apply the exact same formula at $k \ge 1$ using the
     full weak Hodge Laplacian $S_k$. Even when $\psi_\con = 0$
     ($\psi_\lift = 0$) and $\ell_{k-1} = \ell_k = 0$, however, expanding
-    \eqref{eq:inhom_primal_system} gives
+    \eqref{eq:inhom_primal_rhs_def} gives
     \begin{equation}
         r_k^{\mathrm{primal}}
         = R_k^T f
@@ -4089,23 +4129,42 @@ of $\mathcal{H}_\Gamma^k$.
 
 \Cref{prop:inhom_induced_traces} is the exact inhomogeneous discrete counterpart
 of the two automatic continuum trace laws in
-\Cref{sec:bc_traces,sec:bc_inhom_continuum}. Equation
-\eqref{eq:discrete_induced_rel_trace} enforces $\trt(du) = d_{\Gamma_T}(\trt u)$
-strongly on $\Gamma_T$. Meanwhile, in FEEC \eqref{eq:feec_inhom_loads}, for any
-free boundary $(k - 2)$-simplex $\rho \in \partial K \setminus \Gamma_T$, the
-left-hand side $[d_{k-2}^T M_{k-1}\psi]_\rho$ equals
+\Cref{sec:bc_traces,sec:bc_inhom_continuum}. Because the gather map
+$Q_j^T : C^j(K) \to C^j(\Gamma_T)$ is the discrete cochain trace (restriction to
+$\Gamma_T$, \Cref{sec:bc_relative_complex}) and
+$Q_{k+1}^T d_k = d_k^{\Gamma_T} Q_k^T$ mirrors
+$\trt \circ \, d = d_{\Gamma_T} \circ \trt$, equation
+\eqref{eq:discrete_induced_rel_trace} translates
+$\trt(du) = d_{\Gamma_T}(\trt u)$ directly and strongly onto $\Gamma_T$. By
+contrast, the metric-dependent normal trace $\trn$ has no purely combinatorial
+selector and enters weakly through \eqref{eq:discrete_induced_abs_trace}: in
+FEEC \eqref{eq:feec_inhom_loads}, for any free boundary $(k - 2)$-simplex
+$\rho \in \partial K \setminus \Gamma_T$, the left-hand side
+$[d_{k-2}^T M_{k-1}\psi]_\rho$ equals
 $\langle \trt\lambda_\rho, \trn(\delta u) \rangle_{L^2(|\Gamma_N|)}$ by
-\eqref{eq:feec_induced_normal_trace} (since $\trt\lambda_\rho = 0$ on
-$|\Gamma_T|$), while the right-hand side gives
+\eqref{eq:feec_induced_normal_trace} and \Cref{cor:tr_whitney_subcomplex}. On
+the right-hand side, expanding
+$[d_{k-2}^T \ell_{k-1}]_\rho = \sum_{\tau \ge \rho} [\tau : \rho]\,[\ell_{k-1}]_\tau$
+and substituting \eqref{eq:feec_inhom_loads} allows us to drop the indicator
+$\mathbb{1}_{\tau \in \partial K \setminus \Gamma_T}$ on every coface
+$\tau \ge \rho$: by downward closure of $\Gamma_T$, no coface $\tau \ge \rho$
+can belong to $\Gamma_T$ (since $\rho \notin \Gamma_T$), while every interior
+coface $\tau \notin \partial K$ has $\trt\lambda_\tau = 0$ on $|\Gamma_N|$ by
+\Cref{cor:tr_whitney_subcomplex}. Pulling the sum inside the inner product and
+applying \Cref{lem:d_whitney}
+($d\lambda_\rho = \sum_{\tau \ge \rho} [\tau : \rho]\,\lambda_\tau$) then yields
 \begin{equation}
     \begin{aligned}
-        -[d_{k-2}^T \ell_{k-1}]_\rho & = -\langle \trt(d\lambda_\rho), \gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)} = -\langle d_{\Gamma_N}(\trt\lambda_\rho), \gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)} \\
+        -[d_{k-2}^T \ell_{k-1}]_\rho & = -\sum_{\tau \ge \rho} [\tau : \rho]\,\langle \trt\lambda_\tau, \gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)} = -\Bigl\langle \trt\left( \sum_{\tau \ge \rho} [\tau : \rho]\,\lambda_\tau \right),\, \gamma_N^{k-1} \Bigr\rangle_{L^2(|\Gamma_N|)} \\
+                                     & = -\langle \trt(d\lambda_\rho), \gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)} = -\langle d_{\Gamma_N}(\trt\lambda_\rho), \gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)}                                                                                   \\
                                      & = -\langle \trt\lambda_\rho, \delta_{\Gamma_N}\gamma_N^{k-1} \rangle_{L^2(|\Gamma_N|)}
     \end{aligned}
 \end{equation}
 (where integration by parts on $|\Gamma_N|$ produces no boundary terms on
-$\partial|\Gamma_N| \subseteq |\Gamma_T|$ because $\trt\lambda_\rho = 0$ on
-$|\Gamma_T|$). Thus \eqref{eq:discrete_induced_abs_trace} enforces
+$\partial|\Gamma_N| \subseteq |\Gamma_T \cap \Gamma_N|$ by
+\Cref{cor:tr_whitney_subcomplex}, since
+$\rho \in \partial K \setminus \Gamma_T$). Thus
+\eqref{eq:discrete_induced_abs_trace} enforces
 $\trn(\delta u) = -\delta_{\Gamma_N}(\trn u)$ weakly on $|\Gamma_N|$,
 generalizing the homogeneous verification in \Cref{sec:bc_dec,sec:bc_feec}.
 
@@ -4188,30 +4247,58 @@ simultaneously, leaving a pure identity among the prescribed data alone:
     \langle h, \omega \rangle_{L^2(|K|)} + \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)} - \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)} = 0. \label{eq:cont_inhom_compat}
 \end{equation}
 Equation \eqref{eq:inhom_compatibility_boundary} reproduces
-\eqref{eq:cont_inhom_compat} term for term in FEEC. Let
-$h = \sum_\sigma \widehat{h}_\sigma \lambda_\sigma$ be a discrete relative
-harmonic basis form (with $\widehat{h} = R_k h_\Gamma$, so
-$\widehat{h}_\sigma = 0$ on $\Gamma_T$ and
-$R_{k-1}^T d_{k-1}^T M_k \widehat{h} = 0$). By linearity of the $L^2$ inner
-product, the first two terms of \eqref{eq:inhom_compatibility_boundary} expand
-as
+\eqref{eq:cont_inhom_compat} term for term in FEEC. Let $h \in \Omega^k(|K|)$ be
+a smooth relative harmonic $k$-form ($dh = 0$, $\delta h = 0$, $\trt h = 0$ on
+$|\Gamma_T|$, and $\trn h = 0$ on $|\Gamma_N|$), approximated in the Whitney
+basis by $h \approx \sum_{\sigma'} \widehat{h}_{\sigma'} \lambda_{\sigma'}$ with
+cochain vector $\widehat{h} = R_k h_\Gamma$ (a column of $\widehat{H}_\Gamma$,
+so $\widehat{h}_\sigma = 0$ on $\Gamma_T$ and
+$R_{k-1}^T d_{k-1}^T M_k \widehat{h} = 0$). Using
+$f_\sigma = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$,
+\eqref{eq:feec_inhom_loads}, and linearity of the $L^2$ inner product, the first
+two terms of \eqref{eq:inhom_compatibility_boundary} expand as
 \begin{align}
-    \widehat{h}^T f      & = \Bigl\langle \sum_\sigma \widehat{h}_\sigma \lambda_\sigma,\, \omega \Bigr\rangle_{L^2(|K|)} = \langle h, \omega \rangle_{L^2(|K|)},                                                  \\
-    \widehat{h}^T \ell_k & = \Bigl\langle \sum_{\sigma \notin \Gamma_T} \widehat{h}_\sigma \trt\lambda_\sigma,\, \gamma_N^k \Bigr\rangle_{L^2(|\Gamma_N|)} = \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)}.
+    \widehat{h}^T f      & = \sum_\sigma \widehat{h}_\sigma \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)} = \Bigl\langle \sum_\sigma \widehat{h}_\sigma \lambda_\sigma,\, \omega \Bigr\rangle_{L^2(|K|)} \approx \langle h, \omega \rangle_{L^2(|K|)},                                                                                                     \\
+    \widehat{h}^T \ell_k & = \sum_{\sigma \in \partial K \setminus \Gamma_T} \widehat{h}_\sigma \langle \trt\lambda_\sigma, \gamma_N^k \rangle_{L^2(|\Gamma_N|)} = \Bigl\langle \sum_{\sigma \notin \Gamma_T} \widehat{h}_\sigma \trt\lambda_\sigma,\, \gamma_N^k \Bigr\rangle_{L^2(|\Gamma_N|)} \approx \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)},
 \end{align}
-For the third term, applying the FEEC identity \eqref{eq:feec_row1_weak} (with
-$\delta h = 0$) on each constrained simplex $\tau \in \Sigma_{k-1}(\Gamma_T)$
-identifies
-$[Q_{k-1}^T d_{k-1}^T M_k \widehat{h}]_\tau = \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}$
-as the discrete normal trace of $h$ tested against $\trt\lambda_\tau$ on
-$|\Gamma_T|$. Pairing this vector with $\psi_\con$ simply pulls the sum into the
-first slot of the $L^2(|\Gamma_T|)$ inner product, reconstructing the Whitney
+where the second equality in $\widehat{h}^T \ell_k$ holds by
+\Cref{cor:tr_whitney_subcomplex} (since $\trt\lambda_\sigma = 0$ on $|\Gamma_N|$
+for strictly interior $\sigma \notin \partial K$, while $\widehat{h}_\sigma = 0$
+on $\Gamma_T$).
+
+For the third term, take any constrained simplex
+$\tau \in \Sigma_{k-1}(\Gamma_T)$. The gather matrix $Q_{k-1}^T$ simply extracts
+the $\tau$-entry, and the FEEC expansion \eqref{eq:feec_row1_alg} (using
+\eqref{eq:whitney_gram_mass} and \Cref{lem:d_whitney}) gives
+\begin{equation}
+    \begin{aligned}
+        \bigl[ Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \bigr]_\tau = \bigl[ d_{k-1}^T M_k \widehat{h} \bigr]_\tau & = \sum_{\sigma'}\sum_{\sigma'' \ge \tau} [d_{k-1}^T]_{\tau\sigma''} [M_k]_{\sigma''\sigma'} \widehat{h}_{\sigma'}                                                   \\
+                                                                                                              & = \Bigl\langle d\lambda_\tau,\, \sum_{\sigma'} \widehat{h}_{\sigma'} \lambda_{\sigma'} \Bigr\rangle_{L^2(|K|)} \approx \langle d\lambda_\tau, h \rangle_{L^2(|K|)}.
+    \end{aligned}
+\end{equation}
+Applying the FEEC weak identity \eqref{eq:feec_row1_weak} to the smooth harmonic
+form $h$ (setting $u = h$ and $v = \delta h = 0$, with
+$\tau \in \Gamma_T \subseteq \partial K$) then gives
+\begin{equation}
+    \langle d\lambda_\tau, h \rangle_{L^2(|K|)}
+    = \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\partial K|)}
+    = \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)},
+\end{equation}
+where the integral over $|\Gamma_N|$ vanishes because $\trn h = 0$ on
+$|\Gamma_N|$ (which is needed whenever $\tau$ lies on the interface
+$\Gamma_T \cap \Gamma_N$, since $\trt\lambda_\tau \neq 0$ on both $|\Gamma_T|$
+and $|\Gamma_N|$ by \Cref{cor:tr_whitney_subcomplex}). Combining the two
+displays shows that
+$[Q_{k-1}^T d_{k-1}^T M_k \widehat{h}]_\tau \approx \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}$
+represents the discrete normal trace of $h$ tested against $\trt\lambda_\tau$ on
+$|\Gamma_T|$. Pairing this vector with $\psi_\con$ pulls the sum into the first
+slot of the $L^2(|\Gamma_T|)$ inner product, reconstructing the Whitney
 interpolant
 $\sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\trt\lambda_\tau \approx \gamma_T^{k-1}$
 of the prescribed boundary data \eqref{eq:de_rham_rel_data} on $|\Gamma_T|$:
 \begin{equation}
     \begin{aligned}
-        \bigl( Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \bigr)^T \psi_\con & = \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}                                                                               \\
+        \bigl( Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \bigr)^T \psi_\con & = \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} \bigl[ d_{k-1}^T M_k \widehat{h} \bigr]_\tau\, [\psi_\con]_\tau \approx \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)} \\
                                                                       & = \Bigl\langle \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\trt\lambda_\tau,\, \trn h \Bigr\rangle_{L^2(|\Gamma_T|)} \approx \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)}.
     \end{aligned}
 \end{equation}
