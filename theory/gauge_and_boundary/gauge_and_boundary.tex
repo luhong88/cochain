@@ -722,8 +722,9 @@ $\chi(K) = |V| - |E| + |F| - |T| = b_0 - b_1 + b_2 - b_3$.
 
 In this section, we focus on the problem of solving linear systems governed by
 the weak Hodge Laplacians, and consider how such linear systems can be
-represented, the existence and uniqueness of their solutions, and how to handle
-the gauge freedom of the Hodge operators.
+represented, the existence and uniqueness of their solutions, how to handle the
+gauge freedom of the Hodge operators, and how to differentiate through
+gauge-fixed linear solves in reverse mode.
 
 \subsection{Linear systems, solvability, and the AFW mixed formulation}
 \label{sec:systems}
@@ -1460,6 +1461,331 @@ $S_k^\up\phi = f$ is consistent, since $d_{k-1}^T M_k \phi = 0$ by
 %               Hodge Laplacian).
 %     \end{itemize}
 % \end{remark}
+
+\subsection{Reverse-mode differentiation of gauge-fixed linear solves}
+\label{sec:gauge_ad}
+
+Suppose now that a scalar objective $\mathcal{J}(\phi)$ depends on the solution
+$\phi$ of a compatible, harmonic-gauge-fixed linear solve
+\begin{equation}
+    \underbrace{
+    \begin{bmatrix}
+        A & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    }_{=:\,\mathcal{B}}
+    \begin{bmatrix}
+        \phi    \\
+        \lambda
+    \end{bmatrix}
+    = \begin{bmatrix}
+          f \\
+          0
+      \end{bmatrix},
+    \qquad A H = 0, \qquad H^T M_k H = I_{b_k}, \label{eq:ad_forward_kkt}
+\end{equation}
+where $A$ denotes $S_k$, $A_{k,\tau}^\up$, or $A_{k,\tau}^\down$ (assumed to
+maintain constant rank locally, i.e., its $b_k$-dimensional kernel
+$\mathcal{H}^k$ remains separated from its positive spectrum), and $f$ is
+compatible ($H^T f = 0$, so $\lambda = 0$ at the forward evaluation point).
+Following standard reverse-mode conventions \cite{Giles2008}, we write an
+overbar for sensitivities of $\mathcal{J}$:
+\begin{equation}
+    \overline{\phi}
+    := \frac{\partial\mathcal{J}}{\partial\phi}, \qquad \overline{f}
+    := \frac{\partial\mathcal{J}}{\partial f}, \qquad \overline{A}_{ij}
+    := \frac{\partial\mathcal{J}}{\partial A_{ij}}, \qquad [\overline{M}_q]_{ij}
+    := \frac{\partial\mathcal{J}}{\partial [M_q]_{ij}}, \label{eq:ad_overbar_notation}
+\end{equation}
+and let $E_{ij}$ denote the elementary matrix (of conforming size) whose $(i,j)$
+entry is $1$ and all other entries are $0$, so that $x^T E_{ij} y = x_i y_j$.
+Because $A$ and each mass matrix $M_q$ are symmetric, any raw componentwise
+derivative matrix $G_{ij}$ is symmetrized via $\frac{1}{2}(G + G^T)$ so the
+returned sensitivity lies in the symmetric subspace. Given the upstream gradient
+$\overline{\phi} \in \mathbb{R}^{N_k}$, how do we compute $\overline{f}$,
+$\overline{A}$, and the mass sensitivities
+$\overline{M}_{k-1}, \overline{M}_k, \overline{M}_{k+1}$?
+
+One should \emph{not} backpropagate through the eigensolver that produced $H$:
+whenever $b_k \ge 2$, the zero eigenspace $\mathcal{H}^k$ is degenerate (so
+individual columns of $H$ are determined only up to arbitrary orthogonal
+rotations $H \mapsto H Q$ with $Q \in O(b_k)$ and have no well-defined
+columnwise derivatives), and even when $b_k = 1$, differentiating an individual
+eigenvector directly requires resolving the entire nonzero spectrum of $A$.
+Because $\phi$ in \eqref{eq:ad_forward_kkt} is the basis-invariant
+minimum-$M_k$-norm representative
+(\Cref{cor:kkt_consistency_gauge,rem:kkt_basis_invariance}), it depends only on
+the \emph{subspace} $\ker(A) = \img(H)$, whose first-order motion is completely
+captured by differentiating the linear nullspace identity $A H = 0$.
+
+\paragraph{Step 1: The adjoint KKT solve.}
+
+Define the adjoint vector $p \in \mathbb{R}^{N_k}$ and adjoint multiplier
+$\eta \in \mathbb{R}^{b_k}$ by solving one linear system with the \emph{same}
+matrix $\mathcal{B}$:
+\begin{equation}
+    \begin{bmatrix}
+        A       & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        p    \\
+        \eta
+    \end{bmatrix}
+    = \begin{bmatrix}
+          \overline{\phi} \\
+          0
+      \end{bmatrix}.
+    \label{eq:ad_adjoint_kkt}
+\end{equation}
+By \eqref{eq:kkt_multiplier_formula}, $\eta = H^T \overline{\phi}$; denote the
+resulting harmonic vector by
+\begin{equation}
+    h_\eta :=  H \eta
+           =   H H^T \overline{\phi}
+           \in \mathcal{H}^k. \label{eq:ad_h_eta_def}
+\end{equation}
+For any scalar input entry $\theta$ (whether $f_i$, $[M_k]_{ij}$, or $A_{ij}$),
+suppose differentiating \eqref{eq:ad_forward_kkt} with respect to $\theta$ puts
+the forward tangent into the block form
+\begin{equation}
+    \mathcal{B} \begin{bmatrix}
+                    \partial\phi/\partial\theta    \\
+                    \partial\lambda/\partial\theta
+                \end{bmatrix}
+    = \begin{bmatrix}
+          r_1(\theta) \\
+          r_2(\theta)
+      \end{bmatrix}.
+    \label{eq:ad_generic_tangent}
+\end{equation}
+Then, because $\mathcal{B}^T = \mathcal{B}$, the chain rule immediately
+contracts \eqref{eq:ad_generic_tangent} against $(p, \eta)$ without ever
+computing $\partial\phi/\partial\theta$:
+\begin{equation}
+    \frac{\partial\mathcal{J}}{\partial\theta} = \overline{\phi}^T \frac{\partial\phi}{\partial\theta}
+                                               = \begin{bmatrix}
+                                                     \overline{\phi}^T & 0
+                                                 \end{bmatrix}
+    \begin{bmatrix}
+        \partial\phi/\partial\theta    \\
+        \partial\lambda/\partial\theta
+    \end{bmatrix}
+    = \begin{bmatrix}
+          p^T & \eta^T
+      \end{bmatrix}
+    \mathcal{B}
+    \begin{bmatrix}
+        \partial\phi/\partial\theta    \\
+        \partial\lambda/\partial\theta
+    \end{bmatrix}
+    = p^T r_1(\theta) + \eta^T r_2(\theta). \label{eq:ad_contraction_rule}
+\end{equation}
+All that remains is to read off $r_1(\theta)$ and $r_2(\theta)$ for each input.
+
+\paragraph{Step 2: Gradient with respect to $f$.}
+
+Holding $A$ and $M_k$ fixed (so $H$ is also constant) and differentiating
+$A\phi + M_k H\lambda = f$ and $H^T M_k \phi = 0$ with respect to $f_i$ gives
+$r_1(f_i) = e_i$ and $r_2(f_i) = 0$. Equation \eqref{eq:ad_contraction_rule}
+gives $\overline{f}_i = p^T e_i = p_i$, i.e., $\overline{f} = p$.
+
+\paragraph{Step 3: Explicit gauge-metric path with respect to $M_k$ (holding $A$
+    fixed).}
+
+Notice that $M_k$ enters \eqref{eq:ad_forward_kkt} in two ways: implicitly
+inside the operator $A = S_k$, and explicitly as the gauge metric in $M_k H$ and
+$H^T M_k \phi = 0$. Hold $A$ fixed and differentiate \eqref{eq:ad_forward_kkt}
+with respect to $[M_k]_{ij}$, using $\lambda = 0$:
+\begin{align}
+    A \frac{\partial\phi}{\partial [M_k]_{ij}} + M_k H \frac{\partial\lambda}{\partial [M_k]_{ij}}                                        & = 0  &  & \Longrightarrow \quad r_1([M_k]_{ij}) = 0, \\
+    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi + H^T E_{ij} \phi + H^T M_k \frac{\partial\phi}{\partial [M_k]_{ij}} & = 0.
+\end{align}
+Observe what happens to the first term in the second line: because $A$ is held
+fixed, differentiating $A H = 0$ gives $A(\partial H/\partial [M_k]_{ij}) = 0$,
+meaning every column of $\partial H/\partial [M_k]_{ij}$ still lies
+\emph{inside} $\ker(A) = \img(H)$, i.e., $\partial H/\partial [M_k]_{ij} = H C$
+for some $C \in \mathbb{R}^{b_k \times b_k}$. Since $H^T M_k \phi = 0$, we have
+\begin{equation}
+    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi = C^T (H^T M_k \phi)
+                                                                     = 0.
+\end{equation}
+Hence $r_2([M_k]_{ij}) = -H^T E_{ij} \phi$. Plugging $r_1 = 0$ and
+$r_2 = -H^T E_{ij}\phi$ into \eqref{eq:ad_contraction_rule} gives
+$-\eta^T H^T E_{ij}\phi = -h_{\eta,i}\phi_j$, and symmetrizing over $(i,j)$
+yields the explicit gauge-metric contribution
+\begin{equation}
+    \overline{M}_{k,\mathrm{gauge}} = -\frac{1}{2}\left( h_\eta \phi^T + \phi h_\eta^T \right). \label{eq:ad_M_gauge_term}
+\end{equation}
+
+\paragraph{Step 4: Operator path with respect to $A$ (moving nullspace).}
+
+Now hold $M_k$ and $f$ fixed and differentiate \eqref{eq:ad_forward_kkt} with
+respect to $A_{ij}$ (again using $\lambda = 0$):
+\begin{align}
+    E_{ij}\phi + A\frac{\partial\phi}{\partial A_{ij}} + M_k H \frac{\partial\lambda}{\partial A_{ij}}          & = 0 &  & \Longrightarrow \quad r_1(A_{ij}) = -E_{ij}\phi,                                                                        \\
+    \left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi + H^T M_k \frac{\partial\phi}{\partial A_{ij}} & = 0 &  & \Longrightarrow \quad r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi. \label{eq:ad_r2_raw}
+\end{align}
+Here $A$ varies, so $\ker(A)$ tilts and $r_2(A_{ij})$ does \emph{not} vanish. To
+eliminate $\partial H/\partial A_{ij}$ without differentiating an eigensolver,
+introduce one auxiliary vector $w \in \mathbb{R}^{N_k}$ via the gauge-fixed
+solve
+\begin{equation}
+    \begin{bmatrix}
+        A       & M_k H \\
+        H^T M_k & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        w \\
+        0
+    \end{bmatrix}
+    = \begin{bmatrix}
+          M_k \phi \\
+          0
+      \end{bmatrix},
+    \label{eq:ad_auxiliary_w}
+\end{equation}
+which is guaranteed compatible (zero multiplier, so $A w = M_k\phi$) because
+$H^T(M_k\phi) = 0$ from \eqref{eq:ad_forward_kkt}. Differentiating $A H = 0$
+with respect to $A_{ij}$ gives $E_{ij} H + A(\partial H/\partial A_{ij}) = 0$.
+Substituting $M_k\phi = A w$ into \eqref{eq:ad_r2_raw} and using $A^T = A$ and
+$E_{ij}^T = E_{ji}$ gives
+\begin{equation}
+    r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T A w
+                = -\left( A \frac{\partial H}{\partial A_{ij}} \right)^T w
+                = (E_{ij} H)^T w
+                = H^T E_{ji} w.
+\end{equation}
+Substituting $r_1(A_{ij}) = -E_{ij}\phi$ and $r_2(A_{ij}) = H^T E_{ji} w$ into
+\eqref{eq:ad_contraction_rule} yields the unsymmetrized sensitivity
+$-p^T E_{ij}\phi + \eta^T H^T E_{ji} w = -p_i\phi_j + w_i h_{\eta,j}$, and
+symmetrizing $\frac{1}{2}(\overline{A}_{ij} + \overline{A}_{ji})$ gives the
+complete closed-form result.
+
+\begin{theorem}[Reverse-mode gradients of a compatible gauge-fixed solve]
+    \label{thm:gauge_solve_reverse_ad}
+    Let $(\phi, \lambda)$ solve \eqref{eq:ad_forward_kkt} for a compatible load
+    $f$ ($\lambda = 0$), let $(p, \eta)$ solve the adjoint KKT system
+    \eqref{eq:ad_adjoint_kkt} for upstream gradient
+    $\overline{\phi} = \partial\mathcal{J}/\partial\phi$, set
+    $h_\eta = H\eta = H H^T \overline{\phi}$, and (whenever $h_\eta \neq 0$) let
+    $w$ solve the auxiliary KKT system \eqref{eq:ad_auxiliary_w}. Then the exact
+    reverse-mode gradients with respect to $f$, $A$, and the explicit gauge
+    metric $M_k$ are
+    \begin{equation}
+        \boxed{
+    \begin{aligned}
+        \overline{f} &= p, \\
+        \overline{A} &= -\frac{1}{2}\left(p\phi^T + \phi p^T\right)
+                        + \frac{1}{2}\left(h_\eta w^T + w h_\eta^T\right), \\
+        \overline{M}_{k,\mathrm{gauge}} &= -\frac{1}{2}\left(h_\eta \phi^T + \phi h_\eta^T\right).
+    \end{aligned}
+    } \label{eq:ad_boxed_generic}
+    \end{equation}
+\end{theorem}
+
+\begin{corollary}[Simplification for gauge-invariant objectives]
+    \label{cor:gauge_invariant_ad}
+    If the objective is invariant along the harmonic space,
+    $\mathcal{J}(\phi + H z) = \mathcal{J}(\phi)$ for all
+    $z \in \mathbb{R}^{b_k}$ (for instance when $\mathcal{J}$ depends on $\phi$
+    only through $d_k\phi$ or $\delta_k\phi$), then $H^T \overline{\phi} = 0$,
+    so $\eta = 0$ and $h_\eta = 0$. In that case no auxiliary $w$-solve is
+    needed, $\overline{M}_{k,\mathrm{gauge}} = 0$, and
+    $\overline{A} = -\frac{1}{2}(p\phi^T + \phi p^T)$.
+\end{corollary}
+
+\paragraph{Step 5: Sparse mass-matrix sensitivities for AFW mixed Hodge solves.}
+
+Finally, when
+$A = S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k$ is solved
+via the sparse $3 \times 3$ AFW mixed system \eqref{eq:afw_harmonic_kkt}, we
+never form $S_k$ or the dense matrix $\overline{S}_k = \overline{A}$. Instead,
+the three $3 \times 3$ AFW solves for $\phi$, $p$, and $w$ automatically return
+their auxiliary codifferential vectors in the first block slot:
+\begin{equation}
+    \psi
+    = \delta_k \phi, \qquad \psi_p
+    = \delta_k p, \qquad \psi_w
+    = \delta_k w \qquad\text{(note: $w$ has RHS $(0, M_k\phi, 0)$ in \eqref{eq:afw_harmonic_kkt})}. \label{eq:ad_afw_auxiliaries}
+\end{equation}
+To push the symmetric sensitivity $\overline{S}_k = \overline{A}$ through the
+definition of $S_k$ with respect to the three mass matrices
+$M_{k+1}, M_{k-1}, M_k$ (holding the constant topological coboundaries
+$d_{k-1}, d_k$ fixed), differentiate $S_k$ entrywise using
+$\partial(M_{k-1}^{-1})/\partial[M_{k-1}]_{ij} = -M_{k-1}^{-1} E_{ij} M_{k-1}^{-1}$:
+\begin{align}
+    \frac{\partial [S_k]_{ab}}{\partial [M_{k+1}]_{ij}} & = [d_k^T E_{ij} d_k]_{ab} = [d_k]_{ia} [d_k]_{jb},                                                                                            \\
+    \frac{\partial [S_k]_{ab}}{\partial [M_{k-1}]_{ij}} & = -[M_k d_{k-1} M_{k-1}^{-1} E_{ij} M_{k-1}^{-1} d_{k-1}^T M_k]_{ab} = -[\delta_k^T E_{ij} \delta_k]_{ab} = -[\delta_k]_{ia} [\delta_k]_{jb}, \\
+    \frac{\partial [S_k]_{ab}}{\partial [M_k]_{ij}}     & = [E_{ij} d_{k-1}\delta_k + \delta_k^T d_{k-1}^T E_{ij}]_{ab} = \delta_{ia} [d_{k-1}\delta_k]_{jb} + [d_{k-1}\delta_k]_{ia} \delta_{jb}.
+\end{align}
+Contracting each expression with $[\overline{S}_k]_{ab}$ by the chain rule
+($\sum_{a,b}[\overline{S}_k]_{ab}\,\partial[S_k]_{ab}/\partial[M_q]_{ij}$) gives
+the three operator-path mass sensitivities
+\begin{equation}
+    \overline{M}_{k+1}
+    = d_k \overline{S}_k d_k^T, \qquad \overline{M}_{k-1}
+    = -\delta_k \overline{S}_k \delta_k^T, \qquad \overline{M}_{k,\mathrm{lhs}}
+    = \overline{S}_k(d_{k-1}\delta_k)^T
+      + (d_{k-1}\delta_k)\overline{S}_k, \label{eq:ad_S_to_M_chain}
+\end{equation}
+all three of which are automatically symmetric whenever $\overline{S}_k$ is
+symmetric. Substituting $\overline{S}_k = \overline{A}$ from
+\eqref{eq:ad_boxed_generic} into \eqref{eq:ad_S_to_M_chain}---and using
+$d_k h_\eta = 0$ and $\delta_k h_\eta = 0$ since
+$h_\eta \in \mathcal{H}^k$---cancels the moving-nullspace term completely from
+both $\overline{M}_{k+1}$ and $\overline{M}_{k-1}$, and combining
+$\overline{M}_{k,\mathrm{lhs}}$ with $\overline{M}_{k,\mathrm{gauge}}$ from
+\eqref{eq:ad_M_gauge_term} produces the following sparse formulas.
+
+\begin{corollary}[Sparse mass-matrix gradients for gauge-fixed Hodge solves]
+    \label{cor:afw_mass_sensitivities}
+    For $A = S_k$ with compatible load $f$, the total reverse-mode gradients
+    with respect to $M_{k+1}$, $M_{k-1}$, and $M_k$
+    ($\overline{M}_k = \overline{M}_{k,\mathrm{lhs}} + \overline{M}_{k,\mathrm{gauge}}$)
+    are given in terms of $\phi, p, h_\eta$ and the AFW auxiliary vectors
+    \eqref{eq:ad_afw_auxiliaries} by
+    \begin{equation}
+        \boxed{
+    \begin{aligned}
+        \overline{M}_{k+1}
+        &= -\frac{1}{2}\Bigl((d_k p)(d_k \phi)^T + (d_k \phi)(d_k p)^T\Bigr),
+        \\
+        \overline{M}_{k-1}
+        &= +\frac{1}{2}\Bigl(\psi_p \psi^T + \psi \psi_p^T\Bigr),
+        \\
+        \overline{M}_k
+        &= -\frac{1}{2}\Bigl(
+               p(d_{k-1}\psi)^T + (d_{k-1}\psi)p^T
+               + \phi(d_{k-1}\psi_p)^T + (d_{k-1}\psi_p)\phi^T
+           \Bigr)
+        \\
+        &\quad + \frac{1}{2}\Bigl(
+               h_\eta (d_{k-1}\psi_w - \phi)^T + (d_{k-1}\psi_w - \phi) h_\eta^T
+           \Bigr).
+    \end{aligned}
+    } \label{eq:ad_boxed_mass_grads}
+    \end{equation}
+    For $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$ (with unscaled
+    $\psi = \delta_k\phi$, $\psi_p = \delta_k p$, $\psi_w = \delta_k w$),
+    multiply $\overline{M}_{k-1}$ and every $d_{k-1}\psi_{( \cdot )}$ term in
+    $\overline{M}_k$ by $\tau$; for
+    $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply $\overline{M}_{k+1}$
+    by $\tau$.
+\end{corollary}
+
+In sparse implementations where $M_q = M_q(\theta)$ is assembled from mesh
+vertex coordinates or element material parameters $\theta$, one never
+materializes the outer products $u v^T$ in \eqref{eq:ad_boxed_mass_grads} as
+dense matrices: one evaluates $\frac{1}{2}(u_i v_j + v_i u_j)$ only on the
+sparse nonzero pattern $(i,j)$ of $M_q$ (or accumulates elementwise quadratic
+forms directly during element assembly). Note finally that
+\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities} assume a compatible
+forward problem ($\lambda = 0$) and locally constant nullity $b_k$; if
+$\lambda \neq 0$, additional derivatives of the moving oblique load projector
+\eqref{eq:kkt_projected_rhs} appear, and if a parameter-independent gauge (such
+as fixed DOF constraints) is used in place of $H^T M_k \phi = 0$, the $h_\eta$
+moving-gauge corrections vanish identically.
 
 % ==============================================================================
 \section{Discretization of continuum boundary conditions}
@@ -4662,584 +4988,1179 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
 \end{remark}
 
 % ==============================================================================
-\section{Spectral problems and reverse-mode differentiation}
+\section{Spectral theory of discrete Hodge Laplacians}
 \label{sec:spectrum}
 % ==============================================================================
 
-Harmonic bases $H$ (or $H_\Gamma$) are commonly computed as the zero eigenspace
-of the weak Hodge Laplacian, and higher Hodge eigenpairs arise across vibration,
-electromagnetics, diffusion, and geometry processing. As in \Cref{sec:gauge}, we
-drop $\Gamma$ superscripts throughout this section: every statement holds
-verbatim on any finite cochain complex $(C^\bullet, d, M)$ with SPD mass
-matrices. To avoid symbol collision with the KKT Lagrange multiplier $\lambda$,
-we write $\mu_i$ for individual eigenvalues and
-$\Lambda := \operatorname{diag}(\mu_1, \dots, \mu_r)$ for the diagonal
-eigenvalue matrix.
+The preceding sections focused on solving linear systems governed by the Hodge
+Laplacians and their sub-Laplacians. We now turn to the corresponding spectral
+problems, which arise both directly---for example, in extracting an
+$M_k$-orthonormal basis $H$ (or $H_\Gamma$) of the discrete harmonic space as
+the zero eigenspace of the weak Hodge Laplacian, and in spectral geometry,
+vibration, diffusion, and electromagnetic cavity analysis---and indirectly as
+the natural organizing framework for understanding how $S_k$, $S_k^\up$, and
+$S_k^\down$ act across degrees and under boundary restrictions.
 
-\subsection{Primal generalized eigenproblem and sparse mixed actions}
-\label{sec:spectrum_primal}
+Our focus throughout this section is strictly on the algebraic and structural
+properties of discrete Hodge eigenproblems on a fixed simplicial complex, rather
+than on numerical algorithms for computing eigenvalues and eigenvectors. As in
+\Cref{sec:gauge},
+\Cref{sec:spectrum_gep,sec:spectrum_hodge_iso,sec:spectrum_sublaplacian} drop
+$\Gamma$ superscripts and work on an arbitrary finite cochain complex
+$(C^\bullet, d, M)$ with SPD mass matrices; \Cref{sec:spectrum_bc} then
+specializes to boundary-restricted complexes
+$(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ and examines how boundary
+conditions---homogeneous, mixed, and inhomogeneous---enter the spectral theory.
+Because neither KKT Lagrange multipliers nor Whitney basis functions appear in
+this section, we adopt the standard spectral notation (for this section only) of
+writing $\lambda$ and $\lambda_i$ for individual eigenvalues and
+$\Lambda := \operatorname{diag}(\lambda_1, \dots, \lambda_{N_k})$ for the
+diagonal eigenvalue matrix. Given a symmetric operator $A$ and an SPD metric
+$M$, we denote by $\sigma(A, M)$ the multiset of all eigenvalues of
+$A v = \lambda M v$ counted with multiplicity, by $\sigma_+(A, M)$ the
+sub-multiset of strictly positive eigenvalues ($\lambda > 0$), and by $\sqcup$
+the multiset union (adding multiplicities). For the Hodge operators
+$L_k = M_k^{-1} S_k$, $L_k^\up$, and $L_k^\down$, we write
+$\sigma(L_k) := \sigma(S_k, M_k)$ and $\sigma_+(L_k) := \sigma_+(S_k, M_k)$
+interchangeably, and analogously for $L_k^\up$ and $L_k^\down$.
 
-The natural symmetric generalized eigenvalue problem (GEP) for the Hodge
-$k$-Laplacian is
+\subsection{Generalized eigenproblem formulation and the AFW pencil obstruction}
+\label{sec:spectrum_gep}
+
+\paragraph{Strong and weak generalized eigenproblems.}
+
+In strong form, an eigenpair $(v, \lambda)$ of the Hodge $k$-Laplacian satisfies
+the endomorphism equation $L_k v = \lambda v$ with
+$v \in C^k(K) \setminus \{0\}$. Left-multiplying by the SPD mass matrix $M_k$
+yields the equivalent symmetric generalized eigenvalue problem (GEP) for the
+weak Hodge $k$-Laplacian:
 \begin{equation}
-    S_k V = M_k V \Lambda, \qquad V^T M_k V = I, \label{eq:primal_gep}
+    S_k v = \lambda M_k v, \label{eq:weak_gep_vec}
 \end{equation}
-which is equivalent to $L_k V = V\Lambda$ without forming the non-symmetric
-matrix $M_k^{-1} S_k$. Since $S_k$ is SPSD and $M_k$ is SPD, all eigenvalues are
-real and nonnegative,
+or, collecting $r$ $M_k$-orthonormal eigenvectors as the columns of
+$V \in \mathbb{R}^{N_k \times r}$ and their eigenvalues in
+$\Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_r)$,
 \begin{equation}
-    0 =   \mu_1
-      =   \cdots
-      =   \mu_{b_k}
-      <   \mu_{b_k+1}
-      \le \cdots
-      \le \mu_{N_k}, \label{eq:spectrum_ordering}
+    S_k V = M_k V \Lambda, \qquad V^T M_k V = I_r. \label{eq:weak_gep}
 \end{equation}
-with zero eigenspace equal to $\mathcal{H}^k$ and positive spectral gap
-$\mu_{b_k+1} > 0$. Replacing $S_k$ in \eqref{eq:primal_gep} by an augmented
-sub-Laplacian $A_{k,\tau}^\up$ or $A_{k,\tau}^\down$ ($\tau > 0$) preserves the
-exact same zero eigenspace $\mathcal{H}^k$ by
-\eqref{eq:tau_augmentation_kernel}, whereas an unaugmented sub-Laplacian has a
-mesh-sized zero eigenspace and is inefficient for extracting $\mathcal{H}^k$.
 
-\paragraph{Matrix-free forward action vs.\ shift-and-invert via the AFW matrix.}
+It is worth pausing to emphasize why the right-hand side of \eqref{eq:weak_gep}
+must carry the mass matrix $M_k$ rather than the identity matrix $I_{N_k}$. As
+noted in \Cref{rem:dual_space}, $S_k : C^k(K) \to C^k(K)^*$ maps $k$-cochains to
+linear functionals in the dual space $C^k(K)^*$, and $M_k : C^k(K) \to C^k(K)^*$
+is the metric isomorphism identifying cochains with dual functionals. Thus
+$S_k v = \lambda M_k v$ is the type-consistent equation in $C^k(K)^*$, whereas
+solving the naive standard eigenproblem $S_k v = \lambda v$ equates an element
+of $C^k(K)^*$ with an element of $C^k(K)$, mixes geometric length/area/volume
+units, and produces Euclidean-orthogonal eigenvectors that fail to be
+$M_k$-orthogonal and do not respect the Hodge decomposition
+\eqref{eq:discrete_hodge_decomposition}. Only in the metric-free combinatorial
+setting---where every mass matrix is set to the identity, $M_q = I_{N_q}$ for
+all $q$, giving the topological Laplacian
+$S_k = L_k = d_{k-1} d_{k-1}^T + d_k^T d_k$---does the generalized eigenproblem
+\eqref{eq:weak_gep} reduce to a standard symmetric eigenproblem.
 
-When $M_{k-1}$ is non-diagonal, one should \emph{not} feed the naive
-$2 \times 2$ mixed pencil
+\begin{proposition}[Basic spectral structure and variational characterization]
+    \label{prop:basic_hodge_spectrum}
+    Let $(C^\bullet, d, M)$ be a finite cochain complex with SPD mass matrices
+    $M_q$. For every degree $k$:
+    \begin{enumerate}
+        \item The generalized eigenproblem \eqref{eq:weak_gep} admits a full
+              basis of $N_k$ $M_k$-orthonormal eigenvectors
+              $V \in \mathbb{R}^{N_k \times N_k}$ ($V^T M_k V = I_{N_k}$) with
+              real, nonnegative eigenvalues ordered as
+              \begin{equation}
+                  0 =   \lambda_1
+                    =   \cdots
+                    =   \lambda_{b_k}
+                    <   \lambda_{b_k+1}
+                    \le \cdots
+                    \le \lambda_{N_k}. \label{eq:spectrum_ordering}
+              \end{equation}
+        \item The zero eigenspace coincides with the discrete harmonic space
+              $\ker(S_k) = \mathcal{H}^k$ of topological dimension $b_k$, and
+              whenever $b_k < N_k$ there is a strictly positive spectral gap
+              $\lambda_{b_k+1} > 0$. Any $M_k$-orthonormal basis
+              $H \in \mathbb{R}^{N_k \times b_k}$ of $\mathcal{H}^k$ is
+              determined only up to orthogonal basis rotations $H \mapsto H Q$
+              with
+              $Q \in O(b_k) := \{ Q \in \mathbb{R}^{b_k \times b_k} : Q^T Q = I_{b_k} \}$,
+              the group of $b_k \times b_k$ orthogonal matrices.
+        \item Define the Hodge Rayleigh quotient
+              \begin{equation}
+                  \mathcal{R}_k(v)
+                  := \frac{v^T S_k v}{v^T M_k v}
+                  =  \frac{\|d_k v\|_{M_{k+1}}^2 + \|\delta_k v\|_{M_{k-1}}^2}{\|v\|_{M_k}^2} \qquad (v \in C^k \setminus \{0\}). \label{eq:hodge_rayleigh}
+              \end{equation}
+              Then the ordered eigenvalues \eqref{eq:spectrum_ordering} satisfy
+              the Courant--Fischer min--max characterization
+              \begin{equation}
+                  \lambda_i
+                  = \min_{\substack{U \subseteq C^k \\ \dim U = i}} \; \max_{v \in U \setminus \{0\}} \mathcal{R}_k(v)
+                  = \max_{\substack{W \subseteq C^k \\ \dim W = N_k - i + 1}} \; \min_{v \in W \setminus \{0\}} \mathcal{R}_k(v) \qquad (i = 1, \dots, N_k). \label{eq:courant_fischer}
+              \end{equation}
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    Because $M_k$ is SPD, it admits a unique SPD square root $M_k^{1/2}$ with
+    inverse $M_k^{-1/2}$. Substituting $\widetilde{v} := M_k^{1/2} v$ transforms
+    \eqref{eq:weak_gep_vec} into the standard symmetric eigenproblem
+    $\widetilde{S}_k \widetilde{v} = \lambda \widetilde{v}$ for the symmetric
+    positive semidefinite matrix $\widetilde{S}_k := M_k^{-1/2} S_k M_k^{-1/2}$,
+    with $\widetilde{v}_i^T \widetilde{v}_j = v_i^T M_k v_j$. By the real
+    spectral theorem, $\widetilde{S}_k$ has $N_k$ real, nonnegative eigenvalues
+    and an orthonormal eigenbasis $\widetilde{V}$; setting
+    $V := M_k^{-1/2}\widetilde{V}$ yields an $M_k$-orthonormal eigenbasis of
+    $(S_k, M_k)$. By \Cref{thm:discrete_hodge}, $\ker(S_k) = \mathcal{H}^k$ has
+    dimension $b_k$, so exactly $b_k$ eigenvalues vanish and (when $b_k < N_k$)
+    $\lambda_{b_k+1} > 0$. If $H$ and $H'$ are two $M_k$-orthonormal bases of
+    $\mathcal{H}^k$, then $H' = H Q$ for an invertible
+    $Q \in \mathbb{R}^{b_k \times b_k}$, and
+    $I_{b_k} = H'^T M_k H' = Q^T (H^T M_k H) Q = Q^T Q$, so $Q \in O(b_k)$.
+    Finally, writing $v = M_k^{-1/2}\widetilde{v}$ turns
+    \eqref{eq:hodge_rayleigh} into the standard Rayleigh quotient
+    $(\widetilde{v}^T \widetilde{S}_k \widetilde{v})/(\widetilde{v}^T \widetilde{v})$
+    of $\widetilde{S}_k$ (with the numerator expansion coming from
+    \eqref{eq:up_down_quadratics}), so \eqref{eq:courant_fischer} follows
+    immediately from the standard Courant--Fischer min--max theorem for
+    symmetric matrices.
+\end{proof}
+
+\begin{remark}[Necessity of SPD mass matrices]
+    \label{rem:spectrum_spd_requirement}
+    Every conclusion of \Cref{prop:basic_hodge_spectrum} relies essentially on
+    $M_{k-1}$, $M_k$, and $M_{k+1}$ being symmetric positive definite. In FEEC,
+    consistent Whitney mass matrices are SPD on any nondegenerate simplicial
+    mesh; in DEC with barycentric duals, the diagonal Hodge stars $\star_q$
+    likewise have strictly positive diagonal entries on every nondegenerate
+    mesh. By contrast, circumcentric DEC Hodge stars can acquire negative
+    diagonal entries whenever simplices are not well-centered. If $M_{k-1}$ or
+    $M_{k+1}$ loses positive definiteness, $S_k$ ceases to be SPSD and can
+    acquire negative eigenvalues; if $M_k$ itself becomes indefinite, the
+    whitening transformation $\widetilde{S}_k = M_k^{-1/2} S_k M_k^{-1/2}$ no
+    longer exists and the pencil $(S_k, M_k)$ becomes an indefinite generalized
+    eigenproblem that can lose real eigenvalues, nonnegativity, or even
+    diagonalizability.
+\end{remark}
+
+\paragraph{Why the AFW mixed representation is not a valid symmetric-definite
+    GEP.}
+
+When $k \ge 1$ and $M_{k-1}$ is non-diagonal (as in FEEC), explicitly forming
+$S_k^\down = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k$ is prohibitive because
+$M_{k-1}^{-1}$ is dense. For linear systems, \Cref{sec:systems} avoided
+inverting $M_{k-1}$ by introducing the auxiliary $(k - 1)$-cochain
+$w := \delta_k v = M_{k-1}^{-1} d_{k-1}^T M_k v$ and passing to the sparse
+$2 \times 2$ AFW mixed system \eqref{eq:afw_mixed}. Carrying the same
+substitution directly into \eqref{eq:weak_gep_vec} produces the $2 \times 2$
+symmetric matrix pencil
 \begin{equation}
+    \underbrace{
     \begin{bmatrix}
         -M_{k-1}    & d_{k-1}^T M_k     \\
         M_k d_{k-1} & d_k^T M_{k+1} d_k
     \end{bmatrix}
+    }_{=:\,\mathcal{K}_k}
     \begin{bmatrix}
-        W \\
-        V
+        w \\
+        v
     \end{bmatrix}
-    = \begin{bmatrix}
-          0 & 0   \\
-          0 & M_k
-      \end{bmatrix}
+    = \lambda
+    \underbrace{
     \begin{bmatrix}
-        W \\
-        V
+        0 & 0   \\
+        0 & M_k
     \end{bmatrix}
-    \Lambda \label{eq:degenerate_mixed_pencil}
+    }_{=:\,\mathcal{M}_k}
+    \begin{bmatrix}
+        w \\
+        v
+    \end{bmatrix}.
+    \label{eq:degenerate_mixed_pencil}
 \end{equation}
-directly into a standard symmetric GEP solver: the right-hand metric matrix
-$\operatorname{diag}(0, M_k)$ is only positive semidefinite (creating an
-eigenvalue at $\infty$ of multiplicity $N_{k-1}$) and breaks Krylov/LOBPCG
-orthogonalization. Instead, keep the eigensolver entirely in the primal space
-$C^k$ with SPD metric $M_k$, and use one of two sparse strategies:
+
+Unlike the linear-system setting, however, \eqref{eq:degenerate_mixed_pencil}
+does \emph{not} constitute a standard symmetric-definite generalized
+eigenproblem. To understand the obstruction, recall how eigenvalues are defined
+for a general $m \times m$ matrix pencil $(A, B)$ representing
+$A x = \lambda B x$ (here $m = N_{k-1} + N_k$). Its finite eigenvalues are the
+roots of the characteristic polynomial $p(\lambda) := \det(A - \lambda B)$. When
+$B$ is nonsingular (for instance, SPD), the leading term of $p(\lambda)$ is
+$(-1)^m \det(B)\,\lambda^m \neq 0$, so $\deg p = m$ and the pencil has $m$
+finite eigenvalues counted with multiplicity. When $B$ is singular
+($\det(B) = 0$), however, the highest powers of $\lambda$ vanish and
+$\deg p < m$. To account for the remaining $m - \deg p$ eigenvalues, one writes
+the pencil in homogeneous form $\beta A x = \alpha B x$ with
+$(\alpha, \beta) \neq (0, 0)$: finite eigenvalues correspond to
+$\lambda = \alpha/\beta$ ($\beta \neq 0$), whereas any nonzero vector
+$x \in \ker(B)$ with $A x \neq 0$ solves $\beta A x = \alpha B x$ with
+$\beta = 0$ and $\alpha \neq 0$---representing an \emph{infinite eigenvalue}
+$\lambda = \alpha/0 = \infty$ (equivalently, $\lambda^{-1} = 0$ is a zero
+eigenvalue of the reversed pencil $B x = \lambda^{-1} A x$).
+
+Applying this perspective to $(\mathcal{K}_k, \mathcal{M}_k)$ in
+\eqref{eq:degenerate_mixed_pencil} reveals two related structural defects:
+\begin{itemize}
+    \item The right-hand matrix $\mathcal{M}_k = \operatorname{diag}(0, M_k)$ is
+          only positive \emph{semidefinite} and singular, with
+          $\ker(\mathcal{M}_k) = \{ (w, 0) : w \in C^{k-1} \}$ of dimension
+          $N_{k-1}$. In particular, $\mathcal{M}_k$ does not define an inner
+          product on $C^{k-1} \times C^k$ (so neither the whitening
+          transformation of \Cref{prop:basic_hodge_spectrum} nor a well-defined
+          Rayleigh quotient exists on $C^{k-1} \times C^k$), and the left-hand
+          matrix $\mathcal{K}_k$ is symmetric indefinite (with $N_{k-1}$
+          negative directions contributed by $-M_{k-1}$).
+    \item Applying the Schur-complement determinant identity to the invertible
+          $(1,1)$ pivot block $-M_{k-1}$ of
+          $\mathcal{K}_k - \lambda\mathcal{M}_k$ gives
+          \begin{align}
+              \det(\mathcal{K}_k - \lambda\mathcal{M}_k) & = \det(-M_{k-1}) \det\left( d_k^T M_{k+1} d_k - \lambda M_k - (M_k d_{k-1})(-M_{k-1})^{-1}(d_{k-1}^T M_k) \right) \nonumber \\
+                                                         & = \det(-M_{k-1}) \det(S_k - \lambda M_k). \label{eq:afw_pencil_det}
+          \end{align}
+          Because $\det(-M_{k-1}) \neq 0$ and $\det(M_k) \neq 0$, the
+          characteristic polynomial
+          $p(\lambda) = \det(\mathcal{K}_k - \lambda\mathcal{M}_k)$ has degree
+          exactly $N_k$ rather than $N_{k-1} + N_k$. Its $N_k$ finite roots
+          coincide identically with the eigenvalues of $(S_k, M_k)$, while the
+          missing $(N_{k-1} + N_k) - N_k = N_{k-1}$ eigenvalues sit at
+          $\lambda = \infty$, spanned by the vectors
+          $(w, 0) \in \ker(\mathcal{M}_k)$ (for which $\mathcal{M}_k (w, 0) = 0$
+          yet $\mathcal{K}_k (w, 0) = (-M_{k-1} w,\, M_k d_{k-1} w) \neq 0$ for
+          every $w \neq 0$ since $M_{k-1}$ is SPD).
+\end{itemize}
+Because standard symmetric-definite GEP formulations require an SPD right-hand
+metric so that all eigenvalues are finite and eigenvectors are orthogonal under
+a true inner product, passing $(\mathcal{K}_k, \mathcal{M}_k)$ directly to a
+symmetric-definite GEP formulation is ill-posed.
+
+\paragraph{Operator-level sparse representations on $(C^k, M_k)$.}
+
+To keep the eigenproblem strictly on the degree-$k$ space $(C^k, M_k)$---where
+the metric $M_k$ is SPD and \Cref{prop:basic_hodge_spectrum} applies
+unconditionally---without ever assembling $M_{k-1}^{-1}$, one eliminates the
+auxiliary variable algebraically at the operator level rather than enlarging the
+eigenproblem space:
 \begin{enumerate}
-    \item \emph{Matrix-free forward action} (e.g.\ for LOBPCG or
-          polynomial-filtered Lanczos): to evaluate $X \mapsto S_k X$ on a trial
-          block $X$, first solve the sparse SPD mass system
-          $M_{k-1} Y = d_{k-1}^T M_k X$ (via a single precomputed sparse
-          Cholesky factorization of $M_{k-1}$) and return
-          $S_k X = M_k d_{k-1} Y + d_k^T M_{k+1} d_k X$. At convergence,
-          $W = \delta_k V$ is immediately available from the last $Y$.
-    \item \emph{Sparse shift-and-invert} (ideal near zero): to compute
-          $Z = (S_k - \sigma M_k)^{-1} M_k X$ at a small nonzero shift
-          $\sigma \neq 0$, solve the single sparse symmetric $2 \times 2$ mixed
-          system
+    \item \emph{Implicit Schur-complement action:} To evaluate the linear action
+          $v \mapsto S_k v$ on any cochain $v \in C^k$ (or block of cochains),
+          solve the sparse SPD mass system
           \begin{equation}
+              M_{k-1} w = d_{k-1}^T M_k v \label{eq:implicit_codiff_solve}
+          \end{equation}
+          for the codifferential $w = \delta_k v$, and return
+          $S_k v = M_k d_{k-1} w + d_k^T M_{k+1} d_k v$. The operator $S_k$ is
+          thereby realized implicitly on $(C^k, M_k)$ using only sparse matrices
+          and solves with the SPD mass matrix $M_{k-1}$.
+    \item \emph{Shift-and-invert transformation via the shifted AFW matrix:} For
+          any spectral shift $\sigma \in \mathbb{R} \setminus \sigma(L_k)$, the
+          GEP $S_k v = \lambda M_k v$ is algebraically equivalent to the
+          transformed eigenproblem
+          \begin{equation}
+              (S_k - \sigma M_k)^{-1} M_k v = (\lambda - \sigma)^{-1} v, \label{eq:shift_invert_gep}
+          \end{equation}
+          which shares the exact same $M_k$-orthonormal eigenvectors as
+          \eqref{eq:weak_gep} while mapping eigenvalues near $\sigma$ to the
+          largest-magnitude eigenvalues $(\lambda - \sigma)^{-1}$. Crucially,
+          applying the resolvent operator
+          $x \mapsto z := (S_k - \sigma M_k)^{-1} M_k x$ does \emph{not} require
+          forming $S_k$ or performing inner $M_{k-1}$ solves: by Schur
+          complementation of $-M_{k-1}$, $z$ is obtained directly as the second
+          block of a single sparse symmetric indefinite linear solve with the
+          shifted AFW matrix
+          $\mathcal{K}_k(\sigma) := \mathcal{K}_k - \sigma\mathcal{M}_k$,
+          \begin{equation}
+              \underbrace{
               \begin{bmatrix}
                   -M_{k-1}    & d_{k-1}^T M_k                  \\
                   M_k d_{k-1} & d_k^T M_{k+1} d_k - \sigma M_k
               \end{bmatrix}
+              }_{=:\,\mathcal{K}_k(\sigma)}
               \begin{bmatrix}
-                  Y \\
-                  Z
+                  y \\
+                  z
               \end{bmatrix}
               = \begin{bmatrix}
                     0     \\
-                    M_k X
-                \end{bmatrix}
+                    M_k x
+                \end{bmatrix}.
               \label{eq:afw_shift_invert}
           \end{equation}
-          by sparse symmetric indefinite ($LDL^T$) factorization and return $Z$,
-          requiring no inner $M_{k-1}$ solves at all.
+          Notice how the shifted system \eqref{eq:afw_shift_invert} succeeds
+          where the unshifted pencil \eqref{eq:degenerate_mixed_pencil} failed:
+          the AFW block structure is used only as a \emph{linear} system to
+          realize the operator $(S_k - \sigma M_k)^{-1} M_k$ on $(C^k, M_k)$,
+          never as a degenerate GEP on $C^{k-1} \times C^k$.
 \end{enumerate}
 
-\subsection{Identifying and verifying the harmonic eigenspace}
-\label{sec:spectrum_harmonic}
-
-Whenever possible, determine the exact nullity $b_k$ topologically from
-\eqref{eq:cohomology_def} or \eqref{eq:direct_betti} \emph{before} calling the
-eigensolver, and request $r > b_k$ smallest eigenpairs so that both the $b_k$
-zero modes and the positive spectral gap $\mu_{b_k+1}$ are observed. Relying on
-a hard eigenvalue cutoff alone can mistake small physical eigenvalues on
-ill-conditioned or thin-neck meshes for topology.
-
-Given a candidate harmonic basis $H \in \mathbb{R}^{N_k \times b_k}$ and general
-normalized eigenpairs $(v_i, \mu_i)$ ($\|v_i\|_{M_k} = 1$), verify
-\begin{equation}
-    \frac{\|d_k H\|}{\|d_k\|}, \qquad \frac{\|d_{k-1}^T M_k H\|}{\|d_{k-1}^T M_k\|}, \qquad \|H^T M_k H
-    - I_{b_k}\|, \qquad \frac{\|S_k v_i - \mu_i M_k v_i\|}{\|S_k\| + |\mu_i|\,\|M_k\|}. \label{eq:harmonic_checks}
-\end{equation}
-Note the denominator in the eigenpair residual: one must normalize by
-\emph{matrix} norms ($\|S_k\| + |\mu_i|\,\|M_k\|$, or an estimate of
-$\mu_{\max}$), never by vector norms $\|S_k v_i\| + |\mu_i|\,\|M_k v_i\|$,
-because both $S_k v_i$ and $\mu_i M_k v_i$ vanish in exact arithmetic on the
-harmonic eigenspace ($\mu_i = 0$)!
-
-\subsection{Reverse-mode gradients of Hodge eigenproblems and degeneracy}
-\label{sec:spectrum_eig_grad}
-
-Suppose a scalar objective $\mathcal{L}$ depends on the eigenvalues $\mu_m$ and
-eigenvectors $v_m$ of a generalized eigenproblem
-\begin{equation}
-    A v_m = \mu_m M v_m, \qquad v_m^T M v_n
-          = \delta_{mn}, \label{eq:generic_gep_ad}
-\end{equation}
-where $A \in \mathbb{R}^{N \times N}$ is symmetric and
-$M \in \mathbb{R}^{N \times N}$ is SPD. Following standard reverse-mode
-conventions \cite{Giles2008}, we write an overbar for sensitivities of
-$\mathcal{L}$:
-\begin{equation}
-    \overline{\mu}_m
-    := \frac{\partial\mathcal{L}}{\partial\mu_m}, \qquad \overline{v}_m
-    := \frac{\partial\mathcal{L}}{\partial v_m}, \qquad \overline{A}_{ij}
-    := \frac{\partial\mathcal{L}}{\partial A_{ij}}, \qquad \overline{M}_{ij}
-    := \frac{\partial\mathcal{L}}{\partial M_{ij}}, \label{eq:overbar_notation}
-\end{equation}
-collect
-$\overline{\Lambda} := \operatorname{diag}(\overline{\mu}_1, \dots, \overline{\mu}_N)$
-and $\overline{V} := [\overline{v}_1 \cdots \overline{v}_N]$, and let
-$E_{ij} \in \mathbb{R}^{N \times N}$ denote the elementary matrix whose $(i,j)$
-entry is $1$ and all other entries are $0$ (so $x^T E_{ij} y = x_i y_j$).
-Because $A$ and $M$ are symmetric, any raw componentwise derivative matrix
-$G_{ij} := \partial\mathcal{L}/\partial A_{ij}$ is symmetrized via
-$\frac{1}{2}(G + G^T)$ so the returned gradient lies in the symmetric subspace.
-
-\begin{proposition}[Reverse-mode gradients of a simple symmetric GEP]
-    \label{prop:gep_reverse_grad}
-    Assume the eigenvalues of \eqref{eq:generic_gep_ad} are simple
-    ($\mu_m \neq \mu_n$ for $m \neq n$). Define the antisymmetric inverse-gap
-    matrix $F$, the projected eigenvector-gradient matrix $P$, and the
-    symmetrized metric kernel $K_{\mathrm{sym}}$ by
+\begin{remark}[Block congruence and eigenvalue counting via Sylvester's law of inertia]
+    \label{rem:afw_sylvester_inertia}
+    The shifted AFW matrix $\mathcal{K}_k(\sigma)$ in
+    \eqref{eq:afw_shift_invert} satisfies an exact symmetric block congruence
+    with the Schur complement $S_k - \sigma M_k$. Setting $B := M_k d_{k-1}$ and
+    defining the unit upper block-triangular matrix
     \begin{equation}
-        F_{nm} := \begin{cases}
-                      (\mu_m - \mu_n)^{-1}, & n \neq m, \\
-                      0,                    & n = m,
-                  \end{cases}
-        \qquad P := V^T \overline{V}, \qquad [K_{\mathrm{sym}}]_{nm} :=
-        \begin{cases}
-            F_{nm}(\mu_m P_{nm} - \mu_n P_{mn}), & n \neq m, \\
-            P_{mm},                              & n = m.
-        \end{cases}
-        \label{eq:gep_ad_kernels}
+        P := \begin{bmatrix}
+                 I_{N_{k-1}} & M_{k-1}^{-1} B^T \\
+                 0           & I_{N_k}
+             \end{bmatrix},
     \end{equation}
-    Then the symmetrized reverse-mode gradients of $\mathcal{L}$ with respect to
-    $A$ and $M$ are
+    direct block multiplication (using
+    $B M_{k-1}^{-1} B^T = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k = S_k^\down$)
+    gives
+    \begin{align}
+        P^T \mathcal{K}_k(\sigma) P & = \begin{bmatrix}
+                                            I_{N_{k-1}}    & 0       \\
+                                            B M_{k-1}^{-1} & I_{N_k}
+                                        \end{bmatrix} \begin{bmatrix}
+                                                          -M_{k-1} & B^T                  \\
+                                                          B        & S_k^\up - \sigma M_k
+                                                      \end{bmatrix} \begin{bmatrix}
+                                                                        I_{N_{k-1}} & M_{k-1}^{-1} B^T \\
+                                                                        0           & I_{N_k}
+                                                                    \end{bmatrix} \nonumber \\
+                                    & = \begin{bmatrix}
+                                            -M_{k-1} & 0                \\
+                                            0        & S_k - \sigma M_k
+                                        \end{bmatrix}. \label{eq:afw_congruence}
+    \end{align}
+    By Sylvester's law of inertia, congruent real symmetric matrices have the
+    exact same number of positive, negative, and zero eigenvalues
+    $(n_+, n_-, n_0)$. Since $-M_{k-1}$ is strictly negative definite with
+    inertia $(0, N_{k-1}, 0)$, and since
+    $S_k - \sigma M_k = M_k^{1/2}(\widetilde{S}_k - \sigma I_{N_k}) M_k^{1/2}$
+    is congruent to $\widetilde{S}_k - \sigma I_{N_k}$ (whose eigenvalues are
+    $\lambda_i - \sigma$), the inertia of the sparse matrix
+    $\mathcal{K}_k(\sigma)$ is given identically for every
+    $\sigma \in \mathbb{R}$ by
     \begin{equation}
-        \boxed{
-        \overline{A}
-        = V \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] V^T,
-        \qquad
-        \overline{M}
-        = -V \overline{\Lambda}\Lambda V^T - \frac{1}{2} V K_{\mathrm{sym}} V^T,
-    } \label{eq:gep_boxed_grads}
+        \begin{aligned}
+            n_-\bigl( \mathcal{K}_k(\sigma) \bigr) & = N_{k-1} + \#\{ i : \lambda_i < \sigma \}, \\
+            n_0\bigl( \mathcal{K}_k(\sigma) \bigr) & = \#\{ i : \lambda_i = \sigma \},           \\
+            n_+\bigl( \mathcal{K}_k(\sigma) \bigr) & = \#\{ i : \lambda_i > \sigma \}.
+        \end{aligned}
+        \label{eq:afw_inertia_count}
     \end{equation}
-    where $\odot$ denotes the elementwise Hadamard product.
+    Two useful algebraic consequences follow immediately from
+    \eqref{eq:afw_inertia_count}. First, for any strictly negative shift
+    $\sigma < 0$, the shifted AFW matrix $\mathcal{K}_k(\sigma)$ is guaranteed
+    nonsingular ($n_0 = 0$) with fixed inertia $(N_k, N_{k-1}, 0)$ regardless of
+    the Betti number $b_k$, making negative shifts algebraically safe near the
+    harmonic zero eigenspace. Second, the inertia of $\mathcal{K}_k(\sigma)$
+    determines the exact count of Hodge eigenvalues below any threshold
+    $\sigma$---counted with multiplicity---without ever forming $M_{k-1}^{-1}$
+    or $S_k$.
+\end{remark}
+
+\subsection{Spectral Hodge decomposition and cross-degree isospectrality}
+\label{sec:spectrum_hodge_iso}
+
+The discrete Hodge decomposition of \Cref{thm:discrete_hodge} does not merely
+split the cochain space $C^k$ geometrically; it also completely diagonalizes the
+interaction between $L_k^\down$ and $L_k^\up$ and rigidly couples the nonzero
+spectra of Hodge Laplacians across adjacent degrees.
+
+The algebraic mechanism behind this structure is the mutual annihilation of the
+down and up Laplacians. By the cochain-complex identity \eqref{eq:dd_zero}
+($d_k d_{k-1} = 0$) and its adjoint ($\delta_k \delta_{k+1} = 0$),
+\begin{equation}
+    L_k^\up L_k^\down = (\delta_{k+1} d_k)(d_{k-1}\delta_k)
+                      = 0, \qquad L_k^\down L_k^\up
+                      = (d_{k-1}\delta_k)(\delta_{k+1} d_k)
+                      = 0. \label{eq:up_down_annihilate}
+\end{equation}
+In particular, $L_k^\down$, $L_k^\up$, and $L_k = L_k^\down + L_k^\up$ pairwise
+commute and are all $M_k$-self-adjoint; in weak form,
+\eqref{eq:up_down_annihilate} reads
+$S_k^\up M_k^{-1} S_k^\down = S_k^\down M_k^{-1} S_k^\up = 0$.
+
+For any eigenvalue $\lambda \in \mathbb{R}$, let
+$E_\lambda(L_k) := \ker(L_k - \lambda I_{N_k}) = \ker(S_k - \lambda M_k)$ denote
+the corresponding eigenspace of the Hodge $k$-Laplacian. When $\lambda > 0$, we
+define its exact and co-exact subspaces by intersecting $E_\lambda(L_k)$ with
+the exact and co-exact spaces of \Cref{thm:discrete_hodge}:
+\begin{equation}
+    E_\lambda^{\mathrm{exact}}(L_k)
+    := E_\lambda(L_k)
+       \cap \img(d_{k-1}), \qquad E_\lambda^{\mathrm{coexact}}(L_k)
+    := E_\lambda(L_k)
+       \cap \img(\delta_{k+1}). \label{eq:exact_coexact_eigenspaces}
+\end{equation}
+
+\begin{theorem}[Spectral Hodge decomposition]
+    \label{thm:spectral_hodge}
+    On any finite cochain complex $(C^\bullet, d, M)$ with SPD mass matrices,
+    for every degree $k$:
+    \begin{enumerate}
+        \item Each of the three subspaces in the Hodge decomposition
+              $C^k = \img(d_{k-1}) \oplus_{M_k} \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$
+              is invariant under $L_k^\down$, $L_k^\up$, and $L_k$:
+              \begin{itemize}
+                  \item on $\mathcal{H}^k$, $L_k^\down = L_k^\up = L_k = 0$;
+                  \item on $\img(d_{k-1})$, $L_k^\up = 0$ and $L_k = L_k^\down$
+                        is strictly positive definite with respect to
+                        $\langle\cdot, \cdot\rangle_{M_k}$;
+                  \item on $\img(\delta_{k+1})$, $L_k^\down = 0$ and
+                        $L_k = L_k^\up$ is strictly positive definite with
+                        respect to $\langle\cdot, \cdot\rangle_{M_k}$.
+              \end{itemize}
+        \item For every nonzero eigenvalue $\lambda > 0$, the eigenspace
+              $E_\lambda(L_k)$ splits $M_k$-orthogonally into its exact and
+              co-exact subspaces \eqref{eq:exact_coexact_eigenspaces}:
+              \begin{equation}
+                  E_\lambda(L_k)
+                  = E_\lambda^{\mathrm{exact}}(L_k)
+                    \oplus_{M_k} E_\lambda^{\mathrm{coexact}}(L_k). \label{eq:eigenspace_hodge_split}
+              \end{equation}
+              Moreover, these two subspaces coincide with the individual
+              $\lambda$-eigenspaces of the down- and up-Laplacians:
+              \begin{equation}
+                  E_\lambda^{\mathrm{exact}}(L_k)
+                  = \ker(L_k^\down - \lambda I_{N_k}), \qquad E_\lambda^{\mathrm{coexact}}(L_k)
+                  = \ker(L_k^\up - \lambda I_{N_k}). \label{eq:exact_coexact_sublaplacian_equiv}
+              \end{equation}
+              In particular, every $v \in E_\lambda^{\mathrm{exact}}(L_k)$
+              satisfies $d_k v = 0$ and $L_k^\down v = \lambda v$, while every
+              $v \in E_\lambda^{\mathrm{coexact}}(L_k)$ satisfies
+              $\delta_k v = 0$ and $L_k^\up v = \lambda v$.
+        \item Consequently, $C^k$ admits a simultaneous $M_k$-orthonormal
+              eigenbasis of $L_k$, $L_k^\down$, and $L_k^\up$ partitioned into
+              harmonic ($\lambda = 0$), exact ($\lambda > 0$, $d_k v = 0$), and
+              co-exact ($\lambda > 0$, $\delta_k v = 0$) eigenvectors, and the
+              multiset of strictly positive eigenvalues splits as
+              \begin{equation}
+                  \sigma_+(L_k)
+                  = \sigma_+(L_k^\down)
+                    \sqcup \sigma_+(L_k^\up), \label{eq:spectrum_up_down_split}
+              \end{equation}
+              with counts $|\sigma_+(L_k^\down)| = \rank(d_{k-1})$ and
+              $|\sigma_+(L_k^\up)| = \rank(d_k)$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    For any $h \in \mathcal{H}^k$, \Cref{thm:discrete_hodge} gives $d_k h = 0$
+    and $\delta_k h = 0$, so $L_k^\down h = L_k^\up h = L_k h = 0$. For any
+    $e = d_{k-1}\alpha \in \img(d_{k-1})$, \eqref{eq:dd_zero} gives
+    $L_k^\up e = \delta_{k+1} d_k d_{k-1}\alpha = 0$, while
+    $L_k^\down e = d_{k-1}(\delta_k e) \in \img(d_{k-1})$, so
+    $L_k e = L_k^\down e \in \img(d_{k-1})$. Moreover, by
+    \Cref{thm:sublaplacian_ranks},
+    $\ker(L_k^\down) \cap \img(d_{k-1}) = (\img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k) \cap \img(d_{k-1}) = \{0\}$;
+    since $S_k^\down$ is SPSD, \Cref{lem:spsd_quadratic_form} implies
+    $\langle e, L_k^\down e \rangle_{M_k} = e^T S_k^\down e > 0$ for every
+    nonzero $e \in \img(d_{k-1})$. By the exact same argument, on
+    $\img(\delta_{k+1})$ we have $L_k^\down c = 0$,
+    $L_k c = L_k^\up c = \delta_{k+1}(d_k c) \in \img(\delta_{k+1})$, and
+    $\langle c, L_k^\up c \rangle_{M_k} = c^T S_k^\up c > 0$ for every nonzero
+    $c \in \img(\delta_{k+1})$. This establishes part~(1).
+
+    For part~(2), fix $\lambda > 0$. First, we prove the orthogonal splitting
+    \eqref{eq:eigenspace_hodge_split}. Take any $v \in E_\lambda(L_k)$ and
+    decompose $v = e + c + h$ uniquely via \Cref{thm:discrete_hodge}, with
+    $e \in \img(d_{k-1})$, $c \in \img(\delta_{k+1})$, and
+    $h \in \mathcal{H}^k$. By part~(1),
+    \begin{equation}
+        L_k^\down e + L_k^\up c = L_k v
+                                = \lambda v
+                                = \lambda e + \lambda c + \lambda h.
+    \end{equation}
+    Because $L_k^\down e \in \img(d_{k-1})$ and
+    $L_k^\up c \in \img(\delta_{k+1})$, uniqueness of the Hodge decomposition
+    forces $\lambda h = 0$ (hence $h = 0$ since $\lambda > 0$),
+    $L_k^\down e = \lambda e$ (hence $L_k e = \lambda e$, so
+    $e \in E_\lambda(L_k) \cap \img(d_{k-1}) = E_\lambda^{\mathrm{exact}}(L_k)$),
+    and $L_k^\up c = \lambda c$ (hence $L_k c = \lambda c$, so
+    $c \in E_\lambda(L_k) \cap \img(\delta_{k+1}) = E_\lambda^{\mathrm{coexact}}(L_k)$).
+    Since $\img(d_{k-1})$ and $\img(\delta_{k+1})$ are $M_k$-orthogonal, this
+    proves \eqref{eq:eigenspace_hodge_split}. Second, we prove the
+    identifications \eqref{eq:exact_coexact_sublaplacian_equiv} relating the
+    definitions \eqref{eq:exact_coexact_eigenspaces} to the individual
+    sub-Laplacian eigenspaces. If $u \in E_\lambda^{\mathrm{exact}}(L_k)$, then
+    $u \in \img(d_{k-1})$ and $L_k u = \lambda u$, so part~(1) gives
+    $L_k^\down u = L_k u = \lambda u$, showing
+    $E_\lambda^{\mathrm{exact}}(L_k) \subseteq \ker(L_k^\down - \lambda I_{N_k})$.
+    Conversely, if $u \in \ker(L_k^\down - \lambda I_{N_k})$ with $\lambda > 0$,
+    then
+    $u = \lambda^{-1} L_k^\down u = d_{k-1}(\lambda^{-1}\delta_k u) \in \img(d_{k-1})$,
+    so part~(1) yields $L_k^\up u = 0$ and $L_k u = L_k^\down u = \lambda u$,
+    meaning
+    $u \in E_\lambda(L_k) \cap \img(d_{k-1}) = E_\lambda^{\mathrm{exact}}(L_k)$.
+    Thus $E_\lambda^{\mathrm{exact}}(L_k) = \ker(L_k^\down - \lambda I_{N_k})$,
+    and the identical argument establishes
+    $E_\lambda^{\mathrm{coexact}}(L_k) = \ker(L_k^\up - \lambda I_{N_k})$.
+
+    For part~(3), applying the spectral theorem separately to the
+    $M_k$-self-adjoint, strictly positive definite restrictions
+    $L_k^\down|_{\img(d_{k-1})}$ and $L_k^\up|_{\img(\delta_{k+1})}$, together
+    with any $M_k$-orthonormal basis $H$ of $\mathcal{H}^k$, produces a
+    simultaneous $M_k$-orthonormal eigenbasis of $L_k$, $L_k^\down$, and
+    $L_k^\up$. Counting the positive eigenvalues on each invariant subspace
+    yields \eqref{eq:spectrum_up_down_split}, with
+    $|\sigma_+(L_k^\down)| = \dim\img(d_{k-1}) = \rank(d_{k-1})$ and
+    $|\sigma_+(L_k^\up)| = \dim\img(\delta_{k+1}) = \rank(d_k)$ by
+    \Cref{thm:sublaplacian_ranks}.
+\end{proof}
+
+In light of \eqref{eq:spectrum_up_down_split}, we refer throughout the remainder
+of this section to $\sigma_+(L_k^\down)$ (associated with $\img(d_{k-1})$) as
+the \emph{exact branch} of the nonzero spectrum of $L_k$, and to
+$\sigma_+(L_k^\up)$ (associated with $\img(\delta_{k+1})$) as the \emph{co-exact
+branch}. \Cref{thm:spectral_hodge} decomposes the spectrum at a single degree
+$k$ into its harmonic space and its exact and co-exact branches. The next result
+shows that the exact and co-exact branches of adjacent degrees are not
+independent: the coboundary operator $d_k$ and codifferential $\delta_{k+1}$
+pair them up one-to-one with identical eigenvalues.
+
+\begin{theorem}[Cross-degree intertwining and isospectrality]
+    \label{thm:cross_degree_isospectrality}
+    Let $(C^\bullet, d, M)$ be a finite cochain complex with SPD mass matrices.
+    For every degree $0 \le k < n$:
+    \begin{enumerate}
+        \item The operators $d_k$ and $\delta_{k+1}$ intertwine the Hodge
+              Laplacians across adjacent degrees:
+              \begin{equation}
+                  d_k L_k^\up
+                  = L_{k+1}^\down d_k, \qquad \delta_{k+1} L_{k+1}^\down
+                  = L_k^\up \delta_{k+1}, \label{eq:intertwining_sub}
+              \end{equation}
+              and consequently
+              \begin{equation}
+                  d_k L_k = L_{k+1} d_k, \qquad \delta_{k+1} L_{k+1}
+                          = L_k \delta_{k+1}. \label{eq:intertwining_full}
+              \end{equation}
+        \item For every $\lambda > 0$, the rescaled linear maps
+              \begin{equation}
+                  \begin{aligned}
+                      \Phi_{k,\lambda}   & := \lambda^{-1/2} d_k : E_\lambda^{\mathrm{coexact}}(L_k) \longrightarrow E_\lambda^{\mathrm{exact}}(L_{k+1}),         \\
+                      \Psi_{k+1,\lambda} & := \lambda^{-1/2} \delta_{k+1} : E_\lambda^{\mathrm{exact}}(L_{k+1}) \longrightarrow E_\lambda^{\mathrm{coexact}}(L_k)
+                  \end{aligned}
+                  \label{eq:intertwining_isometries}
+              \end{equation}
+              are mutually inverse isometries with respect to the $M_k$-inner
+              product on $C^k$ and the $M_{k+1}$-inner product on $C^{k+1}$.
+        \item Therefore, the nonzero up-spectrum at degree $k$ coincides
+              identically (counting multiplicities) with the nonzero
+              down-spectrum at degree $k + 1$:
+              \begin{equation}
+                  \sigma_+(L_k^\up) = \sigma_+(L_{k+1}^\down), \label{eq:up_down_isospectral}
+              \end{equation}
+              and the nonzero spectrum of the full Hodge $k$-Laplacian satisfies
+              the degree-linking decomposition
+              \begin{equation}
+                  \sigma_+(L_k)
+                  = \sigma_+(L_{k-1}^\up)
+                    \sqcup \sigma_+(L_k^\up) \qquad (0 \le k \le n), \label{eq:spectrum_degree_link}
+              \end{equation}
+              with the endpoint conventions
+              $\sigma_+(L_{-1}^\up) = \sigma_+(L_n^\up) = \varnothing$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    Expanding \eqref{eq:strong_hodge_laplacian} immediately yields
+    \begin{equation}
+        d_k L_k^\up = d_k \delta_{k+1} d_k
+                    = L_{k+1}^\down d_k, \qquad \delta_{k+1} L_{k+1}^\down
+                    = \delta_{k+1} d_k \delta_{k+1}
+                    = L_k^\up \delta_{k+1},
+    \end{equation}
+    proving \eqref{eq:intertwining_sub}. Using $d_k d_{k-1} = 0$ and
+    $d_{k+1} d_k = 0$ then gives
+    \begin{equation}
+        d_k L_k = d_k (d_{k-1}\delta_k + \delta_{k+1} d_k)
+                = d_k \delta_{k+1} d_k
+                = (d_k \delta_{k+1} + \delta_{k+2} d_{k+1}) d_k
+                = L_{k+1} d_k,
+    \end{equation}
+    and the analogous computation with $\delta_k \delta_{k+1} = 0$ and
+    $\delta_{k+1}\delta_{k+2} = 0$ proves
+    $\delta_{k+1} L_{k+1} = L_k \delta_{k+1}$, establishing
+    \eqref{eq:intertwining_full}.
+
+    Now fix $\lambda > 0$. If $v \in E_\lambda^{\mathrm{coexact}}(L_k)$, then
+    $L_k^\up v = \lambda v$ by \Cref{thm:spectral_hodge}; hence
+    $w := \Phi_{k,\lambda}(v) = \lambda^{-1/2} d_k v$ lies in $\img(d_k)$ and
+    satisfies
+    \begin{equation}
+        L_{k+1}^\down w = \lambda^{-1/2} L_{k+1}^\down d_k v
+                        = \lambda^{-1/2} d_k L_k^\up v
+                        = \lambda^{-1/2} d_k (\lambda v)
+                        = \lambda w,
+    \end{equation}
+    so $w \in E_\lambda^{\mathrm{exact}}(L_{k+1})$. Conversely, if
+    $w \in E_\lambda^{\mathrm{exact}}(L_{k+1})$, then
+    $\Psi_{k+1,\lambda}(w) = \lambda^{-1/2}\delta_{k+1} w \in \img(\delta_{k+1})$
+    satisfies
+    $L_k^\up(\Psi_{k+1,\lambda} w) = \lambda^{-1/2}\delta_{k+1} L_{k+1}^\down w = \lambda\,\Psi_{k+1,\lambda}(w)$,
+    so $\Psi_{k+1,\lambda}(w) \in E_\lambda^{\mathrm{coexact}}(L_k)$. The two
+    maps are mutual inverses because
+    \begin{align}
+        \Psi_{k+1,\lambda}(\Phi_{k,\lambda} v) & = \lambda^{-1} \delta_{k+1} d_k v = \lambda^{-1} L_k^\up v = v       &  & \forall\, v \in E_\lambda^{\mathrm{coexact}}(L_k),   \\
+        \Phi_{k,\lambda}(\Psi_{k+1,\lambda} w) & = \lambda^{-1} d_k \delta_{k+1} w = \lambda^{-1} L_{k+1}^\down w = w &  & \forall\, w \in E_\lambda^{\mathrm{exact}}(L_{k+1}).
+    \end{align}
+    To check that $\Phi_{k,\lambda}$ (and therefore its inverse
+    $\Psi_{k+1,\lambda}$) is an isometry, take any
+    $v_1, v_2 \in E_\lambda^{\mathrm{coexact}}(L_k)$ and apply the adjoint
+    identity \eqref{eq:codiff_adjoint_def}:
+    \begin{equation}
+        \begin{aligned}
+            \langle \Phi_{k,\lambda} v_1,\, \Phi_{k,\lambda} v_2 \rangle_{M_{k+1}} & = \lambda^{-1} \langle d_k v_1,\, d_k v_2 \rangle_{M_{k+1}} = \lambda^{-1} \langle v_1,\, \delta_{k+1} d_k v_2 \rangle_{M_k} \\
+                                                                                   & = \lambda^{-1} \langle v_1,\, \lambda v_2 \rangle_{M_k} = \langle v_1,\, v_2 \rangle_{M_k}.
+        \end{aligned}
+    \end{equation}
+    This proves part~(2). Because $\Phi_{k,\lambda}$ is a linear isomorphism for
+    every $\lambda > 0$, we obtain
+    \begin{equation}
+        \dim E_\lambda^{\mathrm{coexact}}(L_k) = \dim E_\lambda^{\mathrm{exact}}(L_{k+1}) \qquad \forall\, \lambda
+                                               > 0,
+    \end{equation}
+    proving \eqref{eq:up_down_isospectral}. Substituting
+    $\sigma_+(L_k^\down) = \sigma_+(L_{k-1}^\up)$ into
+    \eqref{eq:spectrum_up_down_split} gives \eqref{eq:spectrum_degree_link}.
+\end{proof}
+
+\paragraph{Explicit spectral coupling on 2D and 3D meshes.}
+
+Specializing \Cref{thm:spectral_hodge,thm:cross_degree_isospectrality} to two-
+and three-dimensional meshes (paralleling the rank tables
+\Cref{tab:rank_nullity_2d,tab:rank_nullity_3d} of \Cref{sec:ranks}) reveals
+substantial redundancy in the nonzero spectra across form degrees, summarized in
+\Cref{tab:spectral_coupling_2d_3d}.
+
+\begin{table}[h]
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{cclcc}
+        \toprule
+                                                                                                    Degree                                                                                              & Nullity ($\lambda = 0$) & Nonzero spectrum $\sigma_+(L_k)$                          &           Exact eigenvectors           &     Co-exact eigenvectors     \\
+        \midrule
+                    \rowcolor{cochainMist} \multicolumn{5}{l}{\textcolor{cochainPrimary}{\textbf{2D mesh}} ($n = 2$; two independent nonzero spectra: $\sigma_+(L_0)$ and $\sigma_+(L_2)$)}                                                                                                                                                                            \\
+        \addlinespace[2pt]
+                                                                                                    $k = 0$                                                                                             &          $b_0$          & $\sigma_+(L_0) = \sigma_+(L_0^\up)$                       &                  ---                   &             $v_0$             \\
+                                                                                                    $k = 1$                                                                                             &          $b_1$          & $\sigma_+(L_0) \sqcup \sigma_+(L_2)$                      &        $\lambda^{-1/2} d_0 v_0$        & $\lambda^{-1/2} \delta_2 v_2$ \\
+                                                                                                    $k = 2$                                                                                             &          $b_2$          & $\sigma_+(L_2) = \sigma_+(L_2^\down) = \sigma_+(L_1^\up)$ &                 $v_2$                  &              ---              \\
+        \addlinespace[4pt]
+        \rowcolor{cochainMist} \multicolumn{5}{l}{\textcolor{cochainPrimary}{\textbf{3D mesh}} ($n = 3$; three independent nonzero spectra: $\sigma_+(L_0)$, $\sigma_+(L_1^\up)$, and $\sigma_+(L_3)$)}                                                                                                                                                                \\
+        \addlinespace[2pt]
+                                                                                                    $k = 0$                                                                                             &          $b_0$          & $\sigma_+(L_0) = \sigma_+(L_0^\up)$                       &                  ---                   &             $v_0$             \\
+                                                                                                    $k = 1$                                                                                             &          $b_1$          & $\sigma_+(L_0) \sqcup \sigma_+(L_1^\up)$                  &        $\lambda^{-1/2} d_0 v_0$        &      $v_1^{\mathrm{co}}$      \\
+                                                                                                    $k = 2$                                                                                             &          $b_2$          & $\sigma_+(L_1^\up) \sqcup \sigma_+(L_3)$                  & $\lambda^{-1/2} d_1 v_1^{\mathrm{co}}$ & $\lambda^{-1/2} \delta_3 v_3$ \\
+                                                                                                    $k = 3$                                                                                             &          $b_3$          & $\sigma_+(L_3) = \sigma_+(L_3^\down) = \sigma_+(L_2^\up)$ &                 $v_3$                  &              ---              \\
+        \bottomrule
+    \end{tabular}
+    \caption{Cross-degree decomposition of the Hodge spectrum on 2D and 3D
+        simplicial meshes by
+        \Cref{thm:spectral_hodge,thm:cross_degree_isospectrality}. Here $v_0$,
+        $v_2$, $v_1^{\mathrm{co}}$, and $v_3$ denote $M$-unit nonzero
+        eigenvectors of $L_0$, $L_2$, $L_1^\up$, and $L_3$, respectively, with
+        eigenvalue $\lambda > 0$. Every equality holds algebraically on any
+        fixed mesh with SPD mass matrices.}
+    \label{tab:spectral_coupling_2d_3d}
+\end{table}
+
+Two consequences of \Cref{tab:spectral_coupling_2d_3d} are especially useful in
+practice:
+\begin{itemize}
+    \item \emph{2D meshes ($n = 2$):} The entire nonzero $1$-form spectrum is
+          determined by the two scalar Laplacians $L_0$ and $L_2$:
+          $\sigma_+(L_1) = \sigma_+(L_0) \sqcup \sigma_+(L_2)$. Every nonzero
+          $1$-form eigenvector is obtained directly from a $0$-form eigenvector
+          of $L_0$ via $\lambda^{-1/2} d_0 v_0$ (exact / gradient branch) or
+          from a $2$-form eigenvector of $L_2$ via $\lambda^{-1/2} \delta_2 v_2$
+          (co-exact / curl branch). Only the $b_1$-dimensional zero eigenspace
+          $\mathcal{H}^1$ cannot be recovered from $L_0$ or $L_2$.
+    \item \emph{3D meshes ($n = 3$):} Across all four cochain degrees, there are
+          only three independent nonzero spectra: the scalar $0$-form spectrum
+          $\sigma_+(L_0)$, the co-exact $1$-form (curl--curl) spectrum
+          $\sigma_+(L_1^\up)$, and the $3$-form density spectrum
+          $\sigma_+(L_3)$. In particular, the co-exact $1$-form modes and exact
+          $2$-form modes share the identical spectrum
+          $\sigma_+(L_1^\up) = \sigma_+(L_2^\down)$ (corresponding in
+          electromagnetics to curl--curl modes of electric and magnetic fields
+          intertwined by $\curl$).
+\end{itemize}
+Moreover, because \eqref{eq:spectrum_degree_link} is an exact fixed-mesh
+algebraic identity, comparing $\sigma_+(L_k)$ against
+$\sigma_+(L_{k-1}^\up) \sqcup \sigma_+(L_k^\up)$ provides a sharp verification
+check across degrees on any mesh and any SPD metric.
+
+\begin{remark}[Structural and accidental degeneracies]
+    \label{rem:spectral_degeneracy}
+    \Cref{thm:spectral_hodge} highlights two distinct sources of repeated
+    eigenvalues in $S_k V = M_k V\Lambda$. First, topological degeneracy occurs
+    at $\lambda = 0$ whenever $b_k \ge 2$, and geometric symmetries of a mesh
+    can produce repeated eigenvalues within a single branch
+    ($\sigma_+(L_k^\down)$ or $\sigma_+(L_k^\up)$). Second, because
+    $\sigma_+(L_k)$ is the multiset union of its exact and co-exact branches
+    $\sigma_+(L_k^\down)$ and $\sigma_+(L_k^\up)$, an exact eigenvalue from
+    $L_{k-1}^\up$ and a co-exact eigenvalue from $L_k^\up$ can coincide
+    ($\lambda \in \sigma_+(L_k^\down) \cap \sigma_+(L_k^\up)$)---for example, on
+    highly symmetric meshes or at eigenvalue crossings along a parameterized
+    family of metrics. Whenever such a cross-branch collision occurs,
+    \eqref{eq:eigenspace_hodge_split} still holds, but an arbitrary
+    $M_k$-orthonormal basis of $E_\lambda(L_k)$ will in general mix exact and
+    co-exact components unless the two branches are separated (for instance, by
+    projecting onto $\img(d_{k-1})$ and $\img(\delta_{k+1})$, or by rescaling
+    one branch via $\tau$-augmentation as developed next).
+\end{remark}
+
+\subsection{Sub-Laplacian eigenproblems and Hodge augmentation}
+\label{sec:spectrum_sublaplacian}
+
+In many applications---most notably computational electromagnetics, where cavity
+resonant modes satisfy the curl--curl eigenproblem $S_1^\up v = \lambda M_1 v$
+in $\mathbb{R}^3$---one is interested specifically in the nonzero spectrum of a
+single sub-Laplacian ($S_k^\up$ or $S_k^\down$) rather than the full Hodge
+Laplacian $S_k$.
+
+\paragraph{Zero eigenspaces of standalone sub-Laplacians.}
+
+Consider the standalone up-Laplacian generalized eigenproblem
+\begin{equation}
+    S_k^\up v = \lambda M_k v. \label{eq:standalone_up_gep}
+\end{equation}
+By \Cref{thm:sublaplacian_ranks,thm:spectral_hodge}, the spectrum of
+\eqref{eq:standalone_up_gep} consists of all nonzero co-exact eigenvalues
+$\sigma_+(L_k^\up)$ together with a zero eigenspace equal to
+\begin{equation}
+    \ker(S_k^\up) = \img(d_{k-1})
+                    \oplus_{M_k} \mathcal{H}^k, \qquad \dim \ker(S_k^\up)
+                  = \rank(d_{k-1}) + b_k. \label{eq:up_zero_eigenspace}
+\end{equation}
+Dually, the standalone down-Laplacian eigenproblem $S_k^\down v = \lambda M_k v$
+has nonzero spectrum $\sigma_+(L_k^\down)$ together with the zero eigenspace
+$\ker(S_k^\down) = \img(\delta_{k+1}) \oplus_{M_k} \mathcal{H}^k$ of dimension
+$\rank(d_k) + b_k$. As emphasized in \Cref{rem:gauge_space_scaling}, whenever
+the complementary sub-Laplacian is nontrivial (i.e., $k \ge 1$ for $S_k^\up$, or
+$k < n$ for $S_k^\down$), this zero eigenspace grows extensively with mesh
+size---for example, $\nullity(S_1^\up) = |V| - b_0 + b_1$ on a 3D mesh.
+Consequently, the low end of the spectrum of a standalone sub-Laplacian is
+overwhelmed by $O(N_{k \mp 1})$ zero modes that mix $\mathcal{H}^k$ and the
+exact (or co-exact) gauge space indistinguishably at $\lambda = 0$, making
+\eqref{eq:standalone_up_gep} directly unsuitable for isolating either
+$\mathcal{H}^k$ or the smallest nonzero co-exact modes.
+
+\paragraph{Spectral effect of Hodge ($\tau$-)augmentation.}
+
+Recall from \eqref{eq:tau_augmented_operators} the Hodge-augmented operators
+$A_{k,\tau}^\up := S_k^\up + \tau S_k^\down$ and
+$A_{k,\tau}^\down := S_k^\down + \tau S_k^\up$ for any scalar $\tau > 0$. The
+spectral Hodge decomposition yields an exact characterization of how $\tau$
+modifies the spectrum.
+
+\begin{proposition}[Spectrum of $\tau$-augmented Hodge Laplacians]
+    \label{prop:tau_augmented_spectrum}
+    For any finite cochain complex $(C^\bullet, d, M)$ with SPD mass matrices
+    and any $\tau > 0$:
+    \begin{enumerate}
+        \item $A_{k,\tau}^\up$ and $A_{k,\tau}^\down$ share the exact same
+              simultaneous $M_k$-orthonormal eigenbasis as $S_k$ (partitioned
+              into harmonic, exact, and co-exact eigenvectors as in
+              \Cref{thm:spectral_hodge}).
+        \item Writing $\{0^{b_k}\}$ for the eigenvalue $0$ with multiplicity
+              $b_k$ and
+              $\tau\,\sigma_+ := \{ \tau\lambda : \lambda \in \sigma_+ \}$ for
+              elementwise scaling of a multiset, the generalized spectra are
+              given exactly by
+              \begin{align}
+                  \sigma(A_{k,\tau}^\up, M_k)   & = \{0^{b_k}\} \; \sqcup \; \sigma_+(L_k^\up) \; \sqcup \; \tau\,\sigma_+(L_k^\down), \label{eq:tau_up_spectrum}   \\
+                  \sigma(A_{k,\tau}^\down, M_k) & = \{0^{b_k}\} \; \sqcup \; \sigma_+(L_k^\down) \; \sqcup \; \tau\,\sigma_+(L_k^\up). \label{eq:tau_down_spectrum}
+              \end{align}
+    \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-    Differentiating $A v_m = \mu_m M v_m$ with respect to $A_{ij}$ gives
-    \[
-        (A - \mu_m M)\frac{\partial v_m}{\partial A_{ij}} = \frac{\partial\mu_m}{\partial A_{ij}} M v_m
-                                                            - E_{ij} v_m.
-    \]
-    Left-multiplying by $v_m^T$ and using $v_m^T(A - \mu_m M) = 0$ and
-    $v_m^T M v_m = 1$ yields
-    $\partial\mu_m/\partial A_{ij} = v_m^T E_{ij} v_m = v_{m,i} v_{m,j}$,
-    contributing
-    $\sum_m \overline{\mu}_m v_{m,i} v_{m,j} = [V\overline{\Lambda}V^T]_{ij}$.
-    Expanding $\partial v_m/\partial A_{ij} = \sum_n C_{nm} v_n$ in the complete
-    $M$-orthonormal eigenbasis, left-multiplying by $v_n^T$ ($n \neq m$) gives
-    $(\mu_n - \mu_m) C_{nm} = -v_n^T E_{ij} v_m$, so
-    $C_{nm} = F_{nm}(v_n^T E_{ij} v_m)$; meanwhile, differentiating
-    $v_m^T M v_m = 1$ wrt $A_{ij}$ gives
-    $2 v_m^T M (\partial v_m/\partial A_{ij}) = 0$, hence $C_{mm} = 0$. Summing
-    over $m$ gives
-    \[
-        \sum_m \overline{v}_m^T \frac{\partial v_m}{\partial A_{ij}}
-        = \sum_{m,n} v_{n,i} F_{nm} P_{nm} v_{m,j}
-        = \left[ V(F \odot P)V^T \right]_{ij},
-    \]
-    and symmetrizing
-    $\frac{1}{2}(F \odot P + (F \odot P)^T) = \frac{1}{2} F \odot (P - P^T)$
-    (using $F^T = -F$) yields $\overline{A}$.
-
-    Repeating the differentiation with respect to $M_{ij}$ gives
-    \[
-        (A - \mu_m M)\frac{\partial v_m}{\partial M_{ij}} = \frac{\partial\mu_m}{\partial M_{ij}} M v_m
-                                                            + \mu_m E_{ij} v_m.
-    \]
-    Projecting onto $v_m$ yields
-    $\partial\mu_m/\partial M_{ij} = -\mu_m v_{m,i} v_{m,j}$ (contributing
-    $-V\overline{\Lambda}\Lambda V^T$). Projecting onto $v_n$ ($n \neq m$) gives
-    $C_{nm} = -\mu_m F_{nm}(v_n^T E_{ij} v_m)$, while differentiating
-    $v_m^T M v_m = 1$ wrt $M_{ij}$ gives $2 C_{mm} + v_m^T E_{ij} v_m = 0$, so
-    $C_{mm} = -\frac{1}{2} v_{m,i} v_{m,j}$. Collecting
-    $\sum_m \overline{v}_m^T (\partial v_m/\partial M_{ij})$ and symmetrizing
-    gives $-\frac{1}{2} V K_{\mathrm{sym}} V^T$.
+    Let $V$ be a simultaneous $M_k$-orthonormal eigenbasis of $L_k$,
+    $L_k^\down$, and $L_k^\up$ constructed in \Cref{thm:spectral_hodge},
+    partitioned into harmonic, exact, and co-exact columns. On each of the three
+    Hodge subspaces, $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$ acts as
+    follows:
+    \begin{itemize}
+        \item If $h \in \mathcal{H}^k$, then $S_k^\up h = S_k^\down h = 0$, so
+              $A_{k,\tau}^\up h = 0$ (contributing $\{0^{b_k}\}$).
+        \item If $c \in E_\lambda^{\mathrm{coexact}}(L_k)$ ($\lambda > 0$), then
+              $S_k^\down c = 0$ and $S_k^\up c = \lambda M_k c$, so
+              $A_{k,\tau}^\up c = \lambda M_k c$ (leaving both the eigenvector
+              $c$ and eigenvalue $\lambda$ completely invariant to $\tau$).
+        \item If $e \in E_\lambda^{\mathrm{exact}}(L_k)$ ($\lambda > 0$), then
+              $S_k^\up e = 0$ and $S_k^\down e = \lambda M_k e$, so
+              $A_{k,\tau}^\up e = (\tau\lambda) M_k e$ (leaving the eigenvector
+              $e$ unchanged while rescaling the eigenvalue linearly by $\tau$).
+    \end{itemize}
+    Because these three subspaces span $C^k$, this accounts for all $N_k$
+    eigenpairs of $(A_{k,\tau}^\up, M_k)$ and proves \eqref{eq:tau_up_spectrum}.
+    Exchanging the roles of $S_k^\up$ and $S_k^\down$ proves
+    \eqref{eq:tau_down_spectrum}.
 \end{proof}
 
-Now specialize \eqref{eq:generic_gep_ad} to the Hodge eigenproblem
-$S_k v_m = \mu_m M_k v_m$, where $d_{k-1}, d_k$ are constant topological
-matrices and $S_k = M_k d_{k-1} M_{k-1}^{-1} d_{k-1}^T M_k + d_k^T M_{k+1} d_k$
-depends on the three mass matrices $M_{k-1}, M_k, M_{k+1}$, while the right-hand
-GEP metric depends on $M_k$ alone. Let $\overline{S}_k$ and
-$\overline{M}_{k,\mathrm{rhs}}$ denote the two matrices computed from
-\eqref{eq:gep_boxed_grads} with $A = S_k$ and $M = M_k$.
+\Cref{prop:tau_augmented_spectrum} highlights an instructive contrast between
+linear systems and eigenproblems under Hodge augmentation. In a compatible
+linear solve $S_k^\up \phi = f$ (\Cref{thm:tau_augmentation}), the parameter
+$\tau > 0$ cancels out of the exact solution $\phi$ completely. In an
+eigenproblem, $\tau$ leaves both $\mathcal{H}^k$ and the target sub-Laplacian
+branch \emph{algebraically exact}---there is zero penalty approximation error
+introduced into the target eigenvalues or eigenvectors on the discrete cochain
+complex---while rigidly scaling the complementary branch by $\tau$. This yields
+three direct practical consequences:
+\begin{enumerate}
+    \item \emph{Isolating $\mathcal{H}^k$ and balancing the spectral gap:} For
+          any $\tau > 0$, $\ker(A_{k,\tau}^\up) = \mathcal{H}^k$ collapses the
+          mesh-sized zero eigenspace \eqref{eq:up_zero_eigenspace} down to the
+          purely topological dimension $b_k$. Letting $\lambda_1^\up$ and
+          $\lambda_1^\down$ denote the smallest positive eigenvalues of
+          $L_k^\up$ and $L_k^\down$ (when nontrivial), the spectral gap
+          separating $\mathcal{H}^k$ from the nonzero spectrum of
+          $A_{k,\tau}^\up$ is
+          \begin{equation}
+              \lambda_{b_k+1}(A_{k,\tau}^\up, M_k) = \min\left( \lambda_1^\up,\; \tau\,\lambda_1^\down \right).
+          \end{equation}
+          Thus, if the exact and co-exact branches sit on disparate scales
+          (e.g., $\lambda_1^\down \ll \lambda_1^\up$), tuning $\tau$ widens or
+          balances the gap above zero without perturbing $\mathcal{H}^k$ at all.
+    \item \emph{Targeting nonzero sub-Laplacian modes:} To isolate all nonzero
+          co-exact eigenpairs of $S_k^\up$ within a frequency window
+          $(0, \lambda_{\max}]$, any $\tau > \lambda_{\max}/\lambda_1^\down$
+          pushes the entire exact branch $\tau\,\sigma_+(L_k^\down)$ strictly
+          above $\lambda_{\max}$, leaving only $\{0^{b_k}\}$ and the exact
+          co-exact eigenpairs of $S_k^\up$ inside $[0, \lambda_{\max}]$. (The
+          practical trade-off is conditioning: overly large $\tau$ inflates the
+          largest eigenvalue of the exact branch proportionally to $\tau$.)
+    \item \emph{Branch classification and breaking cross-branch degeneracies:}
+          For any computed nonzero eigenpair $(v, \lambda)$ of $A_{k,\tau}^\up$
+          (including the full Hodge Laplacian at $\tau = 1$), the Rayleigh
+          quotient decomposes as
+          \begin{equation}
+              \lambda
+              = \frac{\|d_k v\|_{M_{k+1}}^2}{\|v\|_{M_k}^2}
+                + \tau\,\frac{\|\delta_k v\|_{M_{k-1}}^2}{\|v\|_{M_k}^2}. \label{eq:tau_rayleigh_split}
+          \end{equation}
+          Pure co-exact eigenvectors carry all of their energy in the first term
+          ($\|\delta_k v\|_{M_{k-1}} = 0$,
+          $\|d_k v\|_{M_{k+1}}^2 = \lambda\|v\|_{M_k}^2$), whereas pure exact
+          eigenvectors carry all of their energy in the second term
+          ($\|d_k v\|_{M_{k+1}} = 0$,
+          $\tau\|\delta_k v\|_{M_{k-1}}^2 = \lambda\|v\|_{M_k}^2$). Furthermore,
+          if an accidental cross-branch collision occurs at $\tau = 1$
+          (\Cref{rem:spectral_degeneracy}), changing $\tau \neq 1$ separates the
+          colliding exact and co-exact eigenvalues cleanly.
+\end{enumerate}
 
-\begin{corollary}[Mass-matrix sensitivities for Hodge eigenproblems]
-    \label{cor:hodge_eig_mass_grad}
-    Let $W := \delta_k V = M_{k-1}^{-1} d_{k-1}^T M_k V$ collect the auxiliary
-    codifferentials of the eigenvectors. Pushing $\overline{S}_k$ through the
-    definition of $S_k$ gives
-    \begin{align}
-        \overline{M}_{k+1} & = d_k \overline{S}_k d_k^T = (d_k V) \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] (d_k V)^T, \label{eq:eig_grad_M_kp1}                                                                                      \\
-        \overline{M}_{k-1} & = -\delta_k \overline{S}_k \delta_k^T = -W \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] W^T, \label{eq:eig_grad_M_km1}                                                                                      \\
-        \overline{M}_k     & = \overline{S}_k (d_{k-1}\delta_k)^T + (d_{k-1}\delta_k)\overline{S}_k + \overline{M}_{k,\mathrm{rhs}} \nonumber                                                                                                                 \\
-                           & = V \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] (d_{k-1} W)^T + (d_{k-1} W) \left[ \overline{\Lambda} + \frac{1}{2} F \odot (P - P^T) \right] V^T + \overline{M}_{k,\mathrm{rhs}}. \label{eq:eig_grad_M_k}
-    \end{align}
-    If only the first $r$ eigenpairs $U \in \mathbb{R}^{N_k \times r}$ are
-    computed by an iterative solver, restricting indices $m, n \le r$ in
-    \eqref{eq:gep_boxed_grads} and
-    \eqref{eq:eig_grad_M_kp1}--\eqref{eq:eig_grad_M_k} corresponds to replacing
-    the full sensitivities $\overline{S}_k$ and $\overline{M}_{k,\mathrm{rhs}}$
-    by their oblique subspace projections $P'\overline{S}_k P'^T$ and
-    $P'\overline{M}_{k,\mathrm{rhs}} P'^T$ with $P' := U U^T M_k$ (see
-    \cite{Kasim2020} for Krylov recovery of unresolved-mode contributions).
-\end{corollary}
+\subsection{Boundary conditions in Hodge eigenproblems}
+\label{sec:spectrum_bc}
+
+We now specialize the spectral theory of
+\Cref{sec:spectrum_gep,sec:spectrum_hodge_iso,sec:spectrum_sublaplacian} to
+simplicial complexes with nonempty boundary $\partial K$, connecting the
+homogeneous boundary framework of \Cref{sec:bc} and the inhomogeneous affine
+framework of \Cref{sec:bc_inhomogeneous} to Hodge eigenproblems.
+
+\paragraph{Unified homogeneous boundary conditions on the relative complex.}
+
+Choose any boundary subcomplex $\Gamma_T \subseteq \partial K$ on which
+homogeneous relative boundary conditions are imposed, leaving the complementary
+boundary simplices free to carry homogeneous absolute boundary conditions
+(\Cref{sec:bc_relative_complex}). Purely absolute ($\Gamma_T = \varnothing$),
+purely relative ($\Gamma_T = \partial K$), and mixed homogeneous boundary
+conditions ($\varnothing \subsetneq \Gamma_T \subsetneq \partial K$) are all
+captured by a single generalized eigenproblem on the boundary-restricted
+relative complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$:
+\begin{equation}
+    S_k^\Gamma V = M_k^\Gamma V \Lambda, \qquad V^T M_k^\Gamma V
+                 = I_{N_k^\free}. \label{eq:bc_gep}
+\end{equation}
+Because $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ is a well-posed finite
+cochain complex with SPD mass matrices (\Cref{prop:relative_complex}), every
+result of
+\Cref{sec:spectrum_gep,sec:spectrum_hodge_iso,sec:spectrum_sublaplacian} holds
+verbatim for \eqref{eq:bc_gep}:
+\begin{itemize}
+    \item all $N_k^\free$ eigenvalues are real and nonnegative, and the zero
+          eigenspace equals the relative harmonic space
+          $\mathcal{H}_\Gamma^k = \ker(S_k^\Gamma)$ of dimension
+          $b_k^\Gamma = b_k(K, \Gamma_T)$ (\Cref{cor:bc_hodge});
+    \item the spectral Hodge decomposition (\Cref{thm:spectral_hodge}) and
+          cross-degree isospectrality (\Cref{thm:cross_degree_isospectrality})
+          hold on the restricted complex, so
+          $\sigma_+(L_k^\Gamma) = \sigma_+((L_{k-1}^\Gamma)^\up) \sqcup \sigma_+((L_k^\Gamma)^\up)$
+          (and in particular \Cref{tab:spectral_coupling_2d_3d} applies to any
+          homogeneous boundary partition $\Gamma_T$);
+    \item $\tau$-augmentation (\Cref{prop:tau_augmented_spectrum}) rescales the
+          complementary restricted sub-Laplacian branch linearly while leaving
+          $\mathcal{H}_\Gamma^k$ and the target restricted branch exact; and
+    \item each zero-extended eigenvector
+          $\widehat{v} := R_k v \in C_\Gamma^k(K)$ (together with its
+          zero-extended codifferential
+          $\widehat{w} := R_{k-1}\delta_k^\Gamma v \in C_\Gamma^{k-1}(K)$)
+          satisfies homogeneous relative boundary conditions
+          $Q_k^T\widehat{v} = 0$, $Q_{k-1}^T\widehat{w} = 0$ on $\Gamma_T$ and
+          homogeneous absolute boundary conditions on $\Gamma_N$.
+\end{itemize}
+
+\paragraph{Why restricting before assembly is critical for eigenproblems.}
+
+In \Cref{sec:bc_restriction_warning}, \Cref{prop:restrict_first} showed that for
+linear systems with $k \ge 1$, slicing the full-complex weak Laplacian after
+assembly ($R_k^T S_k R_k$) disagrees with the true relative-complex operator
+$S_k^\Gamma$ because $R_k^T S_k^\down R_k \neq (S_k^\Gamma)^\down$. In an
+eigenproblem, replacing $(S_k^\Gamma, M_k^\Gamma)$ by the naive sliced pencil
+$(R_k^T S_k R_k, M_k^\Gamma)$ causes three distinct spectral failures.
+
+\begin{proposition}[Spectral failure of slicing after assembly]
+    \label{prop:spectral_restrict_first}
+    Let $\Gamma_T \subseteq \partial K$ be a boundary subcomplex, and order all
+    generalized eigenvalues in nondecreasing order.
+    \begin{enumerate}
+        \item For the standalone up-Laplacian $S_k^\up$ (including the scalar
+              Laplacian $S_0$), $R_k^T S_k^\up R_k = (S_k^\Gamma)^\up$ by
+              \eqref{eq:up_restriction_commutes}, so slicing after assembly
+              produces the exact same eigenproblem and spectrum.
+        \item For the full Hodge Laplacian $S_k$ and down-Laplacian $S_k^\down$
+              ($k \ge 1$):
+              \begin{enumerate}[label=(\alph*)]
+                  \item \emph{Systematic eigenvalue overestimation:} Every
+                        eigenvalue of the sliced pencil dominates the
+                        corresponding eigenvalue of the relative-complex pencil:
+                        \begin{equation}
+                            \begin{aligned}
+                                \lambda_i\bigl( R_k^T S_k R_k,\, M_k^\Gamma \bigr)       & \ge \lambda_i\bigl( S_k^\Gamma,\, M_k^\Gamma \bigr),        \\
+                                \lambda_i\bigl( R_k^T S_k^\down R_k,\, M_k^\Gamma \bigr) & \ge \lambda_i\bigl( (S_k^\Gamma)^\down,\, M_k^\Gamma \bigr)
+                            \end{aligned}
+                            \label{eq:sliced_eig_overestimate}
+                        \end{equation}
+                        for all $i = 1, \dots, N_k^\free$.
+                  \item \emph{Corrupted harmonic eigenspace:} The zero
+                        eigenspace of $R_k^T S_k R_k$ is
+                        \begin{equation}
+                            \ker(R_k^T S_k R_k) = \left\{ \phi_\free \in C^k(K, \Gamma_T) : R_k\phi_\free \in \mathcal{H}_{\mathrm{abs}}^k \right\}, \label{eq:sliced_kernel}
+                        \end{equation}
+                        whose dimension satisfies
+                        $\dim\ker(R_k^T S_k R_k) \le b_k(K)$ and in general does
+                        not equal $b_k(K, \Gamma_T)$.
+                  \item \emph{Loss of spectral Hodge decoupling:} At
+                        intermediate degrees $1 \le k < n$, the sliced up and
+                        down components fail in general to annihilate each
+                        other:
+                        \begin{equation}
+                            (R_k^T S_k^\up R_k)(M_k^\Gamma)^{-1}(R_k^T S_k^\down R_k) \neq 0, \label{eq:sliced_noncommuting}
+                        \end{equation}
+                        destroying both the spectral Hodge decomposition and
+                        cross-degree isospectrality.
+              \end{enumerate}
+    \end{enumerate}
+\end{proposition}
 
 \begin{proof}
-    By the chain rule, the contribution of $S_k(M_{k-1}, M_k, M_{k+1})$ to the
-    $(i,j)$ entry of any mass sensitivity $\overline{M}_q$ is
-    $\sum_{a,b} [\overline{S}_k]_{ab} \, \partial[S_k]_{ab}/\partial[M_q]_{ij}$.
-    Differentiating $S_k$ entrywise using
-    $\partial(M_{k-1}^{-1})/\partial[M_{k-1}]_{ij} = -M_{k-1}^{-1} E_{ij} M_{k-1}^{-1}$
-    gives
-    \begin{align*}
-        \frac{\partial [S_k]_{ab}}{\partial [M_{k+1}]_{ij}} & = [d_k^T E_{ij} d_k]_{ab} = [d_k]_{ia} [d_k]_{jb},                                                                                            \\
-        \frac{\partial [S_k]_{ab}}{\partial [M_{k-1}]_{ij}} & = -[M_k d_{k-1} M_{k-1}^{-1} E_{ij} M_{k-1}^{-1} d_{k-1}^T M_k]_{ab} = -[\delta_k^T E_{ij} \delta_k]_{ab} = -[\delta_k]_{ia} [\delta_k]_{jb}, \\
-        \frac{\partial [S_k]_{ab}}{\partial [M_k]_{ij}}     & = [E_{ij} d_{k-1}\delta_k + \delta_k^T d_{k-1}^T E_{ij}]_{ab} = \delta_{ia} [d_{k-1}\delta_k]_{jb} + [d_{k-1}\delta_k]_{ia} \delta_{jb}.
-    \end{align*}
-    Contracting each expression with $[\overline{S}_k]_{ab}$ and substituting
-    $\delta_k V = W$ produces
-    \eqref{eq:eig_grad_M_kp1}--\eqref{eq:eig_grad_M_k}; note that all three
-    formulas remain already symmetric whenever $\overline{S}_k$ is symmetric.
+    Part~(1) is an immediate consequence of \eqref{eq:up_restriction_commutes}.
+
+    For part~(2a), define the two Rayleigh quotients on
+    $C^k(K, \Gamma_T) \setminus \{0\}$ by
+    \begin{equation}
+        \mathcal{R}_k^{\mathrm{sliced}}(v)
+        := \frac{v^T (R_k^T S_k R_k) v}{v^T M_k^\Gamma v}, \qquad \mathcal{R}_k^\Gamma(v)
+        := \frac{v^T S_k^\Gamma v}{v^T M_k^\Gamma v}.
+    \end{equation}
+    By the Loewner inequality $R_k^T S_k^\down R_k \succeq (S_k^\Gamma)^\down$
+    established in \Cref{rem:restrict_first_variational}
+    \eqref{eq:down_loewner_order} and the equality
+    $R_k^T S_k^\up R_k = (S_k^\Gamma)^\up$, we have
+    $R_k^T S_k R_k \succeq S_k^\Gamma$, so
+    $\mathcal{R}_k^{\mathrm{sliced}}(v) \ge \mathcal{R}_k^\Gamma(v)$ for every
+    nonzero $v \in C^k(K, \Gamma_T)$. Fix any $i \in \{1, \dots, N_k^\free\}$
+    and any $i$-dimensional subspace $U \subseteq C^k(K, \Gamma_T)$. Taking the
+    maximum over $v \in U \setminus \{0\}$ preserves this pointwise inequality,
+    and bounding the right-hand side below by its minimum over all
+    $i$-dimensional subspaces $U' \subseteq C^k(K, \Gamma_T)$ gives
+    \begin{equation}
+        \max_{v \in U \setminus \{0\}} \mathcal{R}_k^{\mathrm{sliced}}(v)
+        \ge \max_{v \in U \setminus \{0\}} \mathcal{R}_k^\Gamma(v)
+        \ge \min_{\substack{U' \subseteq C^k(K, \Gamma_T) \\ \dim U' = i}} \; \max_{v \in U' \setminus \{0\}} \mathcal{R}_k^\Gamma(v)
+        =   \lambda_i\bigl( S_k^\Gamma,\, M_k^\Gamma \bigr),
+    \end{equation}
+    where the final equality is the Courant--Fischer min--max formula
+    \eqref{eq:courant_fischer} applied to $(S_k^\Gamma, M_k^\Gamma)$. Because
+    this lower bound holds for every $i$-dimensional subspace $U$, taking the
+    minimum over all such $U$ on the left-hand side and applying
+    \eqref{eq:courant_fischer} to $(R_k^T S_k R_k, M_k^\Gamma)$ yields
+    \begin{equation}
+        \lambda_i\bigl( R_k^T S_k R_k,\, M_k^\Gamma \bigr)
+        =   \min_{\substack{U \subseteq C^k(K, \Gamma_T) \\ \dim U = i}} \; \max_{v \in U \setminus \{0\}} \mathcal{R}_k^{\mathrm{sliced}}(v)
+        \ge \lambda_i\bigl( S_k^\Gamma,\, M_k^\Gamma \bigr),
+    \end{equation}
+    establishing the first inequality in \eqref{eq:sliced_eig_overestimate}.
+    Repeating the identical steps with
+    $R_k^T S_k^\down R_k \succeq (S_k^\Gamma)^\down$ gives the second
+    inequality.
+
+    For part~(2b), because $S_k$ is SPSD, $R_k^T S_k R_k$ is also SPSD, and
+    \Cref{lem:spsd_quadratic_form} gives
+    \begin{equation}
+        \phi_\free \in                 \ker(R_k^T S_k R_k) \;
+                   \Longleftrightarrow \; (R_k\phi_\free)^T S_k (R_k\phi_\free)
+                   =                   0 \;
+                   \Longleftrightarrow \; R_k\phi_\free
+                   \in                 \ker(S_k)
+                   =                   \mathcal{H}_{\mathrm{abs}}^k,
+    \end{equation}
+    proving \eqref{eq:sliced_kernel}. Since $R_k$ is injective,
+    $\dim\ker(R_k^T S_k R_k) = \dim(\img(R_k) \cap \mathcal{H}_{\mathrm{abs}}^k) \le \dim\mathcal{H}_{\mathrm{abs}}^k = b_k(K)$.
+    In continuum terms, as shown by the half-restricted AFW system
+    \eqref{eq:bc_mixed_half_restricted}, $R_k^T S_k R_k$ simultaneously imposes
+    $\trt u = 0$ and $\trn u = 0$ on $|\Gamma_T|$, over-constraining the
+    eigenvectors on $|\Gamma_T|$.
+
+    For part~(2c), consider first the case where $M_k$ is diagonal, so
+    $R_k^T M_k Q_k = 0$ and $(M_k^\Gamma)^{-1} R_k^T M_k = R_k^T$. Inserting
+    $R_k R_k^T = I_{N_k} - Q_k Q_k^T$ \eqref{eq:selector_identities} together
+    with $d_k d_{k-1} = 0$ and $Q_k^T d_{k-1} = d_{k-1}^{\Gamma_T} Q_{k-1}^T$
+    \eqref{eq:bc_commuting_injection} gives
+    \begin{equation}
+        \begin{aligned}
+            d_k^\Gamma (M_k^\Gamma)^{-1} (R_k^T M_k d_{k-1}) & = R_{k+1}^T d_k (R_k R_k^T) d_{k-1} = R_{k+1}^T d_k (I_{N_k} - Q_k Q_k^T) d_{k-1} \\
+                                                             & = -(R_{k+1}^T d_k Q_k)\, d_{k-1}^{\Gamma_T} Q_{k-1}^T.
+        \end{aligned}
+    \end{equation}
+    Multiplying on the left by $(d_k^\Gamma)^T M_{k+1}^\Gamma$ and on the right
+    by $M_{k-1}^{-1} d_{k-1}^T M_k R_k$ yields
+    \begin{equation}
+        (R_k^T S_k^\up R_k)(M_k^\Gamma)^{-1}(R_k^T S_k^\down R_k) = -(d_k^\Gamma)^T M_{k+1}^\Gamma (R_{k+1}^T d_k Q_k)\, d_{k-1}^{\Gamma_T} \bigl( Q_{k-1}^T M_{k-1}^{-1} d_{k-1}^T M_k R_k \bigr),
+    \end{equation}
+    which fails to vanish whenever constrained $k$-simplices in $\Gamma_T$ lie
+    on the boundary of free $(k + 1)$-simplices ($R_{k+1}^T d_k Q_k \neq 0$ and
+    $d_{k-1}^{\Gamma_T} \neq 0$) and constrained $(k - 1)$-simplices in
+    $\Gamma_T$ are faces of free $k$-simplices
+    ($Q_{k-1}^T d_{k-1}^T M_k R_k \neq 0$). When $M_k$ is non-diagonal,
+    off-diagonal boundary--interior couplings $R_k^T M_k Q_k \neq 0$ introduce
+    additional nonvanishing cross-terms.
 \end{proof}
 
-\paragraph{Degenerate eigenvalues and the harmonic cluster.}
+\paragraph{Continuum Poincar\'e--Lefschetz spectral duality versus fixed-mesh
+    algebra.}
 
-A crucial caveat in \Cref{prop:gep_reverse_grad} is that
-$F_{nm} = (\mu_m - \mu_n)^{-1}$ becomes singular whenever two eigenvalues
-coincide. This is an intrinsic geometric obstruction, not an algebraic accident:
-at an $m$-fold repeated eigenvalue (most notably the zero eigenspace
-$\mathcal{H}^k$ whenever $b_k \ge 2$), individual eigenvectors are determined
-only up to arbitrary orthogonal rotations $H \mapsto H Q$ ($Q \in O(b_k)$), so
-column-by-column derivatives $\partial h_i/\partial M_{pq}$ do not exist.
-Practical eigensolver wrappers sometimes regularize $F_{nm}$ via Lorentzian
-broadening $\Delta_{mn}/(\Delta_{mn}^2 + \varepsilon)$ \cite{LiaoEtAl2019} or
-zero out intra-cluster terms $F_{nm} = 0$ when $\mu_m = \mu_n$. Zeroing
-intra-cluster $F_{nm}$ is actually \emph{exact} whenever the objective
-$\mathcal{L}$ is invariant under orthogonal basis rotations $H \mapsto H Q$
-within the cluster (for instance, when $\mathcal{L}$ depends on $H$ only through
-the basis-invariant projector $P_H = H H^T M_k$), provided all modes up to the
-spectral gap $\mu_{b_k+1} > 0$ are resolved---or even better, without needing
-the rest of the spectrum at all, by differentiating through the linear nullspace
-equations as we derive next.
-
-\subsection{Reverse-mode differentiation of gauge-fixed linear solves}
-\label{sec:spectrum_gauge_ad}
-
-Suppose now that a scalar loss $\mathcal{L}(\phi)$ depends on the solution
-$\phi$ of a compatible, harmonic-gauge-fixed linear solve
+In \Cref{prop:lefschetz_duality}, we saw that on a compact orientable
+$n$-manifold triangulation $K$ with a regular manifold boundary partition
+$(\Gamma_T, \Gamma_N)$, the zero-eigenspace dimensions obey
+$b_k(K, \Gamma_T) = b_{n-k}(K, \Gamma_N)$. In the continuum, the Hodge star
+$\star$ extends this equality to the \emph{entire} spectrum. Using
+\Cref{lem:cont_codiff_star} together with $\star\star u = (-1)^{k(n-k)} u$ on
+$k$-forms, one checks directly that
 \begin{equation}
-    \underbrace{
-    \begin{bmatrix}
-        A & M_k H \\
-        H^T M_k & 0
-    \end{bmatrix}
-    }_{=:\,\mathcal{B}}
-    \begin{bmatrix}
-        \phi    \\
-        \lambda
-    \end{bmatrix}
-    = \begin{bmatrix}
-          f \\
-          0
-      \end{bmatrix},
-    \qquad A H = 0, \qquad H^T M_k H = I_{b_k}, \label{eq:ad_forward_kkt}
+    \star(d\delta u) = \delta d(\star u), \qquad \star (\delta d u)
+                     = d\delta(\star u), \qquad \star (L_k u)
+                     = L_{n-k}(\star u),
 \end{equation}
-where $A$ denotes $S_k$, $A_{k,\tau}^\up$, or $A_{k,\tau}^\down$ (assumed to
-maintain constant rank locally, i.e.\ $\mu_{b_k+1} > 0$), and $f$ is compatible
-($H^T f = 0$, so $\lambda = 0$ at the forward evaluation point). Given the
-upstream gradient
-$\overline{\phi} := \partial\mathcal{L}/\partial\phi \in \mathbb{R}^{N_k}$, how
-do we compute $\overline{f}$, $\overline{A}$, and the mass sensitivities
-$\overline{M}_{k-1}, \overline{M}_k, \overline{M}_{k+1}$?
+and by \eqref{eq:cont_normal_trace} and \eqref{eq:cont_codiff_star},
+$u \mapsto \star u$ swaps the homogeneous relative pair ($\trt u = 0$,
+$\trt(\delta u) = 0$) with the homogeneous absolute pair ($\trn(\star u) = 0$,
+$\trn(d(\star u)) = 0$). Because $\star$ is an $L^2$-isometry, the continuum
+Hodge Laplacians $L_k$ with relative conditions on $|\Gamma_T|$ and $L_{n-k}$
+with relative conditions on $|\Gamma_N|$ have the exact same spectrum (with
+exact and co-exact branches interchanged).
 
-One should \emph{not} backpropagate through the eigensolver that produced $H$:
-doing so would encounter $0 - 0 = 0$ gaps inside $\mathcal{H}^k$ and require
-every nonzero eigenvector of $A$ in \eqref{eq:gep_boxed_grads}! Because $\phi$
-in \eqref{eq:ad_forward_kkt} is the basis-invariant minimum-$M_k$-norm
-representative (\Cref{cor:kkt_consistency_gauge,rem:kkt_basis_invariance}), it
-depends only on the \emph{subspace} $\ker(A) = \img(H)$, whose motion is
-completely captured by differentiating $A H = 0$.
+On a fixed simplicial mesh, however, it is important not to conflate this
+continuum duality with the discrete cross-degree isospectrality of
+\Cref{thm:cross_degree_isospectrality}:
+\begin{itemize}
+    \item \emph{Same-complex cross-degree isospectrality}
+          (\Cref{thm:cross_degree_isospectrality}),
+          $\sigma_+(L_k^\Gamma) = \sigma_+((L_{k-1}^\Gamma)^\up) \sqcup \sigma_+((L_k^\Gamma)^\up)$,
+          relies solely on $d^\Gamma$ and $\delta^\Gamma$ inside a single
+          restricted complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ and
+          therefore holds \emph{algebraically to machine precision on every
+          fixed mesh}.
+    \item \emph{Poincar\'e--Lefschetz spectral duality between primal
+          complexes:} Comparing $(S_k^{(K, \Gamma_T)}, M_k^{(K, \Gamma_T)})$
+          against $(S_{n-k}^{(K, \Gamma_N)}, M_{n-k}^{(K, \Gamma_N)})$ on the
+          same primal triangulation $K$ matches the \emph{zero-eigenspace
+          dimensions} algebraically on every manifold triangulation
+          (\Cref{prop:lefschetz_duality}), but the \emph{nonzero} eigenvalues do
+          \emph{not} coincide algebraically on a fixed primal mesh in either
+          FEEC or primal-only DEC. Indeed, $L_k^{(K, \Gamma_T)}$ acts on primal
+          $k$-simplices in $K \setminus \Gamma_T$, whereas
+          $L_{n-k}^{(K, \Gamma_N)}$ acts on primal $(n - k)$-simplices in
+          $K \setminus \Gamma_N$; their matrix dimensions need not even match
+          (for instance, on a 2D mesh with $\Gamma_T = \varnothing$ and
+          $\Gamma_N = \partial K$, $N_0 = |V| \neq N_2 = |F|$, so
+          $L_0^{\mathrm{abs}}$ and $L_2^{\mathrm{rel}}$ do not even have the
+          same number of eigenvalues). Thus primal-to-primal
+          Poincar\'e--Lefschetz spectral duality holds only asymptotically under
+          mesh refinement $h \to 0$.
+    \item \emph{Exact fixed-mesh duality via the complementary dual complex:} To
+          obtain an \emph{exact} algebraic counterpart of continuum Hodge-star
+          spectral duality on a fixed mesh, one must pair the restricted primal
+          complex $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ not with
+          another primal complex, but with its complementary \emph{dual} cochain
+          complex $(\widetilde{C}^\bullet, \widetilde{d}, \widetilde{M})$.
+          Specifically, set $\widetilde{C}^j := \mathbb{R}^{N_{n-j}^\free}$ (in
+          DEC, cochains on the dual $j$-cells in one-to-one correspondence with
+          the free primal $(n - j)$-simplices of $K \setminus \Gamma_T$, whose
+          boundary conditions reverse the roles of $\Gamma_T$ and $\Gamma_N$),
+          define the dual coboundary operators
+          $\widetilde{d}_j := (-1)^j (d_{n-j-1}^\Gamma)^T$ (satisfying
+          $\widetilde{d}_{j+1}\widetilde{d}_j = -(d_{n-j-1}^\Gamma d_{n-j-2}^\Gamma)^T = 0$),
+          and equip $\widetilde{C}^j$ with the inverse mass matrix
+          $\widetilde{M}_j := (M_{n-j}^\Gamma)^{-1}$ (in DEC, the inverse Hodge
+          star $(\star_{n-j}^\Gamma)^{-1}$, consistent with
+          \Cref{rem:dual_space}). Direct expansion of the dual codifferential
+          $\widetilde{\delta}_j := \widetilde{M}_{j-1}^{-1}\widetilde{d}_{j-1}^T \widetilde{M}_j$
+          and dual strong Hodge Laplacian
+          $\widetilde{L}_{n-k} := \widetilde{L}_{n-k}^\down + \widetilde{L}_{n-k}^\up$
+          gives the exact similarity identities
+          \begin{equation}
+              \begin{aligned}
+                  \widetilde{L}_{n-k}^\up   & = \widetilde{\delta}_{n-k+1}\widetilde{d}_{n-k} = M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} (d_{k-1}^\Gamma)^T = M_k^\Gamma (L_k^\Gamma)^\down (M_k^\Gamma)^{-1}, \\
+                  \widetilde{L}_{n-k}^\down & = \widetilde{d}_{n-k-1}\widetilde{\delta}_{n-k} = (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma (M_k^\Gamma)^{-1} = M_k^\Gamma (L_k^\Gamma)^\up (M_k^\Gamma)^{-1},
+              \end{aligned}
+              \label{eq:primal_dual_similarity}
+          \end{equation}
+          and hence
+          $\widetilde{L}_{n-k} = M_k^\Gamma L_k^\Gamma (M_k^\Gamma)^{-1}$.
+          Because similar matrices share the exact same eigenvalues (with
+          multiplicities), the primal $k$-Laplacian $L_k^\Gamma$ and the dual
+          $(n - k)$-Laplacian $\widetilde{L}_{n-k}$ are algebraically
+          isospectral on every fixed mesh, with their exact and co-exact
+          branches interchanged.
+\end{itemize}
 
-\paragraph{Step 1: The adjoint KKT solve.}
+\paragraph{Why inhomogeneous boundary conditions do not define an eigenproblem.}
 
-Define the adjoint vector $p \in \mathbb{R}^{N_k}$ and adjoint multiplier
-$\eta \in \mathbb{R}^{b_k}$ by solving one linear system with the \emph{same}
-matrix $\mathcal{B}$:
-\begin{equation}
-    \begin{bmatrix}
-        A       & M_k H \\
-        H^T M_k & 0
-    \end{bmatrix}
-    \begin{bmatrix}
-        p    \\
-        \eta
-    \end{bmatrix}
-    = \begin{bmatrix}
-          \overline{\phi} \\
-          0
-      \end{bmatrix}.
-    \label{eq:ad_adjoint_kkt}
-\end{equation}
-By \eqref{eq:kkt_multiplier_formula}, $\eta = H^T \overline{\phi}$; denote the
-resulting harmonic vector by
-\begin{equation}
-    h_\eta :=  H \eta
-           =   H H^T \overline{\phi}
-           \in \mathcal{H}^k. \label{eq:ad_h_eta_def}
-\end{equation}
-For any scalar input entry $\theta$ (whether $f_i$, $[M_k]_{ij}$, or $A_{ij}$),
-suppose differentiating \eqref{eq:ad_forward_kkt} wrt $\theta$ puts the forward
-tangent into the block form
-\begin{equation}
-    \mathcal{B} \begin{bmatrix}
-                    \partial\phi/\partial\theta    \\
-                    \partial\lambda/\partial\theta
-                \end{bmatrix}
-    = \begin{bmatrix}
-          r_1(\theta) \\
-          r_2(\theta)
-      \end{bmatrix}.
-    \label{eq:ad_generic_tangent}
-\end{equation}
-Then, because $\mathcal{B}^T = \mathcal{B}$, the chain rule immediately
-contracts \eqref{eq:ad_generic_tangent} against $(p, \eta)$ without ever
-computing $\partial\phi/\partial\theta$:
-\begin{equation}
-    \frac{\partial\mathcal{L}}{\partial\theta} = \overline{\phi}^T \frac{\partial\phi}{\partial\theta}
-                                               = \begin{bmatrix}
-                                                     \overline{\phi}^T & 0
-                                                 \end{bmatrix}
-    \begin{bmatrix}
-        \partial\phi/\partial\theta    \\
-        \partial\lambda/\partial\theta
-    \end{bmatrix}
-    = \begin{bmatrix}
-          p^T & \eta^T
-      \end{bmatrix}
-    \mathcal{B}
-    \begin{bmatrix}
-        \partial\phi/\partial\theta    \\
-        \partial\lambda/\partial\theta
-    \end{bmatrix}
-    = p^T r_1(\theta) + \eta^T r_2(\theta). \label{eq:ad_contraction_rule}
-\end{equation}
-All that remains is to read off $r_1(\theta)$ and $r_2(\theta)$ for each input!
+A natural question after \Cref{sec:bc_inhomogeneous} is whether one can also
+formulate an eigenvalue problem for the Hodge Laplacian under nonzero
+inhomogeneous boundary data $(\phi_\con, \psi_\con, \ell_{k-1}, \ell_k)$ on
+$(\Gamma_T, \Gamma_N)$. The answer is \emph{no}: inhomogeneous boundary
+conditions break the linearity required of an eigenproblem and instead yield a
+shifted linear boundary-value problem. Specifically, an eigenvalue problem
+$T v = \lambda v$ must be posed on a \emph{linear subspace} (containing $0$ and
+closed under scalar multiplication $v \mapsto c v$), so that eigenvectors are
+invariant to nonzero scaling and nontrivial solutions exist only at discrete
+eigenvalues $\lambda$. By contrast, prescribing nonzero relative boundary data
+$Q_k^T \phi = \phi_\con$, $Q_{k-1}^T \psi = \psi_\con$ restricts $(\psi, \phi)$
+to the \emph{affine} trial set
+$\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$ of
+\Cref{sec:bc_inhom_affine} (which does not contain $0$ and is not closed under
+scaling), while nonzero absolute boundary loads $(\ell_{k-1}, \ell_k)$ add
+inhomogeneous forcing terms to the balance equations
+\eqref{eq:inhom_unbordered_aux}--\eqref{eq:inhom_unbordered_primary}.
 
-\paragraph{Step 2: Gradient with respect to $f$.}
-
-Holding $A$ and $M_k$ fixed (so $H$ is also constant) and differentiating
-$A\phi + M_k H\lambda = f$ and $H^T M_k \phi = 0$ with respect to $f_i$ gives
-$r_1(f_i) = e_i$ and $r_2(f_i) = 0$. Equation \eqref{eq:ad_contraction_rule}
-gives $\overline{f}_i = p^T e_i = p_i$, i.e.\ $\overline{f} = p$.
-
-\paragraph{Step 3: Explicit gauge-metric path with respect to $M_k$ (holding $A$
-    fixed).}
-
-Just as in \Cref{sec:spectrum_eig_grad}, $M_k$ enters \eqref{eq:ad_forward_kkt}
-in two ways: implicitly inside $A = S_k$, and explicitly as the gauge metric in
-$M_k H$ and $H^T M_k \phi = 0$. Hold $A$ fixed and differentiate
-\eqref{eq:ad_forward_kkt} wrt $[M_k]_{ij}$, using $\lambda = 0$:
-\begin{align}
-    A \frac{\partial\phi}{\partial [M_k]_{ij}} + M_k H \frac{\partial\lambda}{\partial [M_k]_{ij}}                                        & = 0  &  & \Longrightarrow \quad r_1([M_k]_{ij}) = 0, \\
-    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi + H^T E_{ij} \phi + H^T M_k \frac{\partial\phi}{\partial [M_k]_{ij}} & = 0.
-\end{align}
-Observe what happens to the first term in the second line: because $A$ is held
-fixed, $A H = 0$ gives $A(\partial H/\partial [M_k]_{ij}) = 0$, meaning every
-column of $\partial H/\partial [M_k]_{ij}$ still lies \emph{inside}
-$\ker(A) = \img(H)$, i.e.\
-$\partial H/\partial [M_k]_{ij} = H C$ for some
-$C \in \mathbb{R}^{b_k \times b_k}$. Since $H^T M_k \phi = 0$, we have
-\begin{equation}
-    \left( \frac{\partial H}{\partial [M_k]_{ij}} \right)^T M_k \phi = C^T (H^T M_k \phi)
-                                                                     = 0!
-\end{equation}
-Hence $r_2([M_k]_{ij}) = -H^T E_{ij} \phi$. Plugging $r_1 = 0$ and
-$r_2 = -H^T E_{ij}\phi$ into \eqref{eq:ad_contraction_rule} gives
-$-\eta^T H^T E_{ij}\phi = -h_{\eta,i}\phi_j$, and symmetrizing over $(i,j)$
-yields the explicit gauge-metric contribution
-\begin{equation}
-    \overline{M}_{k,\mathrm{gauge}} = -\frac{1}{2}\left( h_\eta \phi^T + \phi h_\eta^T \right). \label{eq:ad_M_gauge_term}
-\end{equation}
-
-\paragraph{Step 4: Operator path with respect to $A$ (moving nullspace).}
-
-Now hold $M_k$ and $f$ fixed and differentiate \eqref{eq:ad_forward_kkt} wrt
-$A_{ij}$ (again using $\lambda = 0$):
-\begin{align}
-    E_{ij}\phi + A\frac{\partial\phi}{\partial A_{ij}} + M_k H \frac{\partial\lambda}{\partial A_{ij}}          & = 0 &  & \Longrightarrow \quad r_1(A_{ij}) = -E_{ij}\phi,                                                                        \\
-    \left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi + H^T M_k \frac{\partial\phi}{\partial A_{ij}} & = 0 &  & \Longrightarrow \quad r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T M_k \phi. \label{eq:ad_r2_raw}
-\end{align}
-Here $A$ varies, so $\ker(A)$ tilts and $r_2(A_{ij})$ does \emph{not} vanish. To
-eliminate $\partial H/\partial A_{ij}$ without differentiating an eigensolver,
-introduce one auxiliary vector $w \in \mathbb{R}^{N_k}$ via the gauge-fixed
-solve
-\begin{equation}
-    \begin{bmatrix}
-        A       & M_k H \\
-        H^T M_k & 0
-    \end{bmatrix}
-    \begin{bmatrix}
-        w \\
-        0
-    \end{bmatrix}
-    = \begin{bmatrix}
-          M_k \phi \\
-          0
-      \end{bmatrix},
-    \label{eq:ad_auxiliary_w}
-\end{equation}
-which is guaranteed compatible (zero multiplier, so $A w = M_k\phi$) because
-$H^T(M_k\phi) = 0$ from \eqref{eq:ad_forward_kkt}. Differentiating $A H = 0$ wrt
-$A_{ij}$ gives $E_{ij} H + A(\partial H/\partial A_{ij}) = 0$. Substituting
-$M_k\phi = A w$ into \eqref{eq:ad_r2_raw} and using $A^T = A$ and
-$E_{ij}^T = E_{ji}$ gives
-\begin{equation}
-    r_2(A_{ij}) = -\left( \frac{\partial H}{\partial A_{ij}} \right)^T A w
-                = -\left( A \frac{\partial H}{\partial A_{ij}} \right)^T w
-                = (E_{ij} H)^T w
-                = H^T E_{ji} w.
-\end{equation}
-Substituting $r_1(A_{ij}) = -E_{ij}\phi$ and $r_2(A_{ij}) = H^T E_{ji} w$ into
-\eqref{eq:ad_contraction_rule} yields the unsymmetrized sensitivity
-$-p^T E_{ij}\phi + \eta^T H^T E_{ji} w = -p_i\phi_j + w_i h_{\eta,j}$, and
-symmetrizing $\frac{1}{2}(\overline{A}_{ij} + \overline{A}_{ji})$ gives the
-complete closed-form result.
-
-\begin{theorem}[Reverse-mode gradients of a compatible gauge-fixed solve]
-    \label{thm:gauge_solve_reverse_ad}
-    Let $(\phi, \lambda)$ solve \eqref{eq:ad_forward_kkt} for a compatible load
-    $f$ ($\lambda = 0$), let $(p, \eta)$ solve the adjoint KKT system
-    \eqref{eq:ad_adjoint_kkt} for upstream gradient
-    $\overline{\phi} = \partial\mathcal{L}/\partial\phi$, set
-    $h_\eta = H\eta = H H^T \overline{\phi}$, and (whenever $h_\eta \neq 0$) let
-    $w$ solve the auxiliary KKT system \eqref{eq:ad_auxiliary_w}. Then the exact
-    reverse-mode gradients with respect to $f$, $A$, and the explicit gauge
-    metric $M_k$ are
-    \begin{equation}
-        \boxed{
-    \begin{aligned}
-        \overline{f} &= p, \\
-        \overline{A} &= -\frac{1}{2}\left(p\phi^T + \phi p^T\right)
-                        + \frac{1}{2}\left(h_\eta w^T + w h_\eta^T\right), \\
-        \overline{M}_{k,\mathrm{gauge}} &= -\frac{1}{2}\left(h_\eta \phi^T + \phi h_\eta^T\right).
-    \end{aligned}
-    } \label{eq:ad_boxed_generic}
-    \end{equation}
-\end{theorem}
-
-\begin{corollary}[Simplification for gauge-invariant objectives]
-    \label{cor:gauge_invariant_ad}
-    If the objective is invariant along the harmonic space,
-    $\mathcal{L}(\phi + H z) = \mathcal{L}(\phi)$ for all
-    $z \in \mathbb{R}^{b_k}$ (for instance when $\mathcal{L}$ depends on $\phi$
-    only through $d_k\phi$ or $\delta_k\phi$), then $H^T \overline{\phi} = 0$,
-    so $\eta = 0$ and $h_\eta = 0$. In that case no auxiliary $w$-solve is
-    needed, $\overline{M}_{k,\mathrm{gauge}} = 0$, and
-    $\overline{A} = -\frac{1}{2}(p\phi^T + \phi p^T)$.
-\end{corollary}
-
-\paragraph{Step 5: Sparse mass-matrix sensitivities for AFW mixed Hodge solves.}
-
-Finally, when $A = S_k$ is solved via the sparse $3 \times 3$ AFW mixed system
-\eqref{eq:afw_harmonic_kkt}, we never form $S_k$ or the dense matrix
-$\overline{S}_k = \overline{A}$. Instead, the three $3 \times 3$ AFW solves for
-$\phi$, $p$, and $w$ automatically return their auxiliary codifferential vectors
-in the first block slot:
-\begin{equation}
-    \psi
-    = \delta_k \phi, \qquad \psi_p
-    = \delta_k p, \qquad \psi_w
-    = \delta_k w \qquad\text{(note: $w$ has RHS $(0, M_k\phi, 0)$ in \eqref{eq:afw_harmonic_kkt})}. \label{eq:ad_afw_auxiliaries}
-\end{equation}
-Pushing $\overline{S}_k = \overline{A}$ from \eqref{eq:ad_boxed_generic} through
-the exact same chain-rule formulas
-$\overline{M}_{k+1} = d_k \overline{S}_k d_k^T$,
-$\overline{M}_{k-1} = -\delta_k \overline{S}_k \delta_k^T$, and
-$\overline{M}_{k,\mathrm{lhs}} = \overline{S}_k(d_{k-1}\delta_k)^T + (d_{k-1}\delta_k)\overline{S}_k$
-of \Cref{cor:hodge_eig_mass_grad}---and using $d_k h_\eta = 0$ and
-$\delta_k h_\eta = 0$ since $h_\eta \in \mathcal{H}^k$---cancels the
-moving-nullspace term completely from both $\overline{M}_{k+1}$ and
-$\overline{M}_{k-1}$!
-
-\begin{corollary}[Sparse mass-matrix gradients for gauge-fixed Hodge solves]
-    \label{cor:afw_mass_sensitivities}
-    For $A = S_k$ with compatible load $f$, the total reverse-mode gradients
-    with respect to $M_{k+1}$, $M_{k-1}$, and $M_k$
-    ($\overline{M}_k = \overline{M}_{k,\mathrm{lhs}} + \overline{M}_{k,\mathrm{gauge}}$)
-    are given in terms of $\phi, p, h_\eta$ and the AFW auxiliary vectors
-    \eqref{eq:ad_afw_auxiliaries} by
-    \begin{equation}
-        \boxed{
-    \begin{aligned}
-        \overline{M}_{k+1}
-        &= -\frac{1}{2}\Bigl((d_k p)(d_k \phi)^T + (d_k \phi)(d_k p)^T\Bigr),
-        \\
-        \overline{M}_{k-1}
-        &= +\frac{1}{2}\Bigl(\psi_p \psi^T + \psi \psi_p^T\Bigr),
-        \\
-        \overline{M}_k
-        &= -\frac{1}{2}\Bigl(
-               p(d_{k-1}\psi)^T + (d_{k-1}\psi)p^T
-               + \phi(d_{k-1}\psi_p)^T + (d_{k-1}\psi_p)\phi^T
-           \Bigr)
-        \\
-        &\quad + \frac{1}{2}\Bigl(
-               h_\eta (d_{k-1}\psi_w - \phi)^T + (d_{k-1}\psi_w - \phi) h_\eta^T
-           \Bigr).
-    \end{aligned}
-    } \label{eq:ad_boxed_mass_grads}
-    \end{equation}
-    For $A_{k,\tau}^\up = S_k^\up + \tau S_k^\down$ (with unscaled
-    $\psi = \delta_k\phi$, $\psi_p = \delta_k p$, $\psi_w = \delta_k w$),
-    multiply $\overline{M}_{k-1}$ and every $d_{k-1}\psi_{( \cdot )}$ term in
-    $\overline{M}_k$ by $\tau$; for
-    $A_{k,\tau}^\down = S_k^\down + \tau S_k^\up$, multiply $\overline{M}_{k+1}$
-    by $\tau$.
-\end{corollary}
-
-In sparse implementations where $M_q = M_q(\theta)$ is assembled from mesh
-vertex coordinates or element material parameters $\theta$, one never
-materializes the outer products $u v^T$ in \eqref{eq:ad_boxed_mass_grads} as
-dense matrices: one evaluates $\frac{1}{2}(u_i v_j + v_i u_j)$ only on the
-sparse nonzero pattern $(i,j)$ of $M_q$ (or accumulates elementwise quadratic
-forms directly during element assembly). Note finally that
-\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities} assume a compatible
-forward problem ($\lambda = 0$) and locally constant nullity $b_k$; if
-$\lambda \neq 0$, additional derivatives of the moving oblique load projector
-\eqref{eq:kkt_projected_rhs} appear, and if a parameter-independent gauge (such
-as fixed DOF constraints) is used in place of $H^T M_k \phi = 0$, the $h_\eta$
-moving-gauge corrections vanish identically.
+Substituting $f = \lambda M_k \phi$ into
+\eqref{eq:inhom_unbordered_aux}--\eqref{eq:inhom_unbordered_primary} and
+applying the affine reduction of \Cref{sec:bc_inhom_mixed} therefore produces a
+shifted inhomogeneous linear system---a discrete \emph{Helmholtz} (or
+\emph{resolvent}) boundary-value problem---governed by the operator
+$S_k^\Gamma - \lambda M_k^\Gamma$ on $C^k(K, \Gamma_T)$ with a
+$\lambda$-dependent lifted right-hand side. Rather than selecting a discrete
+spectrum of allowed $\lambda$, this shifted system admits a \emph{unique}
+solution for every $\lambda \notin \sigma(S_k^\Gamma, M_k^\Gamma)$, and
+encounters a Fredholm compatibility (resonance) condition precisely when
+$\lambda$ coincides with an eigenvalue of the \emph{homogeneous} problem
+\eqref{eq:bc_gep} (generalizing \Cref{prop:inhom_compatibility} from
+$\lambda = 0$ to arbitrary homogeneous eigenvalues). For the same reason, when
+spectral expansions are used to solve problems with inhomogeneous boundary
+conditions, one performs the affine lift
+$\phi = R_k\mathring{\phi} + \phi_\lift$ first and expands the homogeneous
+correction $\mathring{\phi} \in C^k(K, \Gamma_T)$ in the eigenbasis of the
+\emph{homogeneous} problem \eqref{eq:bc_gep}.
 
 % ==============================================================================
 \section{Analytic scope and implementation checklist}
@@ -5265,7 +6186,9 @@ finite-dimensional linear algebra:
           \eqref{eq:bc_ranks};
     \item KKT nonsingularity (\Cref{thm:kkt_nonsingular}), $\tau$-independent
           Hodge augmentation on compatible loads (\Cref{thm:tau_augmentation}),
-          and sparse AFW equivalence (\Cref{cor:afw_kkt_nonsingular});
+          sparse AFW equivalence (\Cref{cor:afw_kkt_nonsingular}), and the
+          fixed-rank reverse-mode AD identities for gauge-fixed linear solves
+          (\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities});
     \item affine inhomogeneous reduction
           (\Cref{prop:inhom_mixed_reduction,cor:inhom_primal_reduction}), lift
           independence (\Cref{prop:lift_independence}), discrete induced trace
@@ -5273,21 +6196,26 @@ finite-dimensional linear algebra:
           compatibility (\Cref{prop:inhom_compatibility}), and inhomogeneous
           sub-Laplacian augmentation
           (\Cref{prop:inhom_up_laplacian,prop:inhom_down_laplacian});
-    \item the fixed-rank reverse-mode AD identities
-          (\Cref{thm:gauge_solve_reverse_ad,cor:afw_mass_sensitivities}).
+    \item the spectral Hodge decomposition (\Cref{thm:spectral_hodge}),
+          cross-degree isospectrality (\Cref{thm:cross_degree_isospectrality}),
+          exact $\tau$-scaling of augmented sub-Laplacian spectra
+          (\Cref{prop:tau_augmented_spectrum}), and the spectral failure of
+          slicing after assembly (\Cref{prop:spectral_restrict_first}).
 \end{itemize}
 Proving that a mesh-refinement family $\{K_h\}_{h \to 0}$ triangulating a fixed
 polyhedral domain $\Omega = |K_h|$ achieves mesh-independent inf-sup stability,
-$L^2$ and energy convergence rates, spectral convergence without spurious modes,
-and convergence of discrete harmonic forms to continuum harmonic fields requires
+$L^2$ and energy convergence rates, spectral convergence without spurious modes
+(including asymptotic Poincar\'e--Lefschetz spectral duality between
+$S_k^{(K_h, \Gamma_T)}$ and $S_{n-k}^{(K_h, \Gamma_N)}$), and convergence of
+discrete harmonic forms to continuum harmonic fields requires
 infinite-dimensional FEEC analysis: Sobolev de Rham complexes
 $H\Lambda^k(\Omega)$ with partial boundary traces, bounded commuting cochain
-projections preserving boundary conditions, and discrete Poincar\'e--Friedrichs
-inequalities \cite{ArnoldFalkWinther2006, ArnoldFalkWinther2010, Arnold2018,
-Licht2016}. In particular, while any diagonal DEC Hodge star with SPD entries
-obeys all fixed-mesh algebra in this note, boundary convergence of DEC stars
-requires separate consistency analysis of dual cells truncated at
-$|\partial K_h|$.
+projections that preserve boundary conditions, and discrete
+Poincar\'e--Friedrichs inequalities \cite{ArnoldFalkWinther2006,
+ArnoldFalkWinther2010, Arnold2018, Licht2016}. In particular, while any diagonal
+DEC Hodge star with SPD entries obeys all fixed-mesh algebra in this note,
+boundary convergence of DEC stars requires separate consistency analysis of dual
+cells truncated at $|\partial K_h|$.
 
 \subsection{Fixed-mesh implementation and regression checklist}
 \label{sec:checklist}
@@ -5304,17 +6232,24 @@ For any mesh $K$, boundary selection, and target degree $k$:
           $d_j^\Gamma = R_{j+1}^T d_j R_j$ and $M_j^\Gamma = R_j^T M_j R_j$;
           assert $\|d_{j+1}^\Gamma d_j^\Gamma\| = 0$ and verify that
           $M_j^\Gamma$ is symmetric positive definite
-          (\Cref{prop:relative_complex,prop:restrict_first}).
+          (\Cref{prop:relative_complex,prop:restrict_first,prop:spectral_restrict_first}).
     \item \textbf{Count topology directly:} Compute
           $b_k(K, \Gamma_T) = \nullity(d_k^\Gamma) - \rank(d_{k-1}^\Gamma)$ from
           \eqref{eq:direct_betti} (cross-checking against
           \Cref{prop:lefschetz_duality} when $K$ and $(\Gamma_T, \Gamma_N)$
           satisfy the manifold-partition hypothesis).
-    \item \textbf{Extract and verify $H_\Gamma$:} Compute $r > b_k(K, \Gamma_T)$
-          smallest eigenpairs of $(S_k^\Gamma, M_k^\Gamma)$ via
-          \Cref{sec:spectrum_primal}, confirm a clear gap
-          $\mu_{b_k^\Gamma+1} > 0$, and check the operator-norm-scaled residuals
-          \eqref{eq:harmonic_checks}.
+    \item \textbf{Verify spectral structure and $H_\Gamma$:} Form the
+          generalized eigenproblem $(S_k^\Gamma, M_k^\Gamma)$ on the restricted
+          space $(C^k(K, \Gamma_T), M_k^\Gamma)$ (\Cref{sec:spectrum_gep}),
+          verify that the zero eigenspace has dimension $b_k(K, \Gamma_T)$
+          separated by a positive spectral gap $\lambda_{b_k^\Gamma+1} > 0$ with
+          $d_k^\Gamma H_\Gamma = 0$,
+          $(d_{k-1}^\Gamma)^T M_k^\Gamma H_\Gamma = 0$, and
+          $H_\Gamma^T M_k^\Gamma H_\Gamma = I_{b_k^\Gamma}$, and cross-check
+          cross-degree isospectrality
+          $\sigma_+(L_k^\Gamma) = \sigma_+((L_{k-1}^\Gamma)^\up) \sqcup \sigma_+((L_k^\Gamma)^\up)$
+          (\Cref{thm:cross_degree_isospectrality}) as well as $\tau$-scaling
+          (\Cref{prop:tau_augmented_spectrum}).
     \item \textbf{Solve full or augmented systems:} Assemble the $3 \times 3$
           AFW KKT system \eqref{eq:afw_harmonic_kkt} (or
           \eqref{eq:inhom_reduced_mixed} for inhomogeneous data; for
@@ -5335,8 +6270,8 @@ For any mesh $K$, boundary selection, and target degree $k$:
           \eqref{eq:ad_boxed_mass_grads} against central finite differences
           under random symmetric perturbations of
           $M_{k-1}^\Gamma, M_k^\Gamma, M_{k+1}^\Gamma$ for both a
-          gauge-invariant loss ($h_\eta = 0$) and a non-gauge-invariant loss
-          ($h_\eta \neq 0$, exercising the auxiliary $w$-solve).
+          gauge-invariant objective ($h_\eta = 0$) and a non-gauge-invariant
+          objective ($h_\eta \neq 0$, exercising the auxiliary $w$-solve).
 \end{enumerate}
 
 Useful regression geometries include a 2D annulus, a 3D solid torus
@@ -5403,18 +6338,10 @@ Useful regression geometries include a 2D annulus, a 3D solid torus
     R. Hiptmair, Finite elements in computational electromagnetism, \emph{Acta
     Numerica} 11 (2002), 237--339.
 
-    \bibitem{Kasim2020}
-    M.~F. Kasim, Derivatives of partial eigendecomposition of a real symmetric
-    matrix for degenerate cases, arXiv:2011.04366, 2020.
-
     \bibitem{Kikuchi1989}
     F. Kikuchi, Mixed formulations for finite element analysis of magnetostatic
     and electrostatic problems, \emph{Japan Journal of Applied Mathematics} 6
     (1989), 209--221.
-
-    \bibitem{LiaoEtAl2019}
-    H.-J. Liao, J.-G. Liu, L. Wang, and T. Xiang, Differentiable programming
-    tensor networks, \emph{Physical Review X} 9 (2019), 031041.
 
     \bibitem{Licht2016}
     M.~W. Licht, \emph{Finite Element Exterior Calculus with Boundary
