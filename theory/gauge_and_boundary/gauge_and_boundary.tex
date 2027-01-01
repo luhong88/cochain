@@ -4189,7 +4189,7 @@ applying the FEEC weak identity \eqref{eq:feec_row1_weak} to $h$ (setting
 $u = h$ and $v = \delta h = 0$); (4) follows because $\trn h = 0$ on
 $|\Gamma_N|$. This shows that $[Q_{k-1}^T d_{k-1}^T M_k \widehat{h}]_\tau$
 represents the discrete normal trace of $h$ tested against $\trt\lambda_\tau$ on
-$|\Gamma_T|$. It therefore follows that
+$|\Gamma_T|$, and its inner product with $\psi_\con$ is
 \begin{equation}
     \bigl( Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \bigr)^T \psi_\con & \approx \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)} \approx \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)}.
 \end{equation}
@@ -4221,7 +4221,7 @@ $\phi \in C^k(K)$,
 \end{equation}
 where $\phi_\con \in C^k(\Gamma_T)$ and $\ell_k \in C^k(K)^*$ are the only
 physical boundary data (since $\delta u$ and $\trn u$ do not enter
-\eqref{eq:inhom_up_problem}; \Cref{sec:bc_sublaplacians}). Choosing a lift
+\eqref{eq:inhom_up_problem} as per \Cref{sec:bc_sublaplacians}). Choosing a lift
 $\phi_\lift \in \mathcal{A}_\phi(\phi_\con)$, substituting
 $\phi = R_k\mathring{\phi} + \phi_\lift$, and using
 $R_k^T d_k^T M_{k+1} d_k R_k = (S_k^\Gamma)^\up$ (\Cref{prop:restrict_first})
@@ -4230,14 +4230,13 @@ on the relative cochain complex:
 \begin{equation}
     (S_k^\Gamma)^\up \mathring{\phi} = R_k^T \left( f + \ell_k - d_k^T M_{k+1} d_k \phi_\lift \right). \label{eq:inhom_up_reduced_unaug}
 \end{equation}
-Just as in the homogeneous case (\Cref{sec:gauge_augmentation}),
-$(S_k^\Gamma)^\up$ has the mesh-sized kernel
+Just as in the homogeneous case, $(S_k^\Gamma)^\up$ has the mesh-sized kernel
 $\ker(d_k^\Gamma) = \img(d_{k-1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$.
 To fix the exact gauge space automatically without assembling a basis for
 $\img(d_{k-1}^\Gamma)$, we apply Hodge augmentation to
 \eqref{eq:inhom_up_reduced_unaug} by setting $\psi_\lift = 0$ and
-$\ell_{k-1} = 0$ in \eqref{eq:inhom_reduced_mixed} and scaling the $(1, 2)$ and
-$(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
+$\ell_{k-1} = 0$ in \eqref{eq:inhom_reduced_mixed} and scaling $r_{k-1}$, the
+$(1, 2)$ block, and the $(2, 1)$ block by $\sqrt{\tau}$:
 \begin{equation}
     \begin{bmatrix}
         -M_{k-1}^\Gamma                        & \sqrt{\tau}\,(d_{k-1}^\Gamma)^T M_k^\Gamma & 0                   \\
@@ -4278,7 +4277,7 @@ $(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
     \eqref{eq:inhom_up_aug_system} satisfies $\lambda = 0$ and
     $\mathring{\psi} = 0$, and the reconstructed total cochain
     $\phi = R_k\mathring{\phi} + \phi_\lift \in \mathcal{A}_\phi(\phi_\con)$
-    solves \eqref{eq:inhom_up_problem}, is independent of $\tau > 0$ and of
+    solves \eqref{eq:inhom_up_problem}, is independent of $\tau$ and
     $\phi_\lift$, and satisfies $R_{k-1}^T d_{k-1}^T M_k \phi = 0$ and
     $\widehat{H}_\Gamma^T M_k \phi = g$. In particular, $g = 0$ selects the
     unique minimum-total-$M_k$-norm solution of \eqref{eq:inhom_up_problem} in
@@ -4286,15 +4285,21 @@ $(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
 \end{proposition}
 
 \begin{proof}
+    The proof of this result will make repeated use of
+    \Cref{thm:discrete_hodge}, \Cref{thm:sublaplacian_ranks},
+    \Cref{cor:bc_hodge}, and \eqref{eq:bc_commuting_injection}; we cite these
+    results here once for brevity in lieu of repeated references in the proof
+    below.
+
     Nonsingularity of \eqref{eq:inhom_up_aug_system} follows from
     \Cref{cor:afw_kkt_nonsingular} applied to
     $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$. For consistency of the
     unaugmented relative-complex equation \eqref{eq:inhom_up_reduced_unaug},
     symmetry of $(S_k^\Gamma)^\up$ implies that
-    \eqref{eq:inhom_up_reduced_unaug} is consistent iff its right-hand side is
-    Euclidean-orthogonal to $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma)$
-    (\Cref{cor:bc_hodge}). For every $w \in \ker(d_k^\Gamma)$,
-    \Cref{prop:relative_complex} gives
+    \eqref{eq:inhom_up_reduced_unaug} is consistent if and only if its
+    right-hand side is Euclidean-orthogonal to
+    $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma)$. For every
+    $w \in \ker(d_k^\Gamma)$,
     \begin{equation}
         w^T R_k^T d_k^T M_{k+1} d_k \phi_\lift
         = (d_k R_k w)^T M_{k+1} d_k \phi_\lift
@@ -4306,22 +4311,20 @@ $(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
 
     Now assume \eqref{eq:inhom_up_compat} holds. Moving the $\phi_\lift$ terms
     from the right-hand side of \eqref{eq:inhom_up_aug_system} back to the
-    left-hand side and recombining $\phi = R_k\mathring{\phi} + \phi_\lift$ via
-    \Cref{prop:relative_complex} (as in the proof of
-    \Cref{prop:inhom_mixed_reduction}) rewrites the three block rows of
-    \eqref{eq:inhom_up_aug_system} in terms of
+    left-hand side and recombining $\phi = R_k\mathring{\phi} + \phi_\lift$
+    rewrites the three block rows of \eqref{eq:inhom_up_aug_system} in terms of
     $(\mathring{\psi}, \phi, \lambda)$ as
     \begin{align}
         -M_{k-1}^\Gamma \mathring{\psi} + \sqrt{\tau}\, R_{k-1}^T d_{k-1}^T M_k \phi                                         & = 0, \label{eq:up_aug_row1}                  \\
         \sqrt{\tau}\, M_k^\Gamma d_{k-1}^\Gamma \mathring{\psi} + R_k^T d_k^T M_{k+1} d_k \phi + M_k^\Gamma H_\Gamma \lambda & = R_k^T (f + \ell_k), \label{eq:up_aug_row2} \\
         \widehat{H}_\Gamma^T M_k \phi                                                                                        & = g. \label{eq:up_aug_row3}
     \end{align}
-    By the same identity as \eqref{eq:up_lift_orthog},
-    $w^T R_k^T d_k^T M_{k+1} d_k \phi = 0$ for every $w \in \ker(d_k^\Gamma)$.
-    Testing \eqref{eq:up_aug_row2} with $H_\Gamma$ (using
-    $(d_{k-1}^\Gamma)^T M_k^\Gamma H_\Gamma = 0$ and \eqref{eq:inhom_up_compat})
-    gives $H_\Gamma^T M_k^\Gamma H_\Gamma \lambda = \lambda = 0$. Next, testing
-    \eqref{eq:up_aug_row2} with
+    Testing \eqref{eq:up_aug_row2} with $H_\Gamma$ gives
+    $H_\Gamma^T M_k^\Gamma H_\Gamma \lambda = \lambda = 0$, because
+    $H_\Gamma^T M_k^\Gamma d_{k-1}^\Gamma = 0$,
+    $H_\Gamma^T R_k^T d_k^T M_{k+1}d_k\phi = 0$ by \eqref{eq:up_lift_orthog},
+    and $H_\Gamma^T R_k^T(f + \ell_k) = 0$ by \eqref{eq:inhom_up_compat}. Next,
+    testing \eqref{eq:up_aug_row2} with
     $d_{k-1}^\Gamma \mathring{\psi} \in \img(d_{k-1}^\Gamma) \subseteq \ker(d_k^\Gamma)$
     gives $\sqrt{\tau}\,\|d_{k-1}^\Gamma \mathring{\psi}\|_{M_k^\Gamma}^2 = 0$,
     so $\mathring{\psi} \in \ker(d_{k-1}^\Gamma)$. On the other hand, solving
@@ -4342,8 +4345,8 @@ $(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
     \eqref{eq:up_aug_row2} shows that $\phi$ solves \eqref{eq:inhom_up_problem}.
     Because $(\mathring{\psi} = 0, \phi, \lambda = 0)$ satisfies the equivalent
     nonsingular system \eqref{eq:up_aug_row1}--\eqref{eq:up_aug_row3} for every
-    $\tau > 0$ and every lift $\phi_\lift \in \mathcal{A}_\phi(\phi_\con)$,
-    $\phi$ is independent of both $\tau$ and $\phi_\lift$.
+    $\tau$ and every lift $\phi_\lift \in \mathcal{A}_\phi(\phi_\con)$, $\phi$
+    is independent of both $\tau$ and $\phi_\lift$.
 
     Finally, let $\phi' \in \mathcal{A}_\phi(\phi_\con)$ be any other solution
     of \eqref{eq:inhom_up_problem}. Since $Q_k^T(\phi' - \phi) = 0$, exactness
@@ -4353,13 +4356,13 @@ $(2, 1)$ blocks (and $r_{k-1}$) by $\sqrt{\tau}$ ($\tau > 0$):
     $0 = R_k^T d_k^T M_{k+1} d_k (R_k z) = (S_k^\Gamma)^\up z$
     (\Cref{prop:restrict_first}). Hence $z$ belongs to
     $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma) = \img(d_{k-1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$
-    (\Cref{cor:bc_hodge}), so $z = d_{k-1}^\Gamma \alpha + H_\Gamma c$ for some
+    , so $z = d_{k-1}^\Gamma \alpha + H_\Gamma c$ for some
     $\alpha \in C^{k-1}(K, \Gamma_T)$ and $c \in \mathbb{R}^{b_k^\Gamma}$. When
     $g = 0$,
     \begin{equation}
         (R_k z)^T M_k \phi = (d_{k-1} R_{k-1}\alpha)^T M_k \phi
                              + c^T \widehat{H}_\Gamma^T M_k \phi
-                           = \alpha^T R_{k-1}^T d_{k-1}^T M_k \phi + 0
+                           = \alpha^T R_{k-1}^T d_{k-1}^T M_k \phi
                            = 0,
     \end{equation}
     giving $\|\phi'\|_{M_k}^2 = \|\phi\|_{M_k}^2 + \|R_k z\|_{M_k}^2$, which is
@@ -4378,7 +4381,7 @@ cochains $(\psi, \phi)$,
     \label{eq:inhom_down_problem}
 \end{equation}
 where $\psi_\con \in C^{k-1}(\Gamma_T)$ and $\ell_{k-1} \in C^{k-1}(K)^*$ are
-the physical boundary data (and $\ell_k = 0$ since $\delta(du)$ is absent;
+the physical boundary data (and $\ell_k = 0$ since $\delta(du)$ is absent as per
 \Cref{sec:bc_sublaplacians}). As noted in \Cref{sec:bc_sublaplacians}, when
 working on the relative complex we also restrict $\phi$ to
 $\mathcal{A}_\phi(\phi_\con)$ (typically with $\phi_\con = 0$ and
@@ -4442,7 +4445,7 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     $(\mathring{\psi}, \mathring{\phi}, \lambda)$ of
     \eqref{eq:inhom_down_aug_system} satisfies $\lambda = 0$, and the
     reconstructed total pair $(\psi, \phi)$ solves
-    \eqref{eq:inhom_down_problem}, is independent of $\tau > 0$ and of
+    \eqref{eq:inhom_down_problem}, is independent of $\tau$ and
     $(\phi_\lift, \psi_\lift)$, and satisfies $R_k^T d_k^T M_{k+1} d_k \phi = 0$
     and $\widehat{H}_\Gamma^T M_k \phi = g$. Equivalently, among all solutions
     in $\mathcal{A}_\phi(\phi_\con)$ with $\widehat{H}_\Gamma^T M_k \phi = g$,
@@ -4452,13 +4455,19 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
 \end{proposition}
 
 \begin{proof}
+    The proof of this result will make repeated use of
+    \Cref{thm:discrete_hodge}, \Cref{thm:sublaplacian_ranks},
+    \Cref{cor:bc_hodge}, and \eqref{eq:bc_commuting_injection}; we cite these
+    results here once for brevity in lieu of repeated references in the proof
+    below.
+
     Nonsingularity of \eqref{eq:inhom_down_aug_system} follows from
     \Cref{cor:afw_kkt_nonsingular} applied to
     $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$. For consistency of
     \eqref{eq:inhom_down_reduced_unaug}, symmetry of $(S_k^\Gamma)^\down$
     requires its right-hand side to be Euclidean-orthogonal to
-    $\ker((S_k^\Gamma)^\down) = \img(d_{k-1}^\Gamma)^{\perp_{M_k^\Gamma}} = \img(\delta_{k+1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$
-    (\Cref{thm:sublaplacian_ranks,cor:bc_hodge}). Because the second term
+    $\ker((S_k^\Gamma)^\down) = \img(d_{k-1}^\Gamma)^{\perp_{M_k^\Gamma}} = \img(\delta_{k+1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$.
+    Because the second term
     $M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}$ lies in
     $\img(M_k^\Gamma d_{k-1}^\Gamma) = \ker((S_k^\Gamma)^\down)^\perp$, it is
     automatically orthogonal to $\ker((S_k^\Gamma)^\down)$; thus consistency is
@@ -4471,11 +4480,11 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     $Q_{k-1}^T \psi_\lift = \psi_\con$.
 
     Now assume \eqref{eq:inhom_down_compat} holds. Moving the $\phi_\lift$ terms
-    in all three rows (and the $\psi_\lift$ term in row~1) of
+    in all three rows (and the $\psi_\lift$ term in row 1) of
     \eqref{eq:inhom_down_aug_system} back to the left-hand side and recombining
     $\phi = R_k\mathring{\phi} + \phi_\lift$ and
-    $\psi = R_{k-1}\mathring{\psi} + \psi_\lift$ via
-    \Cref{prop:relative_complex} rewrites \eqref{eq:inhom_down_aug_system} as
+    $\psi = R_{k-1}\mathring{\psi} + \psi_\lift$ rewrites
+    \eqref{eq:inhom_down_aug_system} as
     \begin{align}
         R_{k-1}^T \left( -M_{k-1}\psi + d_{k-1}^T M_k \phi \right)                                                    & = R_{k-1}^T \ell_{k-1}, \label{eq:down_aug_row1}              \\
         M_k^\Gamma d_{k-1}^\Gamma \mathring{\psi} + \tau\, R_k^T d_k^T M_{k+1} d_k \phi + M_k^\Gamma H_\Gamma \lambda & = R_k^T (f - M_k d_{k-1}\psi_\lift), \label{eq:down_aug_row2} \\
@@ -4486,11 +4495,12 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     $R_k^T M_k d_{k-1}\psi + \tau\, R_k^T d_k^T M_{k+1} d_k \phi + M_k^\Gamma H_\Gamma \lambda = R_k^T f$).
     Set $y := R_k^T d_k^T M_{k+1} d_k \phi \in \mathbb{R}^{N_k^\free}$. As in
     \eqref{eq:up_lift_orthog}, $w^T y = 0$ for every $w \in \ker(d_k^\Gamma)$.
-    Testing \eqref{eq:down_aug_row2} with $H_\Gamma$ gives $\lambda = 0$ by
+    Testing \eqref{eq:down_aug_row2} with $H_\Gamma$ gives $\lambda = 0$,
+    because $H_\Gamma^T M_k^\Gamma d_{k-1}^\Gamma = 0$, $H_\Gamma^T y = 0$ by
+    $w^T y = 0$, and $H_\Gamma^T R_k^T(f - M_k d_{k-1} \psi_\lift) = 0$ by
     \eqref{eq:inhom_down_compat}. Testing \eqref{eq:down_aug_row2} (with
     $\lambda = 0$) against any $c \in \img(\delta_{k+1}^\Gamma)$ eliminates
-    $M_k^\Gamma d_{k-1}^\Gamma \mathring{\psi}$ (by $M_k^\Gamma$-orthogonality
-    of \eqref{eq:bc_hodge_decomp}) and the right-hand side (by
+    $M_k^\Gamma d_{k-1}^\Gamma \mathring{\psi}$ and the right-hand side (by
     \eqref{eq:inhom_down_compat}), leaving $\tau\, c^T y = 0$ and hence
     $c^T y = 0$. Since
     $C^k(K, \Gamma_T) = \ker(d_k^\Gamma) \oplus_{M_k^\Gamma} \img(\delta_{k+1}^\Gamma)$,
@@ -4499,7 +4509,7 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     back into \eqref{eq:down_aug_row1}--\eqref{eq:down_aug_row3} shows that
     $(\psi, \phi)$ solves \eqref{eq:inhom_down_problem} and satisfies the
     equivalent nonsingular system
-    \eqref{eq:down_aug_row1}--\eqref{eq:down_aug_row3} for every $\tau > 0$ and
+    \eqref{eq:down_aug_row1}--\eqref{eq:down_aug_row3} for every $\tau$ and
     every pair of lifts $(\phi_\lift, \psi_\lift)$, proving $\tau$- and
     lift-independence.
 
@@ -4513,12 +4523,11 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     equations $-M_{k-1}^\Gamma \zeta + (d_{k-1}^\Gamma)^T M_k^\Gamma z = 0$ and
     $M_k^\Gamma d_{k-1}^\Gamma \zeta = 0$; eliminating
     $\zeta = \delta_k^\Gamma z$ yields $(S_k^\Gamma)^\down z = 0$, so
-    $z \in \ker((S_k^\Gamma)^\down) = \img(\delta_{k+1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$
-    (\Cref{cor:bc_hodge}). Meanwhile, subtracting
-    $\widehat{H}_\Gamma^T M_k \phi = g$ from
+    $z \in \ker((S_k^\Gamma)^\down) = \img(\delta_{k+1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$.
+    Meanwhile, subtracting $\widehat{H}_\Gamma^T M_k \phi = g$ from
     $\widehat{H}_\Gamma^T M_k \phi' = g$ gives
     $0 = \widehat{H}_\Gamma^T M_k (R_k z) = H_\Gamma^T M_k^\Gamma z$, which
-    eliminates the $\mathcal{H}_\Gamma^k$ component and forces
+    eliminates the $\mathcal{H}_\Gamma^k$ component of $z$ and forces
     $z = c \in \img(\delta_{k+1}^\Gamma)$. Expanding $\|d_k\phi'\|_{M_{k+1}}^2$
     with $\phi' = \phi + R_k c$ and $R_k^T d_k^T M_{k+1} d_k \phi = 0$ gives
     \begin{equation}
@@ -4536,10 +4545,7 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     $R_k^T d_k^T M_{k+1} d_k \phi = 0$ gives
     $(R_k^T d_k^T M_{k+1} d_k R_k)\mathring{\phi} = (S_k^\Gamma)^\up \mathring{\phi} = 0$
     (\Cref{prop:restrict_first}), which forces $d_k^\Gamma \mathring{\phi} = 0$
-    since $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma)$
-    (\Cref{thm:sublaplacian_ranks}). By the commuting relation
-    $d_k R_k = R_{k+1} d_k^\Gamma$ of \Cref{prop:relative_complex}, it follows
-    that
+    since $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma)$; it then follows that
     $d_k\phi = d_k R_k \mathring{\phi} = R_{k+1} d_k^\Gamma \mathring{\phi} = 0$.
     Setting $g = 0$ further eliminates the harmonic component, yielding
     $\mathring{\phi} \in \img(d_{k-1}^\Gamma) = \ker((S_k^\Gamma)^\down)^{\perp_{M_k^\Gamma}}$,
@@ -4557,12 +4563,7 @@ with $r_{k-1}$ and $r_H$ from \eqref{eq:inhom_rhs_aux} and
     $\|\mathring{\psi}\|$. For the inhomogeneous down-Laplacian, co-exact
     incompatibility in \eqref{eq:inhom_down_compat} can be checked \emph{a
     posteriori} via $\|R_k^T d_k^T M_{k+1} d_k \phi\|$ (which reduces to
-    $\|d_k\phi\|$ whenever $\phi_\con = 0$). Note also that when
-    $\phi_\con \neq 0$ in the down-Laplacian, minimizing $\|d_k\phi\|_{M_{k+1}}$
-    need not achieve $d_k\phi = 0$ (for instance, if
-    $d_k^{\Gamma_T}\phi_\con \neq 0$ or if a closed $\phi_\con$ fails to extend
-    to a closed cochain on $K$ under the connecting homomorphism $D_k$ of
-    \eqref{eq:long_exact_sequence}).
+    $\|d_k\phi\|$ whenever $\phi_\con = 0$).
 \end{remark}
 
 % ==============================================================================
