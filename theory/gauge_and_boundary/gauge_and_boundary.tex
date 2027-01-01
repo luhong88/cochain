@@ -1787,33 +1787,6 @@ $[\tilde{\mathcal{R}}_k \eta]_\sigma := \int_{\star \sigma} \eta$ denote the
 dual de Rham map integrating a smooth $(n - k)$-form
 $\eta \in \Omega^{n-k}(|K|)$ over the dual $(n - k)$-cells $\star\sigma$ of $K$.
 
-\begin{definition}[Geometric, Stokes, and primal--dual orientations]
-    \label{def:orientations}
-    On any oriented $m$-dimensional simplex, dual cell, or manifold $D$, we
-    denote its orientation by $\operatorname{ori}(D)$, represented pointwise by
-    the sign class of an ordered tangent frame $e_1 \wedge \cdots \wedge e_m$
-    (with $\operatorname{ori}(D) = \pm 1$ when $m = 0$). Whenever $D$ has a
-    boundary face $F \subset \partial D$ with unit outward normal $\symbf{n}$,
-    the induced \emph{Stokes boundary orientation} on $F$ is defined by the
-    outward-normal-first rule
-    \begin{equation}
-        \symbf{n} \wedge \operatorname{ori}(F) = \operatorname{ori}(D). \label{eq:stokes_orientation_rule}
-    \end{equation}
-    In an oriented $n$-dimensional mesh $|K|$, the standard \emph{primal--dual
-    orientation} of a dual $(n - j)$-cell $\star\alpha$ associated with an
-    oriented primal $j$-simplex $\alpha$ is defined by
-    \begin{equation}
-        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star\alpha) = \operatorname{ori}(|K|), \label{eq:primal_dual_orientation_rule}
-    \end{equation}
-    and the same rule inside the $(n - 1)$-dimensional oriented boundary
-    $|\partial K|$ defines the \emph{intrinsic boundary-dual orientation} of a
-    boundary dual cap $\star_\partial^{\mathrm{int}}\alpha$ for a boundary
-    simplex $\alpha \in \partial K$:
-    \begin{equation}
-        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha) = \operatorname{ori}(|\partial K|). \label{eq:intrinsic_bd_dual_orientation}
-    \end{equation}
-\end{definition}
-
 \begin{lemma}[Dual boundary flux]
     \label{lem:boundary_flux}
     Let $\eta \in \Omega^{n-k}(|K|)$ be a smooth $(n - k)$-form
@@ -1948,71 +1921,6 @@ Hodge-star discretization error):
     -\left[ \star_{k-1}\psi \right]_\tau + \left[ d_{k-1}^T \star_k \phi \right]_\tau                       & \approx -(-1)^k \mathbb{1}_{\tau \in \partial K} \int_{\star_\partial \tau} \star u, \label{eq:dec_row1_alg}      \\
     \left[ \star_k d_{k-1}\psi \right]_\sigma + \left[ d_k^T \star_{k+1} d_k \phi \right]_\sigma - f_\sigma & \approx (-1)^k \mathbb{1}_{\sigma \in \partial K} \int_{\star_\partial \sigma} \star(du). \label{eq:dec_row2_alg}
 \end{align}
-
-\begin{remark}[Boundary dual-cap orientation and sign convention]
-    \label{rem:dec_cap_orientation}
-    Notice that \eqref{eq:dec_row1_alg} and \eqref{eq:dec_row2_alg} carry
-    opposite parity factors $-(-1)^k$ and $+(-1)^k$ on their right-hand sides,
-    whereas the FEEC weak identities \eqref{eq:feec_row1_weak} and
-    \eqref{eq:feec_row2_weak} derived in \Cref{sec:bc_feec} carry matching
-    positive signs in both rows. This sign difference reflects two natural ways
-    to orient a boundary dual cap of a boundary $(j - 1)$-simplex
-    $\alpha \in \partial K$:
-    \begin{itemize}
-        \item \emph{Induced dual-cell face orientation
-              ($\star_\partial\alpha$):} used in \Cref{lem:boundary_flux} and
-              \Cref{prop:dec_flux_balance}, where $\star_\partial\alpha$ is
-              oriented as a face of $\partial(\star\alpha)$ via
-              \eqref{eq:stokes_orientation_rule} with $D = \star\alpha$. This is
-              the natural convention when applying Stokes' theorem directly to
-              truncated bulk dual cells \cite{Hirani2003, DesbrunEtAl2005}.
-        \item \emph{Intrinsic boundary-dual orientation
-              ($\star_\partial^{\mathrm{int}}\alpha$):} defined inside
-              $|\partial K|$ by \eqref{eq:intrinsic_bd_dual_orientation}. This
-              is the natural convention when treating $\partial K$ itself as an
-              $(n - 1)$-dimensional oriented DEC mesh on which boundary data are
-              assembled.
-    \end{itemize}
-    Combining \eqref{eq:stokes_orientation_rule} (on $D = |K|$),
-    \eqref{eq:primal_dual_orientation_rule}, and
-    \eqref{eq:intrinsic_bd_dual_orientation} relates the two orientations: since
-    $\dim\alpha = j - 1$, moving the unit outward normal $\symbf{n}$ past
-    $\operatorname{ori}(\alpha)$ introduces $(-1)^{j-1}$, giving
-    \begin{equation}
-        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star\alpha)
-        = \symbf{n}
-          \wedge \operatorname{ori}(\alpha)
-          \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha)
-        = (-1)^{j-1} \operatorname{ori}(\alpha)
-          \wedge \bigl( \symbf{n} \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha) \bigr).
-    \end{equation}
-    Thus
-    $\operatorname{ori}(\star\alpha) = (-1)^{j-1}\,\symbf{n} \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha)$,
-    and applying \eqref{eq:stokes_orientation_rule} to the face
-    $\star_\partial\alpha \subset \partial(\star\alpha)$ yields
-    \begin{equation}
-        \star_\partial\alpha
-        = (-1)^{j-1}\, \star_\partial^{\mathrm{int}} \alpha
-        = -(-1)^j\,
-          \star_\partial^{\mathrm{int}} \alpha. \label{eq:dec_cap_orientation_sign}
-    \end{equation}
-    Substituting \eqref{eq:dec_cap_orientation_sign} into
-    \eqref{eq:dec_general_codiff_flux} cancels the $-(-1)^j$ prefactor in every
-    degree ($j = k$ in \eqref{eq:dec_row1_alg} and $j = k + 1$ in
-    \eqref{eq:dec_row2_alg}):
-    \begin{equation}
-        -(-1)^k \int_{\star_\partial \tau} \star u
-        = +\int_{\star_\partial^{\mathrm{int}}\tau} \star u, \qquad (-1)^k \int_{\star_\partial \sigma} \star(du)
-        = +\int_{\star_\partial^{\mathrm{int}}\sigma} \star(du). \label{eq:dec_intrinsic_cap_signs}
-    \end{equation}
-    For homogeneous boundary conditions, both boundary integrals vanish and the
-    orientation choice is immaterial; for inhomogeneous absolute boundary
-    conditions (\Cref{sec:bc_inhom_continuum}), however, keeping track of
-    \eqref{eq:dec_cap_orientation_sign} is essential to avoid parity sign
-    errors, and working with the intrinsic boundary-dual orientation
-    $\star_\partial^{\mathrm{int}}$ directly aligns DEC boundary loads with the
-    matching positive signs of FEEC.
-\end{remark}
 
 \paragraph{Tangential and normal boundary conditions.}
 
@@ -2461,6 +2369,154 @@ natural conditions, whereas removing them enforces the tangential traces
 strongly as essential conditions and releases the normal traces. Despite their
 different constructions, DEC and FEEC lead to the exact same algebraic
 prescription on the AFW system \eqref{eq:afw_mixed}.
+
+\subsection{Boundary orientation conventions}
+\label{sec:bc_orientations}
+
+Comparing the DEC flux-balance equations \eqref{eq:dec_row1_alg} and
+\eqref{eq:dec_row2_alg} of \Cref{sec:bc_dec} with the FEEC weak identities
+\eqref{eq:feec_row1_weak} and \eqref{eq:feec_row2_weak} of \Cref{sec:bc_feec}
+reveals an apparent sign discrepancy on the boundary terms: DEC carries opposite
+parity factors $-(-1)^k$ and $+(-1)^k$ in its two rows, whereas FEEC carries
+matching positive signs in both. For homogeneous boundary conditions, both
+boundary terms vanish and this difference is immaterial; for inhomogeneous
+absolute boundary conditions (\Cref{sec:bc_inhom_continuum}), however,
+reconciling these signs is required to avoid parity errors. As we now show, the
+discrepancy stems from two natural ways of orienting a boundary dual cap.
+
+\begin{definition}[Stokes and primal--dual orientations]
+    \label{def:orientations}
+    On any oriented $m$-dimensional simplex, dual cell, or manifold $D$, we
+    denote its orientation by $\operatorname{ori}(D)$, represented pointwise by
+    the sign class of an ordered tangent frame $e_1 \wedge \cdots \wedge e_m$
+    (with $\operatorname{ori}(D) = \pm 1$ when $m = 0$). Whenever $D$ has a
+    boundary face $F \subset \partial D$ with unit outward normal $\symbf{n}$,
+    the induced Stokes boundary orientation on $F$ is defined by the
+    outward-normal-first rule
+    \begin{equation}
+        \symbf{n} \wedge \operatorname{ori}(F) = \operatorname{ori}(D). \label{eq:stokes_orientation_rule}
+    \end{equation}
+    In an oriented $n$-dimensional mesh $|K|$, the standard primal--dual
+    orientation of a dual $(n - j)$-cell $\star\alpha$ associated with an
+    oriented primal $j$-simplex $\alpha$ is defined by
+    \begin{equation}
+        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star\alpha) = \operatorname{ori}(|K|), \label{eq:primal_dual_orientation_rule}
+    \end{equation}
+    and the same rule inside the $(n - 1)$-dimensional oriented boundary
+    $|\partial K|$ defines the intrinsic boundary-dual orientation of a boundary
+    dual cap $\star_\partial^{\mathrm{int}}\alpha$ for a boundary simplex
+    $\alpha \in \partial K$:
+    \begin{equation}
+        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha) = \operatorname{ori}(|\partial K|). \label{eq:intrinsic_bd_dual_orientation}
+    \end{equation}
+\end{definition}
+
+Geometrically, \eqref{eq:stokes_orientation_rule} is the standard
+outward-normal-first convention required for Stokes' theorem
+\eqref{eq:stokes_general}: on a 1D interval $[a, b]$ it assigns $+1$ to the
+endpoint $b$ and $-1$ to $a$; on a 2D domain with ambient orientation
+$e_x \wedge e_y$ it induces the counterclockwise boundary tangent; and in 3D it
+gives the right-hand outward-normal surface orientation. By contrast, the
+primal--dual rule \eqref{eq:primal_dual_orientation_rule} mirrors the Hodge-star
+convention $\beta \wedge \star\beta = |\beta|^2\,\mathrm{vol}$ by requiring a
+positively oriented frame of $\alpha$ followed by one of $\star\alpha$ to
+recover the ambient orientation of $|K|$: in 2D, a dual edge $\star\alpha$ is
+obtained by rotating its primal edge $\alpha$ counterclockwise by $90^\circ$,
+while in 3D a primal edge and its dual face satisfy the right-hand rule
+($e_z \wedge (e_x \wedge e_y) = e_x \wedge e_y \wedge e_z$). Applying this same
+rule intrinsically inside $|\partial K|$ gives
+\eqref{eq:intrinsic_bd_dual_orientation}.
+
+\begin{proposition}[Boundary dual-cap orientation and sign reconciliation]
+    \label{prop:dec_cap_orientation}
+    Let $\alpha \in \partial K$ be a boundary $(j - 1)$-simplex
+    ($1 \le j \le n$). Equipping the boundary dual cap $\star_\partial\alpha$
+    with the induced dual-cell face orientation (from
+    \eqref{eq:stokes_orientation_rule} after setting $D = \star\alpha$, as in
+    \Cref{lem:boundary_flux,prop:dec_flux_balance}) and
+    $\star_\partial^{\mathrm{int}}\alpha$ with the intrinsic boundary-dual
+    orientation \eqref{eq:intrinsic_bd_dual_orientation} inside $|\partial K|$
+    relates the two orientations by
+    \begin{equation}
+        \star_\partial\alpha
+        = (-1)^{j-1}\, \star_\partial^{\mathrm{int}} \alpha
+        = -(-1)^j\,
+          \star_\partial^{\mathrm{int}} \alpha. \label{eq:dec_cap_orientation_sign}
+    \end{equation}
+    Consequently, substituting \eqref{eq:dec_cap_orientation_sign} into
+    \eqref{eq:dec_general_codiff_flux} cancels the $-(-1)^j$ prefactor in every
+    degree, and the DEC boundary terms in \eqref{eq:dec_row1_alg} and
+    \eqref{eq:dec_row2_alg} take the matching positive-sign form
+    \begin{equation}
+        -(-1)^k \int_{\star_\partial \tau} \star u
+        = +\int_{\star_\partial^{\mathrm{int}}\tau} \star u, \qquad (-1)^k \int_{\star_\partial \sigma} \star(du)
+        = +\int_{\star_\partial^{\mathrm{int}}\sigma} \star(du). \label{eq:dec_intrinsic_cap_signs}
+    \end{equation}
+\end{proposition}
+
+\begin{proof}
+    Let $\symbf{n}$ be the unit outward normal to $|K|$ along $|\partial K|$.
+    (More generally, even when $\star\alpha$ is not perpendicular to
+    $|\partial K|$, the unit outward normal to $\star\alpha$ across
+    $\star_\partial\alpha$ has a positive $\symbf{n}$-component plus a
+    tangential component in $T(|\partial K|)$ whose wedge with
+    $\operatorname{ori}(|\partial K|)$ vanishes, so it defines the same outward
+    orientation class in \eqref{eq:stokes_orientation_rule} for both $D = |K|$
+    and $D = \star\alpha$.) We apply the Stokes boundary orientation rule
+    \eqref{eq:stokes_orientation_rule} twice, to two different $(D, F)$ pairs
+    sharing this outward direction.
+
+    First, taking $D = |K|$ and $F = |\partial K|$ in
+    \eqref{eq:stokes_orientation_rule} gives
+    $\operatorname{ori}(|K|) = \symbf{n} \wedge \operatorname{ori}(|\partial K|)$.
+    Substituting the bulk primal--dual rule
+    \eqref{eq:primal_dual_orientation_rule} on the left and the intrinsic
+    boundary-dual rule \eqref{eq:intrinsic_bd_dual_orientation} on the right
+    yields
+    \begin{equation}
+        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star\alpha)
+        = \symbf{n} \wedge \operatorname{ori}(|\partial K|)
+        = \symbf{n}
+          \wedge \operatorname{ori}(\alpha)
+          \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha).
+    \end{equation}
+    Because $\alpha$ is a $(j - 1)$-simplex, $\operatorname{ori}(\alpha)$ is a
+    wedge of $j - 1$ tangent vectors; moving $\symbf{n}$ past
+    $\operatorname{ori}(\alpha)$ therefore introduces the sign $(-1)^{j-1}$,
+    giving
+    \begin{equation}
+        \operatorname{ori}(\alpha) \wedge \operatorname{ori}(\star\alpha)
+        = (-1)^{j-1} \operatorname{ori}(\alpha)
+          \wedge \bigl( \symbf{n} \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha) \bigr).
+    \end{equation}
+    Since the tangent directions of $\alpha$ are complementary to those of
+    $\star\alpha$, canceling the common leading factor
+    $\operatorname{ori}(\alpha)$ yields
+    \begin{equation}
+        \operatorname{ori}(\star\alpha)
+        = (-1)^{j-1}\, \symbf{n}
+          \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha). \label{eq:star_alpha_from_int_cap}
+    \end{equation}
+    Second, taking $D = \star\alpha$ and its exposed boundary cap
+    $F = \star_\partial\alpha = (\star\alpha) \cap |\partial K| \subset \partial(\star\alpha)$
+    in \eqref{eq:stokes_orientation_rule} gives
+    $\operatorname{ori}(\star\alpha) = \symbf{n} \wedge \operatorname{ori}(\star_\partial\alpha)$.
+    Comparing this with \eqref{eq:star_alpha_from_int_cap} yields
+    $\symbf{n} \wedge \operatorname{ori}(\star_\partial\alpha) = (-1)^{j-1}\,\symbf{n} \wedge \operatorname{ori}(\star_\partial^{\mathrm{int}}\alpha)$,
+    and canceling $\symbf{n}$ proves \eqref{eq:dec_cap_orientation_sign}.
+    Finally, substituting \eqref{eq:dec_cap_orientation_sign} into
+    \eqref{eq:dec_general_codiff_flux} at $j = k$ (for \eqref{eq:dec_row1_alg})
+    and $j = k + 1$ (for \eqref{eq:dec_row2_alg}) yields
+    \eqref{eq:dec_intrinsic_cap_signs}.
+\end{proof}
+
+Thus, the induced face orientation $\star_\partial\alpha$ is natural when
+applying Stokes' theorem directly to truncated bulk dual cells \cite{Hirani2003,
+DesbrunEtAl2005}, whereas the intrinsic boundary-dual orientation
+$\star_\partial^{\mathrm{int}}\alpha$ treats $\partial K$ itself as an
+$(n - 1)$-dimensional oriented DEC mesh on which boundary data are assembled and
+directly aligns the signs of DEC boundary loads with those of FEEC
+(\Cref{sec:bc_inhom_continuum}).
 
 \subsection{Boundary conditions on sub-Laplacian systems}
 \label{sec:bc_sublaplacians}
@@ -3515,7 +3571,7 @@ $\star_\partial^{\mathrm{int}}\tau, \star_\partial^{\mathrm{int}}\sigma \subset 
 integrating $\star u$ and $\star(du)$ over these caps depends only on their
 tangential traces $\trt(\star u)$ and $\trt(\star du)$; applying the orientation
 reconciliation \eqref{eq:dec_intrinsic_cap_signs} of
-\Cref{rem:dec_cap_orientation} to \eqref{eq:dec_row1_alg} and
+\Cref{prop:dec_cap_orientation} to \eqref{eq:dec_row1_alg} and
 \eqref{eq:dec_row2_alg} gives the DEC absolute boundary loads
 \begin{equation}
     [\ell_{k-1}]_\tau
