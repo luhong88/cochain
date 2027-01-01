@@ -32,7 +32,7 @@
 \newcommand{\con}{\mathrm{con}}
 \newcommand{\lift}{\mathrm{lift}}
 
-\title{Note on gauge freedom and boundary conditions\\
+\title{Gauge freedom and boundary conditions\\
     in discrete Hodge Laplacians}
 \author{Lu Hong}
 \date{\today}
@@ -47,6 +47,8 @@
 % * Use := to define new symbols.
 % * When using the word "mixed", be careful not to cause confusion between the
 %   AFW mixed formulation and mixed boundary conditions.
+% * The term "primal" should only be used in the context of the DEC primal-dual
+%   duality.
 
 \begin{document}
 
@@ -875,14 +877,14 @@ matrix $A$ is algebraically identical to the stationarity condition
 $\nabla_x E(x) = Ax - b = 0$ of the scalar quadratic energy
 $E(x) := \frac{1}{2}x^T A x - b^T x$, which is convex whenever $A$ is SPSD.
 Applying this to the SPSD weak Hodge Laplacian $S_k$ and using
-\eqref{eq:up_down_quadratics} gives the convex primal Hodge energy
+\eqref{eq:up_down_quadratics} gives the convex Hodge energy
 \begin{equation}
     \mathcal{E}(\phi) := \frac{1}{2}\phi^T S_k \phi - f^T \phi
                       =  \frac{1}{2}\|d_k \phi\|_{M_{k+1}}^2
                          + \frac{1}{2}\|\delta_k \phi\|_{M_{k-1}}^2
                          - f^T \phi \label{eq:primal_energy}
 \end{equation}
-over $\phi \in \mathbb{R}^{N_k}$, whose gradient condition
+over the primary cochain $\phi \in \mathbb{R}^{N_k}$, whose gradient condition
 $\nabla_\phi \mathcal{E}(\phi) = S_k\phi - f = 0$ is precisely $S_k\phi = f$.
 
 In \eqref{eq:primal_energy}, for $k \ge 1$ the inverse mass matrix
@@ -3355,15 +3357,15 @@ is annihilated when $\Gamma_T$ is constrained.
 In this section, we generalize the homogeneous boundary value problems of
 \Cref{sec:bc} to their inhomogeneous counterparts; such problems prescribe
 nonzero inputs consisting of the bulk volume load $f$ together with nonzero
-boundary loads on both $\Gamma_T$ and $\Gamma_N$, which are collectively
-referred to as the data of the problem. Unlike the homogeneous setting of
-\Cref{sec:bc}, an inhomogeneous boundary-value problem requires working
-concurrently with all three cochain complexes of the short exact sequence of the
-pair $(K, \Gamma_T)$ (\Cref{lem:relative_ses}): the boundary complex of
-$C^\bullet(\Gamma_T)$, the absolute complex of $C^\bullet(K)$, and the relative
-complex of $C^\bullet(K, \Gamma_T)$. For the sake of clarity, we will refer to
-cochains in $C^\bullet(K)$ as the total cochains, in contrast to the reduced
-cochains in $C^\bullet(K, \Gamma_T)$.
+boundary values on $\Gamma_T$ and boundary loads on $\Gamma_N$, which are
+collectively referred to as the data of the problem. Unlike the homogeneous
+setting of \Cref{sec:bc}, an inhomogeneous boundary-value problem requires
+working concurrently with all three cochain complexes of the short exact
+sequence of the pair $(K, \Gamma_T)$ (\Cref{lem:relative_ses}): the boundary
+complex of $C^\bullet(\Gamma_T)$, the absolute complex of $C^\bullet(K)$, and
+the relative complex of $C^\bullet(K, \Gamma_T)$. For the sake of clarity, we
+will refer to cochains in $C^\bullet(K)$ as the total cochains, in contrast to
+the reduced cochains in $C^\bullet(K, \Gamma_T)$.
 
 \subsection{Continuum inhomogeneous boundary conditions and discretization}
 \label{sec:bc_inhom_continuum}
@@ -3456,8 +3458,8 @@ $v \approx \sum_{\tau'} \psi_{\tau'}\lambda_{\tau'}$. The FEEC weak identities
 derived for arbitrary smooth solutions without assuming homogeneous boundary
 conditions.
 
-To enforce the relative boundary data on $\Gamma_T$, we consider the restriction
-of $u$ to $|\Gamma_T|$ , which eliminates every free basis form
+To enforce the relative boundary values on $\Gamma_T$, we consider the
+restriction of $u$ to $|\Gamma_T|$, which eliminates every free basis form
 $\sigma' \notin \Gamma_T$ by \Cref{cor:tr_whitney_subcomplex}, leaving
 $\trt_{|\Gamma_T|} u = \sum_{\sigma' \in \Sigma_k(\Gamma_T)} \phi_{\sigma'}\,(\trt_{|\Gamma_T|}\lambda_{\sigma'})$
 (and analogously for $v$). Consequently, prescribing the constrained cochain
@@ -3488,7 +3490,7 @@ members of the dual space with $\ell_{k-1} \in C^{k-1}(K)^*$ and
 $\ell_k \in C^k(K)^*$ (\Cref{rem:dual_space}); even though $\ell_{k-1}$ and
 $\ell_k$ are nonzero only over free boundary simplices, it is more convenient to
 view them as full-mesh dual cochains with nonzero elements indexed by simplices
-in $\Gamma_N$.
+in $\partial K \setminus \Gamma_T$.
 
 \paragraph{Discretization via DEC.}
 
@@ -3529,24 +3531,31 @@ $C^\bullet(K)^*$.
 
 \paragraph{Unified discrete equations and summary.}
 
-% NOTE: does this paragraph feel a bit too rushed and abrupt?
-The FEEC and DEC discretization arguments in
-\Cref{sec:bc_continuum_discretization}, supplemented with the discretized
-\eqref{eq:cont_inhom_rel} and \eqref{eq:cont_inhom_abs}, produce the same
-algebraic problem: find total cochains $\phi \in C^k(K)$ and
-$\psi \in C^{k-1}(K)$ satisfying the relative constraints
+Although FEEC and DEC treat boundary terms by different mechanisms, both
+discretizations assemble the exact same algebraic system once cast in terms of
+the Boolean gather matrices $Q_\bullet^T$ and $R_\bullet^T$ from
+\Cref{sec:bc_relative_complex}. Specifically, enforcing the constrained boundary
+values \eqref{eq:de_rham_rel_data} on $\Gamma_T$ takes the form
 \begin{equation}
     Q_k^T \phi = \phi_\con, \qquad Q_{k-1}^T \psi
                = \psi_\con, \label{eq:inhom_constraints}
 \end{equation}
-enforced by the discrete trace operator $Q_\bullet^T$, together with the
-free-row AFW mixed balance equations
+while substituting the algebraic expansions \eqref{eq:feec_row1_alg} and
+\eqref{eq:feec_row2_alg} (in FEEC) or \eqref{eq:dec_row1_alg} and
+\eqref{eq:dec_row2_alg} (in DEC) together with the absolute boundary loads
+$(\ell_{k-1}, \ell_k)$ and discarding the constrained rows on $\Gamma_T$ via
+$R_{k-1}^T$ and $R_k^T$ produces the free-row AFW mixed balance equations
 \begin{align}
     R_{k-1}^T \left( -M_{k-1}\psi + d_{k-1}^T M_k \phi \right)    & = R_{k-1}^T \ell_{k-1}, \label{eq:inhom_unbordered_aux}   \\
     R_k^T \left( M_k d_{k-1}\psi + d_k^T M_{k+1} d_k \phi \right) & = R_k^T (f + \ell_k). \label{eq:inhom_unbordered_primary}
 \end{align}
-\Cref{tab:inhom_bc_3x2_summary} extends \Cref{tab:bc_3x2_summary} to the
-inhomogeneous setting across all three coupled degrees.
+Thus, finding total cochains $\phi \in C^k(K)$ and $\psi \in C^{k-1}(K)$ solving
+\eqref{eq:inhom_constraints}--\eqref{eq:inhom_unbordered_primary} provides a
+unified discrete formulation for both frameworks.
+\Cref{tab:inhom_bc_3x2_summary} extends \Cref{tab:bc_3x2_summary} to this
+inhomogeneous setting across all three coupled degrees; the 1D, 2D, and 3D
+vector-calculus interpretations of each prescribed trace and boundary load
+follow the same degree-by-degree dictionary as \Cref{tab:discrete_bc_by_degree}.
 
 \begin{table}[h]
     \centering
@@ -3574,13 +3583,13 @@ inhomogeneous setting across all three coupled degrees.
     \label{rem:inhom_row_vs_column_restriction}
     Notice that \eqref{eq:inhom_unbordered_aux} and
     \eqref{eq:inhom_unbordered_primary} apply the full-mesh matrices to the
-    total cochains $(\psi, \phi)$ and restrict only the \emph{rows} via
-    $R_{k-1}^T$ and $R_k^T$, rather than directly replacing the left-hand side
-    by the relative-complex operators of \eqref{eq:bc_mixed_unfixed}. In the
+    total cochains $(\psi, \phi)$ and restrict only the rows via $R_{k-1}^T$ and
+    $R_k^T$, rather than directly replacing the left-hand side by the
+    relative-complex operators of \eqref{eq:bc_mixed_unfixed}. In the
     homogeneous treatment of \Cref{sec:bc_continuum_discretization,sec:bc},
     collapsing onto $(C^\bullet(K, \Gamma_T), d^\Gamma, M^\Gamma)$ combined two
-    distinct steps: (1) a row restriction ($R_{k-1}^T, R_k^T$ on the left), that
-    drops test equations on $\Gamma_T$; and (2) acolumn restriction
+    distinct steps: (1) a row restriction ($R_{k-1}^T, R_k^T$ on the left) that
+    drops test equations on $\Gamma_T$; and (2) a column restriction
     ($\phi = R_k \phi_\free$, $\psi = R_{k-1}\psi_\free$ on the right), which is
     valid only when the constrained entries vanish. When $\phi_\con$ or
     $\psi_\con$ is nonzero, decomposing the total cochains via
@@ -3590,7 +3599,7 @@ inhomogeneous setting across all three coupled degrees.
     free-row balance equation into a relative-complex free-to-free part plus a
     constrained-to-free boundary-coupling part:
     \begin{equation}
-        \bigl( -M_{k-1}^\Gamma \psi_\free + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi_\free \bigr) + R_{k-1}^T \bigl( -M_{k-1} Q_{k-1}\psi_\con + d_{k-1}^T M_k Q_k \phi_\con \bigr) = R_{k-1}^T \ell_{k-1}, \label{eq:row1_col_split}
+        \left( -M_{k-1}^\Gamma \psi_\free + (d_{k-1}^\Gamma)^T M_k^\Gamma \phi_\free \right) + R_{k-1}^T \left( -M_{k-1} Q_{k-1}\psi_\con + d_{k-1}^T M_k Q_k \phi_\con \right) = R_{k-1}^T \ell_{k-1}, \label{eq:row1_col_split}
     \end{equation}
     \begin{equation}
         \bigl( M_k^\Gamma d_{k-1}^\Gamma \psi_\free + (d_k^\Gamma)^T M_{k+1}^\Gamma d_k^\Gamma \phi_\free \bigr) + R_k^T \bigl( M_k d_{k-1} Q_{k-1}\psi_\con + d_k^T M_{k+1} d_k Q_k \phi_\con \bigr) = R_k^T (f + \ell_k). \label{eq:row2_col_split}
@@ -3619,14 +3628,14 @@ matrices $M_k$, regardless of ambient embedding or manifold structure. At
 $k = 0$, all degree-$(-1)$ objects ($\psi$, $\psi_\con$, $\psi_\lift$,
 $\ell_{k-1}$) are omitted.
 
-Recall from \Cref{lem:relative_ses} that the Boolean scatter and gather matrices
-$R_j$ \eqref{eq:R_selector_def} and $Q_j^T$ \eqref{eq:Q_selector_def} sit in the
-short exact sequence of cochain complexes
+Recall from \Cref{lem:relative_ses} that in each degree $k$, the Boolean scatter
+and gather matrices $R_k$ \eqref{eq:R_selector_def} and $Q_k^T$
+\eqref{eq:Q_selector_def} sit in the short exact sequence of cochain complexes
 \begin{equation}
-    0 \longrightarrow C^j(K, \Gamma_T) \xrightarrow{\;R_j\;} C^j(K) \xrightarrow{\;Q_j^T\;} C^j(\Gamma_T)
+    0 \longrightarrow C^k(K, \Gamma_T) \xrightarrow{\;R_k\;} C^k(K) \xrightarrow{\;Q_k^T\;} C^k(\Gamma_T)
       \longrightarrow 0.
 \end{equation}
-Given prescribed relative boundary data $\phi_\con \in C^k(\Gamma_T)$ and
+Given prescribed relative boundary values $\phi_\con \in C^k(\Gamma_T)$ and
 $\psi_\con \in C^{k-1}(\Gamma_T)$, we define the affine trial sets as the
 preimages of $Q_k^T$ and $Q_{k-1}^T$:
 \begin{align}
@@ -3635,12 +3644,13 @@ preimages of $Q_k^T$ and $Q_{k-1}^T$:
 \end{align}
 Concretely, fixing the constrained entries on $\Gamma_T$ to $\phi_\con$ leaves
 the free entries on $K \setminus \Gamma_T$ completely arbitrary: by exactness of
-\eqref{eq:short_exact_cochain_diagram}, surjectivity of $Q_j^T$ means that
-$\mathcal{A}_\phi(\phi_\con)$ and $\mathcal{A}_\psi(\psi_\con)$ are nonempty for
-any prescribed boundary data, while $\ker(Q_j^T) = \img(R_j) = C_\Gamma^j(K)$
-means that the difference between any two cochains in the same affine trial set
-vanishes on $\Gamma_T$ and therefore lies in the homogeneous relative subspace
-$C_\Gamma^k(K)$.
+\eqref{eq:short_exact_cochain_diagram}, surjectivity of $Q_k^T$ means that
+$\mathcal{A}_\phi(\phi_\con)$ is nonempty for any prescribed boundary values
+$\phi_\con$, while $\ker(Q_k^T) = \img(R_k) = C_\Gamma^k(K)$ means that the
+difference between any two cochains in $\mathcal{A}_\phi(\phi_\con)$ vanishes on
+$\Gamma_T$ and therefore lies in the homogeneous relative subspace
+$C_\Gamma^k(K)$ (and analogously for $\mathcal{A}_\psi(\psi_\con)$ and
+$C_\Gamma^{k-1}(K)$).
 
 This structure yields two properties used throughout the remainder of the
 section: first, any admissible perturbation or test variation keeping
@@ -3655,9 +3665,11 @@ hence take the form
 \end{equation}
 with $\mathring{\alpha} \in C^{k-1}(K, \Gamma_T)$ and
 $\mathring{\eta} \in C^k(K, \Gamma_T)$. Second, once we pick a single reference
-cochain in each affine trial set, every other element is uniquely obtained by
-adding an element of $C_\Gamma^k(K)$. We will refer to such reference cochains
-as the full-mesh boundary lifts $\phi_\lift \in \mathcal{A}_\phi(\phi_\con)$ and
+cochain in $\mathcal{A}_\phi(\phi_\con)$ (respectively
+$\mathcal{A}_\psi(\psi_\con)$), every other element is uniquely obtained by
+adding an element of $C_\Gamma^k(K)$ (respectively $C_\Gamma^{k-1}(K)$). We will
+refer to such reference cochains as the full-mesh boundary lifts
+$\phi_\lift \in \mathcal{A}_\phi(\phi_\con)$ and
 $\psi_\lift \in \mathcal{A}_\psi(\psi_\con)$, which satisfy
 $Q_k^T \phi_\lift = \phi_\con$ and $Q_{k-1}^T \psi_\lift = \psi_\con$; a simple
 choice is the zero-extension lifts
@@ -3681,30 +3693,8 @@ free simplices; $\mathring{\phi}$ (and analogously $\mathring{\psi}$) satisfies
 $\mathring{\phi} = R_k^T(\phi - \phi_\lift)$ and coincides with $R_k^T\phi$ when
 $\phi_\lift$ is the zero-extension lift \eqref{eq:zero_interior_lift}.
 
-% NOTE: no reference to this table in the text?
-\begin{table}[h]
-    \centering
-    \small
-    \renewcommand{\arraystretch}{1.18}
-    \begin{tabular}{ccl}
-        \toprule
-                      Symbol                &                   Space                   & Meaning                                                                                                   \\
-        \midrule
-              $\phi_\con,\ \psi_\con$       &    $C^k(\Gamma_T),\ C^{k-1}(\Gamma_T)$    & prescribed relative boundary data on $\Gamma_T$                                                           \\
-             $\phi_\lift,\ \psi_\lift$      &           $C^k(K),\ C^{k-1}(K)$           & full-mesh lifts with $Q_k^T\phi_\lift = \phi_\con$ and $Q_{k-1}^T\psi_\lift = \psi_\con$                  \\
-        $\mathring{\phi},\ \mathring{\psi}$ & $C^k(K, \Gamma_T),\ C^{k-1}(K, \Gamma_T)$ & unknown homogeneous-boundary corrections on free simplices                                                \\
-                   $\phi,\ \psi$            &           $C^k(K),\ C^{k-1}(K)$           & total cochains, $\phi = R_k\mathring{\phi} + \phi_\lift$ and $\psi = R_{k-1}\mathring{\psi} + \psi_\lift$ \\
-               $\ell_{k-1},\ \ell_k$        &         $C^{k-1}(K)^*,\ C^k(K)^*$         & absolute boundary loads assembled on $\Gamma_N$                                                           \\
-                        $g$                 &         $\mathbb{R}^{b_k^\Gamma}$         & prescribed harmonic gauge data, $\widehat{H}_\Gamma^T M_k \phi = g$                                       \\
-        \bottomrule
-    \end{tabular}
-    \caption{Summary of discrete symbols used in the inhomogeneous
-        boundary-value formulation.}
-    \label{tab:inhom_notation}
-\end{table}
-
-The harmonic gauge freedom in $\mathcal A(\phi_\con)$ is characterized by the
-relative harmonic space $\mathcal H_\Gamma^k$. To see why, suppose
+The harmonic gauge freedom in $\mathcal{A}_\phi(\phi_\con)$ is characterized by
+the relative harmonic space $\mathcal{H}_\Gamma^k$. To see why, suppose
 $(\psi, \phi)$ and $(\psi', \phi')$ are any two solutions of
 \eqref{eq:inhom_constraints}--\eqref{eq:inhom_unbordered_primary}. Because both
 share the same boundary values on $\Gamma_T$, their difference
@@ -3717,14 +3707,37 @@ $M_k^\Gamma$-orthonormal basis of $\mathcal{H}_\Gamma^k$. Therefore, the gauge
 freedom of the total cochain $\phi$ lies along the zero-extended relative
 harmonic basis
 $\widehat{H}_\Gamma := R_k H_\Gamma \in \mathbb{R}^{N_k \times b_k^\Gamma}$. In
-particular, the gauge freedom of $\mathcal A(\phi_\con)$ is not characterized by
-the absolute harmonic basis $H$ of $C^k(K)$, since $b_k(K) \ne b_k(K, \Gamma_T)$
-in general and absolute harmonic modes need not vanish on $\Gamma_T$ (so adding
-them would violate $Q_k^T\phi = \phi_\con$), nor is it correct to use
-$R_kR_k^TH$ (full complex $H$ with $\Gamma_T$ entries zeroed out) in place of
-$\widehat{H}_T$.
+particular, the gauge freedom of $\mathcal{A}_\phi(\phi_\con)$ is not
+characterized by the absolute harmonic basis $H$ of $C^k(K)$, since
+$b_k(K) \ne b_k(K, \Gamma_T)$ in general and absolute harmonic modes need not
+vanish on $\Gamma_T$ (so adding them would violate $Q_k^T\phi = \phi_\con$), nor
+is it correct to use $R_kR_k^TH$ (full complex $H$ with $\Gamma_T$ entries
+zeroed out) in place of $\widehat{H}_\Gamma$. \Cref{tab:inhom_notation}
+summarizes the discrete symbols introduced in
+\Cref{sec:bc_inhom_continuum,sec:bc_inhom_affine}.
 
-\subsection{Reduced AFW mixed system, variational formulation, and primal
+\begin{table}[h]
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{ccl}
+        \toprule
+                      Symbol                &                   Space                   & Meaning                                                                                                   \\
+        \midrule
+              $\phi_\con,\ \psi_\con$       &    $C^k(\Gamma_T),\ C^{k-1}(\Gamma_T)$    & prescribed relative boundary values on $\Gamma_T$                                                         \\
+             $\phi_\lift,\ \psi_\lift$      &           $C^k(K),\ C^{k-1}(K)$           & full-mesh lifts with $Q_k^T\phi_\lift = \phi_\con$ and $Q_{k-1}^T\psi_\lift = \psi_\con$                  \\
+        $\mathring{\phi},\ \mathring{\psi}$ & $C^k(K, \Gamma_T),\ C^{k-1}(K, \Gamma_T)$ & unknown homogeneous-boundary corrections on free simplices                                                \\
+                   $\phi,\ \psi$            &           $C^k(K),\ C^{k-1}(K)$           & total cochains, $\phi = R_k\mathring{\phi} + \phi_\lift$ and $\psi = R_{k-1}\mathring{\psi} + \psi_\lift$ \\
+               $\ell_{k-1},\ \ell_k$        &         $C^{k-1}(K)^*,\ C^k(K)^*$         & absolute boundary loads assembled on $\partial K \setminus \Gamma_T$                                      \\
+                        $g$                 &         $\mathbb{R}^{b_k^\Gamma}$         & prescribed harmonic gauge data, $\widehat{H}_\Gamma^T M_k \phi = g$                                       \\
+        \bottomrule
+    \end{tabular}
+    \caption{Summary of discrete symbols used in the inhomogeneous
+        boundary-value formulation.}
+    \label{tab:inhom_notation}
+\end{table}
+
+\subsection{Reduced AFW mixed system, variational formulation, and primary
     reduction}
 \label{sec:bc_inhom_mixed}
 
@@ -3801,10 +3814,10 @@ $\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$:
     where $r_{k-1}$, $r_k$, and $r_H$ match
     \eqref{eq:inhom_rhs_aux}--\eqref{eq:inhom_rhs_harmonic} directly. Next, we
     simplify each matrix block on the left-hand side using
-    $R_j^T M_j R_j = M_j^\Gamma$ \eqref{eq:restricted_dm} and the commuting
-    identity $d_j R_j = R_{j+1} d_j^\Gamma$ from \Cref{prop:relative_complex};
-    assembling these simplified blocks into matrix form produces
-    \eqref{eq:inhom_reduced_mixed}.
+    $R_k^T M_k R_k = M_k^\Gamma$ \eqref{eq:restricted_dm} and the commuting
+    identity $d_k R_k = R_{k+1} d_k^\Gamma$ from \Cref{prop:relative_complex}
+    (applied in degrees $k - 1$, $k$, and $k + 1$); assembling these simplified
+    blocks into matrix form produces \eqref{eq:inhom_reduced_mixed}.
 
     Unlike the homogeneous AFW system \eqref{eq:afw_harmonic_kkt} in
     \Cref{sec:gauge_augmentation}, the first block right-hand side $r_{k-1}$ is
@@ -3818,15 +3831,15 @@ $\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$:
     $-M_{k-1}^\Gamma$ is invertible, eliminating
     $\mathring{\psi} = \delta_k^\Gamma\mathring{\phi} - (M_{k-1}^\Gamma)^{-1} r_{k-1}$
     from the first row of \eqref{eq:inhom_reduced_mixed} reduces the remaining
-    two rows to the standard $2 \times 2$ primal KKT system
+    two rows to the standard $2 \times 2$ primary KKT system
     \eqref{eq:harmonic_saddle_system} with operator $S_k^\Gamma$, effective
-    primal load
-    $r_k^{\mathrm{primal}} := r_k + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}$,
+    primary load
+    $r_k^{\mathrm{primary}} := r_k + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}$,
     and gauge data $r_H$. Since the first row uniquely determines
     $\mathring{\psi}$ for any $\mathring{\phi}$, the unbordered system
     \eqref{eq:inhom_unbordered_aux} and \eqref{eq:inhom_unbordered_primary} is
     consistent if and only if
-    $S_k^\Gamma\mathring{\phi} = r_k^{\mathrm{primal}}$ is consistent. Applying
+    $S_k^\Gamma\mathring{\phi} = r_k^{\mathrm{primary}}$ is consistent. Applying
     \Cref{cor:kkt_consistency_gauge} to this reduced $2 \times 2$ KKT system
     therefore shows that consistency holds if and only if $\lambda = 0$, in
     which case $\phi = R_k\mathring{\phi} + \phi_\lift$ is the unique solution
@@ -3837,6 +3850,16 @@ $\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$:
     $\|\phi + \widehat{H}_\Gamma c\|_{M_k}^2 = \|\phi\|_{M_k}^2 + \|c\|_2^2$,
     which is uniquely minimized at $c = 0$.
 \end{proof}
+
+Note that the reduced harmonic gauge right-hand side
+$r_H = g - \widehat{H}_\Gamma^T M_k \phi_\lift$ in \eqref{eq:inhom_rhs_harmonic}
+is generally nonzero even when $g = 0$ and the zero-extension lift
+$\phi_\lift = Q_k\phi_\con$ is used: although $R_k^T Q_k = 0$, a non-diagonal
+FEEC mass matrix $M_k$ couples free and constrained $k$-simplices so that
+$\widehat{H}_\Gamma^T M_k Q_k \phi_\con \neq 0$ in general. Retaining $r_H$ is
+essential both for enforcing the minimum total-$M_k$-norm gauge
+$\widehat{H}_\Gamma^T M_k \phi = 0$ and for preserving lift independence
+(\Cref{prop:lift_independence}).
 
 \paragraph{Variational saddle-point interpretation.}
 
@@ -3859,8 +3882,8 @@ $\lambda \in \mathbb{R}^{b_k^\Gamma}$,
     := \mathcal{L}_{\mathrm{inhom}}(\psi, \phi)
        + \lambda^T \bigl( \widehat{H}_\Gamma^T M_k \phi - g \bigr). \label{eq:inhom_kkt_lagrangian}
 \end{equation}
-Here, the action of the linear functionals $\ell_{k-1}$ and $\ell_k$ are given
-by $\ell_{k-1}(\psi) = \psi^T \ell_{k-1}$ and
+Here, the actions of the linear functionals $\ell_{k-1}$ and $f + \ell_k$ are
+given by $\ell_{k-1}(\psi) = \psi^T \ell_{k-1}$ and
 $(f + \ell_k)(\phi) = \phi^T(f + \ell_k)$.
 
 As in \eqref{eq:afw_mixed_euler_lagrange} and \eqref{eq:kkt_stationarity}, the
@@ -3897,21 +3920,18 @@ merely shifts the origin of the affine coordinate chart \eqref{eq:affine_split}
 without altering either the functional \eqref{eq:inhom_kkt_lagrangian} or the
 affine domain $\mathcal{A}_\psi(\psi_\con) \times \mathcal{A}_\phi(\phi_\con)$.
 
-% NOTE: is it somewhat confusing to use the word "primal" to describe \phi? Since
-% we call \psi the auxiliary cochain, it seems that we should call this the primary
-% system or primary inhomogeneous reduction? This also avoids confusion with the
-% primal-dual terminology of DEC.
-\paragraph{Primal inhomogeneous reduction.}
+\paragraph{Primary inhomogeneous reduction.}
 
 At $k = 0$, or in higher-degree DEC where $M_{k-1}$ is diagonal, we can
 eliminate the auxiliary variable $\mathring{\psi}$ from
-\eqref{eq:inhom_reduced_mixed} to obtain a primal system in
+\eqref{eq:inhom_reduced_mixed} to obtain a primary system in
 $(\mathring{\phi}, \lambda)$ alone.
 
-\begin{corollary}[Primal inhomogeneous reduction]
+\begin{corollary}[Primary inhomogeneous reduction]
     \label{cor:inhom_primal_reduction}
     The $(\mathring{\phi}, \lambda)$ components of
-    \eqref{eq:inhom_reduced_mixed} uniquely solve the primal KKT bordered system
+    \eqref{eq:inhom_reduced_mixed} uniquely solve the primary KKT bordered
+    system
     \begin{equation}
         \begin{bmatrix}
             S_k^\Gamma            & M_k^\Gamma H_\Gamma \\
@@ -3922,14 +3942,14 @@ $(\mathring{\phi}, \lambda)$ alone.
             \lambda
         \end{bmatrix}
         = \begin{bmatrix}
-              r_k^{\mathrm{primal}} \\
+              r_k^{\mathrm{primary}} \\
               r_H
           \end{bmatrix},
         \label{eq:inhom_primal_system}
     \end{equation}
-    with $r_k^{\mathrm{primal}}$ given by
+    with $r_k^{\mathrm{primary}}$ given by
     \begin{equation}
-        r_k^{\mathrm{primal}}
+        r_k^{\mathrm{primary}}
         := r_k
            + M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} r_{k-1}. \label{eq:inhom_primal_rhs_def}
     \end{equation}
@@ -3941,17 +3961,18 @@ $(\mathring{\phi}, \lambda)$ alone.
 \end{corollary}
 
 \begin{proof}
-    The first block row of \eqref{eq:inhom_reduced_mixed} holds if and only if
-    $\mathring{\psi} = (M_{k-1}^\Gamma)^{-1}\left( (d_{k-1}^\Gamma)^T M_k^\Gamma \mathring{\phi} - r_{k-1} \right) = \delta_k^\Gamma \mathring{\phi} - (M_{k-1}^\Gamma)^{-1} r_{k-1}$.
-    Substituting this expression into the second block row produces
-    \eqref{eq:inhom_primal_system} with $S_k^\Gamma$ given by
-    \eqref{eq:bc_weak_laplacian}.
+    As shown in the proof of \Cref{prop:inhom_mixed_reduction}, solving the
+    first block row of \eqref{eq:inhom_reduced_mixed} for
+    $\mathring{\psi} = \delta_k^\Gamma \mathring{\phi} - (M_{k-1}^\Gamma)^{-1} r_{k-1}$
+    and substituting into the second block row yields the nonsingular primary
+    KKT system \eqref{eq:inhom_primal_system} with $S_k^\Gamma$ given by
+    \eqref{eq:bc_weak_laplacian} and load \eqref{eq:inhom_primal_rhs_def}.
 \end{proof}
 
-\begin{remark}[Avoid the primal lift $R_k^T(f - S_k\phi_\lift)$ for $k \ge 1$]
+\begin{remark}[Avoid the naive primary lift $R_k^T(f - S_k\phi_\lift)$ for $k \ge 1$]
     \label{rem:naive_primal_lift}
     For $k = 0$, it is common to substitute
-    $\phi = R_0\mathring{\phi} + \phi_\lift$ directly into the full-mesh primal
+    $\phi = R_0\mathring{\phi} + \phi_\lift$ directly into the full-mesh primary
     system $S_0\phi = f$, move $S_0\phi_\lift$ to the right-hand side, and
     restrict to the free rows, giving
     $(R_0^T S_0 R_0)\mathring{\phi} = R_0^T(f - S_0\phi_\lift)$. One might
@@ -3960,7 +3981,7 @@ $(\mathring{\phi}, \lambda)$ alone.
     ($\psi_\lift = 0$) and $\ell_{k-1} = \ell_k = 0$, however, expanding
     \eqref{eq:inhom_primal_rhs_def} gives
     \begin{equation}
-        r_k^{\mathrm{primal}}
+        r_k^{\mathrm{primary}}
         = R_k^T f
           - R_k^T d_k^T M_{k+1} d_k \phi_\lift
           - M_k^\Gamma d_{k-1}^\Gamma (M_{k-1}^\Gamma)^{-1} R_{k-1}^T d_{k-1}^T M_k \phi_\lift,
@@ -3982,8 +4003,9 @@ compatibility condition.
 \begin{proposition}[Invariance under the choice of lifts]
     \label{prop:lift_independence}
     Let $(\phi_\lift, \psi_\lift)$ and $(\phi_\lift', \psi_\lift')$ be any two
-    pairs of lifts of the same relative boundary data $(\phi_\con, \psi_\con)$.
-    Their respective solutions $(\mathring{\psi}, \mathring{\phi}, \lambda)$ and
+    pairs of lifts of the same relative boundary values
+    $(\phi_\con, \psi_\con)$. Their respective solutions
+    $(\mathring{\psi}, \mathring{\phi}, \lambda)$ and
     $(\mathring{\psi}', \mathring{\phi}', \lambda')$ of
     \eqref{eq:inhom_reduced_mixed} (for the same $f, \ell_{k-1}, \ell_k, g$)
     satisfy $\lambda' = \lambda$ and reconstruct the exact same total cochains:
@@ -4078,6 +4100,7 @@ Here, (1) follows from \eqref{eq:feec_inhom_loads} and the expansion
 $[d_{k-2}^T \ell_{k-1}]_\rho = \sum_{\tau \ge \rho} [\tau : \rho]\,[\ell_{k-1}]_\tau$;
 (2) follows from the downward closure of $\Gamma_T$ ($\rho \notin \Gamma_T$
 implies that $\tau \notin \Gamma_T$ for all cofaces $\tau \ge \rho$) and the
+vanishing of $\trt\lambda_\tau$ on $|\Gamma_N|$ for interior cofaces
 $\tau \notin \partial K$ (\Cref{cor:tr_whitney_subcomplex}); (3) follows from
 \Cref{lem:d_whitney}; (4) follows from the fact that integration by parts on
 $|\Gamma_N|$ produces no boundary terms on
@@ -4112,9 +4135,9 @@ generalizing the homogeneous verification in \Cref{sec:bc_feec}.
     $2 \times 2$ AFW mixed matrix has kernel spanned by $(0, H_\Gamma)$, so
     $(r_{k-1}, r_k)$ lies in its range iff
     $0^T r_{k-1} + H_\Gamma^T r_k = H_\Gamma^T r_k = 0$. Equivalently, in the
-    primal KKT system \eqref{eq:inhom_primal_system},
+    primary KKT system \eqref{eq:inhom_primal_system},
     \Cref{thm:kkt_nonsingular,cor:kkt_consistency_gauge} give
-    $\lambda = H_\Gamma^T r_k^{\mathrm{primal}} = H_\Gamma^T r_k$ because
+    $\lambda = H_\Gamma^T r_k^{\mathrm{primary}} = H_\Gamma^T r_k$ because
     $(d_{k-1}^\Gamma)^T M_k^\Gamma H_\Gamma = 0$ annihilates the $r_{k-1}$
     Schur-complement term; hence consistency is equivalent to $\lambda = 0$
     independently of $g$.
@@ -4154,17 +4177,25 @@ diagnostic.
 
 \paragraph{Continuum interpretation of compatibility.}
 
-Here, we show that \eqref{eq:inhom_compatibility} is the discrete equivalent to
-a FEEC continuum compatibility condition
+In the continuum, testing the strong Hodge equation
+\eqref{eq:strong_hodge_system} against any smooth relative harmonic $k$-form
+$h \in \Omega^k(|K|)$ satisfying $dh = 0$, $\delta h = 0$, $\trt h = 0$ on
+$|\Gamma_T|$, and $\trn h = 0$ on $|\Gamma_N|$ and applying Green's identity
+(\Cref{thm:green_identity}) to each term gives
+\begin{align*}
+    \langle h, \omega \rangle_{L^2(|K|)} & = \langle d(\delta u), h \rangle_{L^2(|K|)} + \langle h, \delta(du) \rangle_{L^2(|K|)}                              \\
+                                         & = \langle \trt(\delta u), \trn h \rangle_{L^2(|\partial K|)} - \langle \trt h, \trn(du) \rangle_{L^2(|\partial K|)} \\
+                                         & = \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)} - \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)},
+\end{align*}
+Rearranging yields the continuum compatibility condition
 \begin{equation}
-    \langle h, \omega \rangle_{L^2(|K|)} + \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)} - \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)} = 0, \label{eq:cont_inhom_compat}
+    \langle h, \omega \rangle_{L^2(|K|)} + \langle \trt h, \gamma_N^k \rangle_{L^2(|\Gamma_N|)} - \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)} = 0. \label{eq:cont_inhom_compat}
 \end{equation}
-where $h \in \Omega^k(|K|)$ is a smooth relative harmonic $k$-form satisfying
-$dh = 0$, $\delta h = 0$, $\trt h = 0$ (on $|\Gamma_T|$), and $\trn h = 0$ (on
-$|\Gamma_N|$).
 
-To see why, let us first project $h$ into the Whitney basis as
-$h \approx \sum_{\sigma} \widehat{h}_{\sigma} \lambda_{\sigma}$ with its cochain
+We now show that the discrete compatibility condition
+\eqref{eq:inhom_compatibility_boundary} reproduces \eqref{eq:cont_inhom_compat}
+term for term in FEEC. Project $h$ into the Whitney basis as
+$h \approx \sum_{\sigma} \widehat{h}_{\sigma} \lambda_{\sigma}$ with cochain
 vector $\widehat{h} = R_k h_\Gamma$ (i.e., a column of $\widehat{H}_\Gamma$).
 Using $f_\sigma = \langle \lambda_\sigma, \omega \rangle_{L^2(|K|)}$,
 \eqref{eq:feec_inhom_loads}, and linearity of the $L^2$ inner product, the first
@@ -4175,12 +4206,17 @@ two terms of \eqref{eq:inhom_compatibility_boundary} expand as
 \end{align}
 where the second equality in $\widehat{h}^T \ell_k$ holds since
 $\trt\lambda_\sigma = 0$ on $|\Gamma_N|$ for strictly interior
-$\sigma \notin \partial K$ (\Cref{cor:tr_whitney_subcomplex}).
+$\sigma \notin \partial K$ (\Cref{cor:tr_whitney_subcomplex}), and the final
+approximation uses $\widehat{h}_\sigma = 0$ on $\Gamma_T$ (since
+$\widehat{h} = R_k h_\Gamma$).
 
 For the third term, take any constrained simplex
-$\tau \in \Sigma_{k-1}(\Gamma_T)$, and
+$\tau \in \Sigma_{k-1}(\Gamma_T)$; then
 \begin{equation}
-    \left[ Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \right]_\tau \overset{(1)}{=} \left[ d_{k-1}^T M_k \widehat{h} \right]_\tau \overset{(2)}{\approx} \langle d\lambda_\tau, h \rangle_{L^2(|K|)} \overset{(3)}{=} \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\partial K|)} \overset{(4)}{=} \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}
+    \begin{aligned}
+        \left[ Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \right]_\tau & \overset{(1)}{=} \left[ d_{k-1}^T M_k \widehat{h} \right]_\tau \overset{(2)}{\approx} \langle d\lambda_\tau, h \rangle_{L^2(|K|)}                          \\
+                                                                & \overset{(3)}{=} \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\partial K|)} \overset{(4)}{=} \langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}.
+    \end{aligned}
 \end{equation}
 Here, (1) follows because the gather matrix $Q_{k-1}^T$ simply extracts the
 $\tau$-entry; (2) follows from the FEEC expansion
@@ -4191,7 +4227,9 @@ $|\Gamma_N|$. This shows that $[Q_{k-1}^T d_{k-1}^T M_k \widehat{h}]_\tau$
 represents the discrete normal trace of $h$ tested against $\trt\lambda_\tau$ on
 $|\Gamma_T|$, and its inner product with $\psi_\con$ is
 \begin{equation}
-    \bigl( Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \bigr)^T \psi_\con & \approx \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)} \approx \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)}.
+    \left( Q_{k-1}^T d_{k-1}^T M_k \widehat{h} \right)^T \psi_\con
+    \approx \sum_{\tau \in \Sigma_{k-1}(\Gamma_T)} [\psi_\con]_\tau\,\langle \trt\lambda_\tau, \trn h \rangle_{L^2(|\Gamma_T|)}
+    \approx \langle \gamma_T^{k-1}, \trn h \rangle_{L^2(|\Gamma_T|)},
 \end{equation}
 where the last approximation follows by projecting $\gamma_T^{k-1}$ onto the
 Whitney basis
@@ -4322,8 +4360,9 @@ $(1, 2)$ block, and the $(2, 1)$ block by $\sqrt{\tau}$:
     Testing \eqref{eq:up_aug_row2} with $H_\Gamma$ gives
     $H_\Gamma^T M_k^\Gamma H_\Gamma \lambda = \lambda = 0$, because
     $H_\Gamma^T M_k^\Gamma d_{k-1}^\Gamma = 0$,
-    $H_\Gamma^T R_k^T d_k^T M_{k+1}d_k\phi = 0$ by \eqref{eq:up_lift_orthog},
-    and $H_\Gamma^T R_k^T(f + \ell_k) = 0$ by \eqref{eq:inhom_up_compat}. Next,
+    $H_\Gamma^T R_k^T d_k^T M_{k+1}d_k\phi = 0$ by the same calculation as
+    \eqref{eq:up_lift_orthog} (with $\phi$ in place of $\phi_\lift$), and
+    $H_\Gamma^T R_k^T(f + \ell_k) = 0$ by \eqref{eq:inhom_up_compat}. Next,
     testing \eqref{eq:up_aug_row2} with
     $d_{k-1}^\Gamma \mathring{\psi} \in \img(d_{k-1}^\Gamma) \subseteq \ker(d_k^\Gamma)$
     gives $\sqrt{\tau}\,\|d_{k-1}^\Gamma \mathring{\psi}\|_{M_k^\Gamma}^2 = 0$,
@@ -4355,8 +4394,8 @@ $(1, 2)$ block, and the $(2, 1)$ block by $\sqrt{\tau}$:
     $\phi$ from that for $\phi'$ yields
     $0 = R_k^T d_k^T M_{k+1} d_k (R_k z) = (S_k^\Gamma)^\up z$
     (\Cref{prop:restrict_first}). Hence $z$ belongs to
-    $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma) = \img(d_{k-1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$
-    , so $z = d_{k-1}^\Gamma \alpha + H_\Gamma c$ for some
+    $\ker((S_k^\Gamma)^\up) = \ker(d_k^\Gamma) = \img(d_{k-1}^\Gamma) \oplus_{M_k^\Gamma} \mathcal{H}_\Gamma^k$,
+    so $z = d_{k-1}^\Gamma \alpha + H_\Gamma c$ for some
     $\alpha \in C^{k-1}(K, \Gamma_T)$ and $c \in \mathbb{R}^{b_k^\Gamma}$. When
     $g = 0$,
     \begin{equation}
