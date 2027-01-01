@@ -1,0 +1,280 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cochain_note}[2026/12/28 Visual style for cochain theory notes]
+
+% ==============================================================================
+% Dependencies
+% ==============================================================================
+
+\RequirePackage{amsmath}
+\RequirePackage{amsthm}
+\PassOptionsToPackage{table}{xcolor}
+\RequirePackage{xcolor}
+\RequirePackage{booktabs}
+\RequirePackage{caption}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+\RequirePackage{hyperref}
+\RequirePackage{cleveref}
+\RequirePackage[skins,breakable]{tcolorbox}
+
+% ==============================================================================
+% Color palette: Prussian & Pine
+% ==============================================================================
+
+\definecolor{cochainPrimary}{HTML}{1D4E73}   % Deep Prussian blue (links, results)
+\definecolor{cochainSecondary}{HTML}{1F6357} % Muted pine (citations, definitions)
+\definecolor{cochainUrl}{HTML}{643A5E}       % Dusty plum (URLs)
+\definecolor{cochainSlate}{HTML}{4A5866}     % Muted slate (remarks, headers)
+\definecolor{cochainRule}{HTML}{C6D0D9}      % Hairline rules (sections, headers, Tier 3)
+\definecolor{cochainMist}{HTML}{F3F6FA}      % Cool mist tint (Tier 1 boxes)
+\definecolor{cochainStone}{HTML}{F6F5F0}     % Warm stone tint (Tier 2 boxes)
+\definecolor{cochainTableTint}{HTML}{E9F0F6} % Soft table cell shading
+
+% ==============================================================================
+% Hyperlinks
+% ==============================================================================
+
+\hypersetup{
+    colorlinks = true,
+    linkcolor  = cochainPrimary,
+    citecolor  = cochainSecondary,
+    urlcolor   = cochainUrl,
+    linktoc    = page,
+}
+
+% ==============================================================================
+% Page rhythm, numbering, and lists
+% ==============================================================================
+
+\linespread{1.05}
+\numberwithin{equation}{section}
+
+\setlist{
+    itemsep = 0.25em,
+    topsep  = 0.45em,
+    parsep  = 0pt,
+}
+\setlist[itemize,1]{label=\textcolor{cochainPrimary!75}{\textbullet}}
+\setlist[enumerate,1]{label=\arabic*., font=\normalfont\color{cochainPrimary}}
+
+% ==============================================================================
+% Editorial title block
+% ==============================================================================
+
+\newcommand{\@cochainkicker}{Theory Note}
+\newcommand{\cochainkicker}[1]{\renewcommand{\@cochainkicker}{#1}}
+
+\renewcommand{\maketitle}{%
+    \thispagestyle{plain}%
+    \begingroup
+    \setlength{\parindent}{0pt}%
+    \ifx\@cochainkicker\@empty\else
+        {\small\scshape\color{cochainPrimary}\@cochainkicker\par}%
+        \vspace{0.35em}%
+    \fi
+    {\LARGE\bfseries\raggedright \@title\par}%
+    \vspace{0.75em}%
+    {\normalsize\color{cochainSlate}\@author\quad\textcolor{cochainRule}{\textbar}\quad\@date\par}%
+    \vspace{0.85em}%
+    {\color{cochainPrimary}\rule{3.2em}{1.4pt}}{\color{cochainRule}\hrulefill}\par
+    \vspace{1.6em}%
+    \endgroup
+}
+
+% ==============================================================================
+% Section headings
+% ==============================================================================
+
+\titleformat{\section}
+    {\Large\bfseries}
+    {\textcolor{cochainPrimary}{\thesection}}
+    {0.7em}
+    {}
+    [\vspace{3pt}{\color{cochainRule}\titlerule[0.5pt]}]
+
+\titleformat{\subsection}
+    {\large\bfseries}
+    {\textcolor{cochainPrimary}{\thesubsection}}
+    {0.65em}
+    {}
+
+\titleformat{\subsubsection}
+    {\normalsize\bfseries}
+    {\textcolor{cochainSlate}{\thesubsubsection}}
+    {0.6em}
+    {}
+
+\titleformat{\paragraph}[runin]
+    {\normalsize\bfseries\color{cochainPrimary!55!black}}
+    {}
+    {0pt}
+    {}
+
+\titlespacing*{\section}{0pt}{2.2em plus 0.4em minus 0.2em}{1.0em plus 0.15em}
+\titlespacing*{\subsection}{0pt}{1.5em plus 0.3em minus 0.15em}{0.6em plus 0.1em}
+\titlespacing*{\subsubsection}{0pt}{1.1em plus 0.2em minus 0.1em}{0.4em plus 0.1em}
+\titlespacing*{\paragraph}{0pt}{0.9em plus 0.2em minus 0.1em}{0.7em}
+
+% ==============================================================================
+% Running headers and footers
+% ==============================================================================
+
+\setlength{\headheight}{14.5pt}
+\addtolength{\topmargin}{-2.5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\enspace #1}{}}
+\fancyhead[L]{\small\itshape\color{cochainSlate}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{cochainPrimary}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{cochainRule}\leaders\hrule height \headrulewidth\hfill}}
+
+\fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyfoot[C]{\small\color{cochainSlate}\thepage}%
+    \renewcommand{\headrulewidth}{0pt}%
+}
+
+% ==============================================================================
+% Captions
+% ==============================================================================
+
+\captionsetup{
+    font      = small,
+    labelfont = {bf, color=cochainPrimary},
+    labelsep  = period,
+    skip      = 8pt,
+}
+
+% ==============================================================================
+% Theorem styles (3-tier hierarchy)
+% ==============================================================================
+
+% Tier 1: Key results (theorem, proposition, corollary) -- boxed
+\newtheoremstyle{cochainresult}
+    {0pt}{0pt}
+    {\itshape}{}
+    {\bfseries\color{cochainPrimary}}{.}{0.5em}
+    {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{cochainPrimary!75!black}(#3)}}}
+
+% Tier 2: Definitions -- boxed
+\newtheoremstyle{cochaindefinition}
+    {0pt}{0pt}
+    {\normalfont}{}
+    {\bfseries\color{cochainSecondary}}{.}{0.5em}
+    {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{cochainSecondary!75!black}(#3)}}}
+
+% Tier 3a: Lemmas -- unboxed, tinted header
+\newtheoremstyle{cochainlemma}
+    {\topsep}{\topsep}
+    {\itshape}{}
+    {\bfseries\color{cochainPrimary}}{.}{0.5em}
+    {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{cochainPrimary!75!black}(#3)}}}
+
+% Tier 3b: Remarks and examples -- thin left rule, no background fill
+\newtheoremstyle{cochainaside}
+    {0pt}{0pt}
+    {\normalfont}{}
+    {\bfseries\color{cochainSlate}}{.}{0.5em}
+    {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{cochainSlate!80!black}(#3)}}}
+
+\theoremstyle{cochainresult}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{cochainlemma}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\theoremstyle{cochaindefinition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{cochainaside}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+% ==============================================================================
+% Cleveref names
+% ==============================================================================
+
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\Crefname{corollary}{Corollary}{Corollaries}
+\crefname{definition}{Definition}{Definitions}
+\Crefname{definition}{Definition}{Definitions}
+\crefname{example}{Example}{Examples}
+\Crefname{example}{Example}{Examples}
+\crefname{remark}{Remark}{Remarks}
+\Crefname{remark}{Remark}{Remarks}
+
+% ==============================================================================
+% Box styles
+% ==============================================================================
+
+\tcbset{
+    cochain/resultbox/.style={
+        enhanced,
+        breakable,
+        lines before break=4,
+        parbox=false,
+        sharp corners,
+        boxrule=0pt,
+        frame hidden,
+        colback=cochainMist,
+        borderline west={2.2pt}{0pt}{cochainPrimary},
+        left=10pt,
+        right=10pt,
+        top=7pt,
+        bottom=7pt,
+        before skip=10pt plus 2pt minus 2pt,
+        after skip=10pt plus 2pt minus 2pt,
+    },
+    cochain/defbox/.style={
+        enhanced,
+        breakable,
+        lines before break=4,
+        parbox=false,
+        sharp corners,
+        boxrule=0pt,
+        frame hidden,
+        colback=cochainStone,
+        borderline west={2pt}{0pt}{cochainSecondary},
+        left=10pt,
+        right=10pt,
+        top=7pt,
+        bottom=7pt,
+        before skip=10pt plus 2pt minus 2pt,
+        after skip=10pt plus 2pt minus 2pt,
+    },
+    cochain/asidebox/.style={
+        enhanced,
+        breakable,
+        lines before break=3,
+        parbox=false,
+        blanker,
+        borderline west={1.2pt}{0pt}{cochainRule},
+        left=9pt,
+        right=0pt,
+        top=2pt,
+        bottom=2pt,
+        before skip=9pt plus 2pt minus 2pt,
+        after skip=9pt plus 2pt minus 2pt,
+    },
+}
+
+\tcolorboxenvironment{theorem}{cochain/resultbox}
+\tcolorboxenvironment{proposition}{cochain/resultbox}
+\tcolorboxenvironment{corollary}{cochain/resultbox}
+\tcolorboxenvironment{definition}{cochain/defbox}
+\tcolorboxenvironment{remark}{cochain/asidebox}
+\tcolorboxenvironment{example}{cochain/asidebox}
+
+% Subtle palette-matched QED marker for proofs
+\renewcommand{\qedsymbol}{\textcolor{cochainPrimary!55}{\openbox}}
